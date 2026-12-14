@@ -16,7 +16,11 @@ ingest_app = typer.Typer(no_args_is_help=True, help="Pull source data into the r
 labels_app = typer.Typer(no_args_is_help=True, help="Build ground-truth congestion labels.")
 eval_app = typer.Typer(no_args_is_help=True, help="Backtests and evaluation reports.")
 ports_app = typer.Typer(no_args_is_help=True, help="The port registry.")
+serve_app = typer.Typer(no_args_is_help=True, help="Serving snapshots and the HTTP API.")
+advisor_app = typer.Typer(no_args_is_help=True, help="The question-answering advisor.")
 app.add_typer(ingest_app, name="ingest")
+app.add_typer(serve_app, name="serve")
+app.add_typer(advisor_app, name="advisor")
 app.add_typer(labels_app, name="labels")
 app.add_typer(eval_app, name="eval")
 app.add_typer(ports_app, name="ports")
@@ -164,6 +168,51 @@ def eval_backtest(
             tag=tag,
         )
     )
+
+
+# ── serve ─────────────────────────────────────────────────────────────────────
+
+
+@serve_app.command("publish")
+def serve_publish(
+    as_of: str = typer.Option(None, help="Data date to publish, YYYY-MM-DD. Defaults to the latest built day."),
+) -> None:
+    """Freeze the latest labels and model outputs into a new serving snapshot."""
+    from dockwise.serving import snapshot
+
+    typer.echo(snapshot.publish(_parse_day(as_of) if as_of else None))
+
+
+@serve_app.command("api")
+def serve_api(
+    host: str = typer.Option("127.0.0.1", help="Interface to bind. Keep the default to stay local."),
+    port: int = typer.Option(8000),
+    reload: bool = typer.Option(False, help="Restart on code changes (development)."),
+) -> None:
+    """Run the HTTP API (docs at /docs)."""
+    import uvicorn
+
+    uvicorn.run("dockwise.api.app:app", host=host, port=port, reload=reload)
+
+
+# ── advisor ───────────────────────────────────────────────────────────────────
+
+
+@advisor_app.command("ask")
+def advisor_ask(
+    question: str = typer.Argument(..., help="The question, in quotes."),
+    show_tools: bool = typer.Option(False, help="Print the tool calls and the grounding check."),
+) -> None:
+    """Answer one question. Uses DOCKWISE_LLM_PROVIDER (default: offline templates)."""
+    import json
+
+    from dockwise.advisor import agent
+
+    result = agent.default_advisor().answer(question)
+    typer.echo(result.answer)
+    if show_tools:
+        typer.echo(json.dumps({"intent": result.intent, "ports": result.ports, "provider": result.provider,
+                               "tool_calls": result.tool_calls, "grounding": result.grounding}, indent=1))
 
 
 if __name__ == "__main__":
