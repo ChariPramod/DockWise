@@ -153,7 +153,15 @@ def available_days() -> list[date]:
     )
 
 
-def load(days: Sequence[date] | None = None) -> pd.DataFrame:
+def built_days() -> list[date]:
+    """Days that have classified vessel-hour states."""
+    return sorted(
+        date.fromisoformat(p.stem.removeprefix("date=")) for p in STATES_DIR.glob("date=*.parquet")
+    )
+
+
+def load(days: Sequence[date] | None = None, columns: Sequence[str] | None = None) -> pd.DataFrame:
+    """Classified vessel-hours. A year is ~15M rows: pass `columns`, or load in chunks."""
     files = (
         [states_path(d) for d in days if states_path(d).exists()]
         if days is not None
@@ -161,4 +169,5 @@ def load(days: Sequence[date] | None = None) -> pd.DataFrame:
     )
     if not files:
         raise FileNotFoundError("no vessel-hour states; run `dockwise labels build`")
-    return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    cols = list(columns) if columns is not None else None
+    return pd.concat([pd.read_parquet(f, columns=cols) for f in files], ignore_index=True)

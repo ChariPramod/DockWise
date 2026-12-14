@@ -1,0 +1,502 @@
+"""Queue forecast: ships waiting at each port, 1 to 14 days ahead, with 80% intervals.
+
+What
+    For every modelled port and every horizon h = 1..14 days: the median (p50)
+    and an 80% interval (p10..p90) of the daily average number of ships waiting.
+
+How
+    One pooled gradient-boosted model per quantile (scikit-learn
+    HistGradientBoostingRegressor, quantile loss) across all ports and
+    horizons, with the horizon as a feature. The target is the change from
+    today's level on a log scale, log1p(y[t+h]) - log1p(y[t]): a port with 40
+    ships and a port with 2 then share one model of relative change, and the
+    trees learn corrections to "same as today" instead of having to rebuild
+    the identity function out of steps. Quantiles shift with a known offset,
+    so the forecast quantile is expm1(log1p(y[t]) + predicted change). Quantile models alone are usually over-confident, so the
+    interval is then widened by conformalized quantile regression (CQR,
+    Romano et al. 2019): on a calibration window the model never saw, measure
+    how far outside its own interval the truth fell, per horizon, and widen
+    by the 80th percentile of that distance. Under exchangeability this gives
+    at least 80% coverage on new data.
+
+Baselines, the bar a model has to clear
+    persistence      tomorrow (and every later day) equals today
+    seasonal_naive   the most recent observed day with the same weekday
+    mean7            the average of the last 7 days
+    ar1              the queue decays towards its 28-day mean at a per-port
+                     rate fitted on the training days (a one-parameter
+                     queue-balance model)
+    Each baseline gets an 80% interval from its own residuals on the same
+    calibration window, so interval comparisons are fair too.
+
+Backtest
+    Rolling origin: every day from the test start is an origin. The model is
+    refitted every 91 days, each time on targets observed before the
+    calibration window, and calibrated on that window. Nothing after an
+    origin is used for its forecast. Skill confidence intervals resample whole
+    origins (`metrics.cluster_bootstrap_ci`).
+
+Release gate, per horizon (PLAN.md section 5.6)
+    The model is served at a horizon only if its MAE skill against the best
+    baseline at that horizon has a 95% interval above zero and it beats that
+    baseline on at least 10 ports. Otherwise that baseline is served, with its
+    calibrated interval, and the card says so.
+
+Assumes a live feed
+    The backtest issues each forecast with data up to the origin day. NOAA's
+    archive is published months late, so in production this needs the live
+    AIS collector; with only the archive the "forecast" is a hindcast.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
+
+from dockwise.evaluation import metrics
+from dockwise.models import common, features
+
+logger = logging.getLogger(__name__)
+
+NAME = "queue_forecast"
+VERSION = "gbm_quantile_cqr_v1"
+QUANTILES = (0.1, 0.5, 0.9)
+HORIZONS = tuple(range(1, 15))
+ALPHA = 0.2  # 80% intervals
+CALIBRATION_DAYS = 91
+REFIT_EVERY_DAYS = 91
+TEST_START = date(2025, 7, 1)
+MIN_TRAIN_ORIGINS = 45
+GATE_MIN_PORTS = 10
+BASELINES = ("persistence", "seasonal_naive", "mean7", "ar1")
+GBM_PARAMS = {
+    "max_iter": 400,
+    "learning_rate": 0.05,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 40,
+    "l2_regularization": 1.0,
+    "early_stopping": False,
+    "random_state": 0,
+}
+REGULARISED = {"max_iter": 150, "min_samples_leaf": 200, "max_leaf_nodes": 15}
+NO_IDENTITY = tuple(c for c in features.FEATURES if c not in ("port_code", "region_code"))
+LEAN = ("wait_lag0", "wait_lag1", "wait_lag6", "wait_mean7", "wait_mean28", "wait_trend7", "normal_p50",
+        "normal_p90", "berth0", "berth_mean7", "horizon", "dow_target", "same_weekday")
+# name -> (features, GBM overrides, anchor). The anchor is the forecast the model corrects:
+# today's level ("wait_lag0") or the ar1 baseline's forecast ("ar1_point").
+# Chosen on a validation window that ends before the test period starts (see `select`).
+CANDIDATES: dict[str, tuple[tuple[str, ...], dict, str]] = {
+    "full": (features.FEATURES, {}, "wait_lag0"),
+    "no_identity": (NO_IDENTITY, {}, "wait_lag0"),
+    "no_identity_regularised": (NO_IDENTITY, REGULARISED, "wait_lag0"),
+    "lean_regularised": (LEAN, REGULARISED, "wait_lag0"),
+    "lean_regularised_ar1_anchor": (LEAN, REGULARISED, "ar1_point"),
+}
+
+
+# ── the model ─────────────────────────────────────────────────────────────────
+
+
+@dataclass
+class QuantileForecaster:
+    models: dict[float, HistGradientBoostingRegressor] = field(default_factory=dict)
+    widen: dict[int, float] = field(default_factory=dict)  # horizon -> CQR widening, log scale
+    columns: tuple[str, ...] = features.FEATURES
+    anchor: str | None = "wait_lag0"
+
+    def _anchor(self, rows: pd.DataFrame) -> np.ndarray | float:
+        return np.log1p(rows[self.anchor].to_numpy(dtype=float)) if self.anchor else 0.0
+
+    @classmethod
+    def fit(cls, rows: pd.DataFrame, params: dict | None = None, columns: tuple[str, ...] = features.FEATURES,
+            anchor: str | None = "wait_lag0") -> QuantileForecaster:
+        out = cls(columns=tuple(columns), anchor=anchor)
+        x = features.design(rows, out.columns)
+        y = np.log1p(rows["y"].to_numpy()) - out._anchor(rows)
+        cats = [out.columns.index(c) for c in features.CATEGORICAL if c in out.columns]
+        for q in QUANTILES:
+            m = HistGradientBoostingRegressor(loss="quantile", quantile=q, categorical_features=cats or None,
+                                              **{**GBM_PARAMS, **(params or {})})
+            out.models[q] = m.fit(x, y)
+        return out
+
+    def raw_log(self, rows: pd.DataFrame) -> np.ndarray:
+        """(n, 3) log-scale quantiles of the target, sorted so p10 <= p50 <= p90."""
+        x = features.design(rows, self.columns)
+        q = np.column_stack([self.models[q].predict(x) for q in QUANTILES])
+        if self.anchor:
+            q = q + self._anchor(rows)[:, None]
+        return np.sort(q, axis=1)
+
+    def calibrate(self, rows: pd.DataFrame) -> dict[int, float]:
+        q = self.raw_log(rows)
+        y = np.log1p(rows["y"].to_numpy())
+        score = np.maximum(q[:, 0] - y, y - q[:, 2])
+        self.widen = {}
+        for h in HORIZONS:
+            s = score[rows["horizon"].to_numpy() == h]
+            if len(s):
+                level = min(1.0, np.ceil((len(s) + 1) * (1 - ALPHA)) / len(s))
+                self.widen[h] = float(np.quantile(s, level))
+        return self.widen
+
+    def predict(self, rows: pd.DataFrame) -> pd.DataFrame:
+        q = self.raw_log(rows)
+        w = rows["horizon"].map(self.widen).fillna(0.0).to_numpy()
+        out = pd.DataFrame(index=rows.index)
+        out["p10"] = np.expm1(np.maximum(q[:, 0] - w, 0.0))
+        out["p50"] = np.expm1(np.maximum(q[:, 1], 0.0))
+        out["p90"] = np.expm1(np.maximum(q[:, 2] + w, 0.0))
+        out["raw_p10"] = np.expm1(np.maximum(q[:, 0], 0.0))
+        out["raw_p90"] = np.expm1(np.maximum(q[:, 2], 0.0))
+        return out
+
+
+# ── baselines ─────────────────────────────────────────────────────────────────
+
+
+def fit_ar1(train: pd.DataFrame) -> pd.Series:
+    """Per-port decay rate of the deviation from the 28-day mean, from one-day-ahead rows."""
+    r = train[(train["horizon"] == 1) & train["wait_mean28"].notna()]
+    dev0 = r["wait_lag0"] - r["wait_mean28"]
+    dev1 = r["y"] - r["wait_mean28"]
+    num = (dev0 * dev1).groupby(r["port"]).sum()
+    den = (dev0 * dev0).groupby(r["port"]).sum()
+    pooled = float(np.clip((dev0 * dev1).sum() / max((dev0 * dev0).sum(), 1e-9), 0, 1))
+    phi = (num / den.where(den > 1e-6)).clip(0, 1)
+    return phi.fillna(pooled)
+
+
+def with_ar1(rows: pd.DataFrame, phi: pd.Series) -> pd.DataFrame:
+    """Add the ar1 baseline's forecast as a column, for models anchored on it."""
+    return rows.assign(ar1_point=baseline_points(rows, phi)["ar1"].to_numpy())
+
+
+def baseline_points(rows: pd.DataFrame, phi: pd.Series) -> pd.DataFrame:
+    p = rows["port"].map(phi).fillna(phi.median() if len(phi) else 0.5).to_numpy()
+    m28 = rows["wait_mean28"].fillna(rows["wait_lag0"]).to_numpy()
+    return pd.DataFrame({
+        "persistence": rows["wait_lag0"].to_numpy(),
+        "seasonal_naive": rows["same_weekday"].fillna(rows["wait_lag0"]).to_numpy(),
+        "mean7": rows["wait_mean7"].fillna(rows["wait_lag0"]).to_numpy(),
+        "ar1": m28 + p ** rows["horizon"].to_numpy() * (rows["wait_lag0"].to_numpy() - m28),
+    }, index=rows.index).clip(lower=0.0)
+
+
+def residual_bands(cal: pd.DataFrame, points: pd.DataFrame) -> dict[tuple[str, int], tuple[float, float]]:
+    """Per baseline and horizon: log-scale residual quantiles giving an 80% interval."""
+    y = np.log1p(cal["y"].to_numpy())
+    bands = {}
+    for name in BASELINES:
+        resid = y - np.log1p(points[name].to_numpy())
+        for h in HORIZONS:
+            r = resid[cal["horizon"].to_numpy() == h]
+            if len(r):
+                bands[(name, h)] = (float(np.quantile(r, ALPHA / 2)), float(np.quantile(r, 1 - ALPHA / 2)))
+    return bands
+
+
+def baseline_interval(points: pd.Series, horizon: pd.Series, bands: dict, name: str) -> tuple[np.ndarray, np.ndarray]:
+    lo = horizon.map(lambda h: bands.get((name, h), (0.0, 0.0))[0]).to_numpy()
+    hi = horizon.map(lambda h: bands.get((name, h), (0.0, 0.0))[1]).to_numpy()
+    base = np.log1p(points.to_numpy())
+    return np.expm1(np.maximum(base + lo, 0)), np.expm1(np.maximum(base + hi, 0))
+
+
+# ── data ──────────────────────────────────────────────────────────────────────
+
+
+def build_rows(panel: pd.DataFrame) -> pd.DataFrame:
+    feats = features.origin_features(panel)
+    rows = features.stack(feats, panel, HORIZONS)
+    # two weeks of history at the origin, so every lag exists
+    return rows[rows["wait_lag13"].notna()].reset_index(drop=True)
+
+
+def _test_start(days: list[date]) -> date:
+    """TEST_START when the data allows a year of training before it, else the last 30% of days."""
+    first, last = days[0], days[-1]
+    if (TEST_START - first).days >= 365 and (last - TEST_START).days >= 60:
+        return TEST_START
+    return first + timedelta(days=int(0.7 * (last - first).days))
+
+
+def _calibration_days(days: list[date]) -> int:
+    """91 days once there is more than a year of data; a smaller share of a short run."""
+    span = (days[-1] - days[0]).days
+    return CALIBRATION_DAYS if span >= 365 else max(14, int(0.2 * span))
+
+
+def _split(rows: pd.DataFrame, cutoff: date, calibration_days: int = CALIBRATION_DAYS
+           ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Training rows (targets before the calibration window) and calibration rows."""
+    known = rows["y"].notna() & (rows["target_date"] < cutoff)
+    cal_from = cutoff - timedelta(days=calibration_days)
+    train = rows[known & (rows["target_date"] < cal_from)]
+    cal = rows[known & (rows["target_date"] >= cal_from)]
+    return train, cal
+
+
+# ── backtest ──────────────────────────────────────────────────────────────────
+
+
+def select(rows: pd.DataFrame, first_cutoff: date, cal_days: int) -> tuple[str, pd.DataFrame]:
+    """Pick the candidate with the lowest pinball loss on a window before the test period.
+
+    The window is the `cal_days` before the first fold's calibration window, so the
+    test period and the conformal calibration data play no part in the choice.
+    """
+    val_end = first_cutoff - timedelta(days=cal_days)
+    val_start = val_end - timedelta(days=cal_days)
+    known = rows["y"].notna()
+    train = rows[known & (rows["target_date"] < val_start)]
+    val = rows[known & (rows["target_date"] >= val_start) & (rows["target_date"] < val_end)]
+    if train["origin"].nunique() < MIN_TRAIN_ORIGINS // 2 or val.empty:
+        logger.warning("model selection skipped: too little data before %s", val_start)
+        return "no_identity_regularised", pd.DataFrame()
+    phi = fit_ar1(train)
+    train, val = with_ar1(train, phi), with_ar1(val, phi)
+    y = val["y"].to_numpy()
+    out = []
+    for name, (cols, params, anchor) in CANDIDATES.items():
+        fitted = QuantileForecaster.fit(train, params, columns=cols, anchor=anchor)
+        q = np.expm1(np.maximum(fitted.raw_log(val), 0))
+        out.append({"candidate": name, "features": len(cols), "pinball": _pinball3(y, q[:, 0], q[:, 1], q[:, 2]),
+                    "mae_p50": metrics.mae(y, q[:, 1])})
+    out.append({"candidate": "persistence (reference)", "features": 1, "pinball": np.nan,
+                "mae_p50": metrics.mae(y, val["wait_lag0"].to_numpy())})
+    table = pd.DataFrame(out)
+    best = table.dropna(subset=["pinball"]).sort_values("pinball").iloc[0]["candidate"]
+    logger.info("model selection on %s to %s: %s", val_start, val_end, best)
+    return str(best), table.assign(window=f"{val_start} to {val_end - timedelta(days=1)}")
+
+
+def backtest(panel: pd.DataFrame, candidate: str | None = None) -> tuple[pd.DataFrame, str, pd.DataFrame]:
+    """Rolling-origin predictions for every test (port, origin, horizon) with an observed target.
+
+    Returns the predictions, the candidate used and the selection table.
+    """
+    rows = build_rows(panel)
+    days = sorted(panel["date"].unique())
+    start, last = _test_start(days), days[-1]
+    cal_days = _calibration_days(days)
+    if candidate is None:
+        candidate, selection = select(rows, start, cal_days)
+    else:
+        selection = pd.DataFrame()
+    cols, params, anchor = CANDIDATES[candidate]
+    cutoffs = []
+    c = start
+    while c <= last:
+        cutoffs.append(c)
+        c += timedelta(days=REFIT_EVERY_DAYS)
+    out = []
+    for i, cutoff in enumerate(cutoffs):
+        end = cutoffs[i + 1] if i + 1 < len(cutoffs) else last + timedelta(days=1)
+        train, cal = _split(rows, cutoff, cal_days)
+        if train["origin"].nunique() < MIN_TRAIN_ORIGINS or cal.empty:
+            logger.warning("cutoff %s: too little training data, skipped", cutoff)
+            continue
+        test = rows[(rows["origin"] >= cutoff) & (rows["origin"] < end) & rows["y"].notna()]
+        if test.empty:
+            continue
+        logger.info("cutoff %s: train %d rows, calibrate %d, test %d", cutoff, len(train), len(cal), len(test))
+        phi = fit_ar1(train)
+        train, cal, test = with_ar1(train, phi), with_ar1(cal, phi), with_ar1(test, phi)
+        model = QuantileForecaster.fit(train, params, columns=cols, anchor=anchor)
+        model.calibrate(cal)
+        bands = residual_bands(cal, baseline_points(cal, phi))
+        pred = model.predict(test)
+        base = baseline_points(test, phi)
+        frame = test[["port", "origin", "horizon", "target_date", "y", "normal_p50"]].copy()
+        frame["cutoff"] = cutoff
+        frame = frame.join(pred).join(base)
+        for name in BASELINES:
+            frame[f"{name}_lo"], frame[f"{name}_hi"] = baseline_interval(base[name], test["horizon"], bands, name)
+        out.append(frame)
+    if not out:
+        raise RuntimeError("no backtest folds could be run; the labelled range is too short")
+    return pd.concat(out, ignore_index=True), candidate, selection
+
+
+def _pinball3(y, lo, mid, hi) -> float:
+    lo, mid, hi = (np.asarray(v, dtype=float) for v in (lo, mid, hi))
+    return float(np.mean([metrics.pinball(y, lo, 0.1), metrics.pinball(y, mid, 0.5),
+                          metrics.pinball(y, hi, 0.9)]))
+
+
+def score(bt: pd.DataFrame, n_boot: int = 500) -> pd.DataFrame:
+    """Per-horizon accuracy, skill with 95% intervals, interval quality and the gate decision."""
+    rows = []
+    for h, d in bt.groupby("horizon"):
+        y = d["y"].to_numpy()
+        maes = {name: metrics.mae(y, d[name].to_numpy()) for name in BASELINES}
+        best = min(maes, key=maes.get)
+        err_model = np.abs(y - d["p50"].to_numpy())
+        err_best = np.abs(y - d[best].to_numpy())
+        err_pers = np.abs(y - d["persistence"].to_numpy())
+        clusters = pd.to_datetime(d["origin"]).to_numpy()
+
+        def skill(v: np.ndarray) -> float:
+            return 1.0 - v[:, 0].mean() / max(v[:, 1].mean(), 1e-9)
+
+        lo_b, hi_b = metrics.cluster_bootstrap_ci(np.column_stack([err_model, err_best]), clusters, skill,
+                                                  n_boot=n_boot)
+        lo_p, hi_p = metrics.cluster_bootstrap_ci(np.column_stack([err_model, err_pers]), clusters, skill,
+                                                  n_boot=n_boot)
+        per_port = d.assign(e_m=err_model, e_b=err_best).groupby("port")[["e_m", "e_b"]].mean()
+        won = int((per_port["e_m"] < per_port["e_b"]).sum())
+        skill_best = 1.0 - err_model.mean() / max(err_best.mean(), 1e-9)
+        gate = bool(lo_b > 0 and won >= min(GATE_MIN_PORTS, len(per_port)))
+        rows.append({
+            "horizon": int(h),
+            "n": len(d),
+            "origins": int(d["origin"].nunique()),
+            "mae_model": err_model.mean(),
+            **{f"mae_{k}": v for k, v in maes.items()},
+            "best_baseline": best,
+            "skill_vs_best": skill_best,
+            "skill_vs_best_lo": lo_b,
+            "skill_vs_best_hi": hi_b,
+            "skill_vs_persistence": 1.0 - err_model.mean() / max(err_pers.mean(), 1e-9),
+            "skill_vs_persistence_lo": lo_p,
+            "skill_vs_persistence_hi": hi_p,
+            "rmse_model": metrics.rmse(y, d["p50"].to_numpy()),
+            "rmse_best": metrics.rmse(y, d[best].to_numpy()),
+            "ports_won": won,
+            "ports": len(per_port),
+            "coverage_raw": metrics.coverage(y, d["raw_p10"].to_numpy(), d["raw_p90"].to_numpy()),
+            "coverage": metrics.coverage(y, d["p10"].to_numpy(), d["p90"].to_numpy()),
+            "width": float((d["p90"] - d["p10"]).mean()),
+            "coverage_best": metrics.coverage(y, d[f"{best}_lo"].to_numpy(), d[f"{best}_hi"].to_numpy()),
+            "width_best": float((d[f"{best}_hi"] - d[f"{best}_lo"]).mean()),
+            "pinball_model": _pinball3(y, d["p10"], d["p50"], d["p90"]),
+            "pinball_best": _pinball3(y, d[f"{best}_lo"], d[best], d[f"{best}_hi"]),
+            "gate_passed": gate,
+            "served": "model" if gate else best,
+        })
+    return pd.DataFrame(rows)
+
+
+def by_port_size(bt: pd.DataFrame, horizon: int = 7) -> pd.DataFrame:
+    """MAE at one horizon for ports that normally have a queue and ports that normally do not."""
+    d = bt[bt["horizon"] == horizon].copy()
+    d["group"] = np.where(d["normal_p50"].fillna(0) >= 3, "normal queue >= 3 ships", "normal queue < 3 ships")
+    out = []
+    for g, part in d.groupby("group"):
+        y = part["y"].to_numpy()
+        row = {"group": g, "ports": part["port"].nunique(), "n": len(part),
+               "mae_model": metrics.mae(y, part["p50"].to_numpy())}
+        for name in BASELINES:
+            row[f"mae_{name}"] = metrics.mae(y, part[name].to_numpy())
+        row["coverage"] = metrics.coverage(y, part["p10"].to_numpy(), part["p90"].to_numpy())
+        out.append(row)
+    return pd.DataFrame(out)
+
+
+# ── serving ───────────────────────────────────────────────────────────────────
+
+
+def forecast_latest(panel: pd.DataFrame, served: dict[int, str], candidate: str) -> pd.DataFrame:
+    """Forecasts issued at the last day of the panel, using per horizon what the gate chose."""
+    rows = build_rows(panel)
+    days = sorted(panel["date"].unique())
+    as_of = days[-1]
+    train, cal = _split(rows, as_of + timedelta(days=1), _calibration_days(days))
+    cols, params, anchor = CANDIDATES[candidate]
+    phi = fit_ar1(train)
+    origin = with_ar1(rows[rows["origin"] == as_of], phi)
+    train, cal = with_ar1(train, phi), with_ar1(cal, phi)
+    model = QuantileForecaster.fit(train, params, columns=cols, anchor=anchor)
+    model.calibrate(cal)
+    bands = residual_bands(cal, baseline_points(cal, phi))
+    pred = model.predict(origin)
+    base = baseline_points(origin, phi)
+    out = origin[["port", "origin", "horizon", "target_date"]].rename(columns={"target_date": "date"}).copy()
+    out[["p10", "p50", "p90"]] = pred[["p10", "p50", "p90"]].to_numpy()
+    out["model"] = VERSION
+    for h, choice in served.items():
+        if choice == "model":
+            continue
+        sel = out["horizon"] == h
+        lo, hi = baseline_interval(base.loc[sel, choice], origin.loc[sel, "horizon"], bands, choice)
+        out.loc[sel, "p50"] = base.loc[sel, choice].to_numpy()
+        out.loc[sel, "p10"], out.loc[sel, "p90"] = lo, hi
+        out.loc[sel, "model"] = f"baseline:{choice}"
+    return out.reset_index(drop=True)
+
+
+def _summary_sentence(table: pd.DataFrame, period: tuple[date, date]) -> str:
+    at = table.set_index("horizon")
+    h = 7 if 7 in at.index else int(at.index.max())
+    r = at.loc[h]
+    served = sorted(int(x) for x in at.index[at["served"] == "model"])
+    span = f"{served[0]}-{served[-1]} days" if served else "no horizon"
+    return (
+        f"Backtest {period[0]} to {period[1]}: at {h} days the median forecast is off by {r['mae_model']:.2f} "
+        f"ships on average against {r[f'mae_{r.best_baseline}']:.2f} for the best simple rule "
+        f"({r.best_baseline}), skill {100 * r.skill_vs_best:.0f}% (95% CI {100 * r.skill_vs_best_lo:.0f} to "
+        f"{100 * r.skill_vs_best_hi:.0f}%); 80% intervals held the actual value {100 * r.coverage:.0f}% of the "
+        f"time. The model is served at {span}; other horizons use the best simple rule."
+    )
+
+
+def run(panel: pd.DataFrame | None = None, n_boot: int = 500) -> Path:
+    """Backtest, score, apply the gate, write the serving forecast and the model card."""
+    panel = common.daily_panel() if panel is None else panel
+    out_dir = common.model_dir(NAME)
+    bt, candidate, selection = backtest(panel)
+    bt.to_parquet(out_dir / "backtest.parquet", index=False)
+    table = score(bt, n_boot=n_boot)
+    sizes = by_port_size(bt)
+    served = {int(r.horizon): r.served for r in table.itertuples()}
+    latest = forecast_latest(panel, served, candidate)
+    latest.to_parquet(out_dir / "forecast_latest.parquet", index=False)
+    period = (min(bt["origin"]), max(bt["target_date"]))
+    (out_dir / "report.md").write_text(
+        f"# Queue forecast backtest\n\nOrigins {period[0]} to {max(bt['origin'])}, "
+        f"{bt['port'].nunique()} ports, {len(bt):,} scored forecasts.\n\n"
+        f"## Model selection (validation window before the test period)\n\n"
+        f"{common.md_table(selection) if len(selection) else 'skipped'}\n\nUsed: `{candidate}`.\n\n"
+        f"## By horizon\n\n{common.md_table(table)}\n\n## By port size, 7 days ahead\n\n"
+        f"{common.md_table(sizes)}\n"
+    )
+    days = sorted(panel["date"].unique())
+    card = {
+        "version": VERSION,
+        "target": "daily mean number of ships waiting for a berth",
+        "method": "pooled HistGradientBoosting quantile regression (p10/p50/p90) on log1p(ships waiting), "
+                  "horizon as a feature, intervals widened by conformalized quantile regression",
+        "candidate": candidate,
+        "features": list(CANDIDATES[candidate][0]),
+        "params": {**GBM_PARAMS, **CANDIDATES[candidate][1]},
+        "anchor": CANDIDATES[candidate][2],
+        "selection": selection.to_dict("records"),
+        "data": {"first_day": days[0], "last_day": days[-1], "ports": int(panel["port"].nunique())},
+        "backtest": {"origins_from": period[0], "targets_to": period[1], "refit_every_days": REFIT_EVERY_DAYS,
+                     "calibration_days": _calibration_days(days), "rows": len(bt)},
+        "by_horizon": table.to_dict("records"),
+        "by_port_size_7d": sizes.to_dict("records"),
+        "gate": {"rule": "serve the model at a horizon if skill vs the best baseline has a 95% CI above 0 and "
+                         f"it wins on at least {GATE_MIN_PORTS} ports", "served": served},
+        "serving_accuracy": {
+            str(int(r.horizon)): {"mae": r.mae_model, "baseline": r.best_baseline,
+                                  "baseline_mae": getattr(r, f"mae_{r.best_baseline}"),
+                                  "skill": r.skill_vs_best, "coverage_80": r.coverage, "served": r.served}
+            for r in table.itertuples()
+        },
+        "summary": _summary_sentence(table, period),
+        "caveats": [
+            "Forecasts are issued from data up to the origin day; in production that requires the live AIS feed.",
+            "Labels are AIS-derived counts of all cargo ships and tankers waiting, not container ships only.",
+            "Queues held far offshore (beyond shore-receiver range) are not visible in NOAA data.",
+        ],
+    }
+    common.write_card(NAME, card)
+    return out_dir / "card.json"

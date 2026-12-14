@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime
+from typing import Annotated
 
 import typer
 
@@ -17,9 +18,11 @@ labels_app = typer.Typer(no_args_is_help=True, help="Build ground-truth congesti
 eval_app = typer.Typer(no_args_is_help=True, help="Backtests and evaluation reports.")
 ports_app = typer.Typer(no_args_is_help=True, help="The port registry.")
 serve_app = typer.Typer(no_args_is_help=True, help="Serving snapshots and the HTTP API.")
+models_app = typer.Typer(no_args_is_help=True, help="Train, backtest and publish the models.")
 advisor_app = typer.Typer(no_args_is_help=True, help="The question-answering advisor.")
 app.add_typer(ingest_app, name="ingest")
 app.add_typer(serve_app, name="serve")
+app.add_typer(models_app, name="models")
 app.add_typer(advisor_app, name="advisor")
 app.add_typer(labels_app, name="labels")
 app.add_typer(eval_app, name="eval")
@@ -168,6 +171,38 @@ def eval_backtest(
             tag=tag,
         )
     )
+
+
+# ── models ────────────────────────────────────────────────────────────────────
+
+MODEL_STEPS = ("labels", "queue", "wait", "anomaly")
+MODEL_STEPS_HELP = "Any of labels, queue, wait, anomaly; default all."
+
+
+@models_app.command("run")
+def models_run(
+    which: Annotated[list[str] | None, typer.Argument(help=MODEL_STEPS_HELP)] = None,
+    n_boot: int = typer.Option(500, help="Bootstrap resamples for confidence intervals."),
+) -> None:
+    """Backtest each model, apply its release gate and write its serving output and card."""
+    from dockwise.models import anomaly, common, labels_card, queue_forecast, wait_time
+
+    steps = which or list(MODEL_STEPS)
+    unknown = sorted(set(steps) - set(MODEL_STEPS))
+    if unknown:
+        raise typer.BadParameter(f"unknown model(s): {', '.join(unknown)}")
+    panel = common.daily_panel() if set(steps) - {"labels"} else None
+    for step in steps:
+        if step == "labels":
+            path = labels_card.run()
+        elif step == "queue":
+            path = queue_forecast.run(panel, n_boot=n_boot)
+        elif step == "wait":
+            path = wait_time.run(panel, n_boot=n_boot)
+        else:
+            path = anomaly.run(panel)
+        card = common.read_card(path.parent.name)
+        typer.echo(f"{step}: {path}\n  {card.get('summary', '')}")
 
 
 # ── serve ─────────────────────────────────────────────────────────────────────

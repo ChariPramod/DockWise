@@ -101,9 +101,25 @@ def build_range(first: date, last: date) -> Path:
     return rebuild()
 
 
+OCCUPANCY_INPUT = ("hour", "port", "state", "vessel_class", "large")
+CHUNK_DAYS = 31
+
+
+def occupancy_all() -> pd.DataFrame:
+    """Occupancy for every classified day, a month at a time to bound memory."""
+    days = states.built_days()
+    if not days:
+        raise FileNotFoundError("no vessel-hour states; run `dockwise labels build`")
+    chunks = [days[i : i + CHUNK_DAYS] for i in range(0, len(days), CHUNK_DAYS)]
+    return pd.concat(
+        [occupancy(states.load(chunk, columns=OCCUPANCY_INPUT)) for chunk in chunks],
+        ignore_index=True,
+    )
+
+
 def rebuild() -> Path:
     """Port-day table from every classified day on disk."""
-    table = occupancy(states.load())
+    table = occupancy_all()
     try:
         ep = episodes.build()
     except RuntimeError:

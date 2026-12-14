@@ -1,0 +1,158 @@
+"""Model pipelines on small synthetic data: no leakage, the gate, calls, mixtures, detectors."""
+
+from datetime import date, timedelta
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from dockwise.models import anomaly, features, queue_forecast, wait_time
+
+
+def synthetic_panel(n_ports: int = 6, n_days: int = 240, seed: int = 0) -> pd.DataFrame:
+    """Mean-reverting queues with a weekly cycle, one row per port and day, no gaps."""
+    rng = np.random.default_rng(seed)
+    start = date(2024, 1, 1)
+    rows = []
+    for i in range(n_ports):
+        level, x = 2.0 + 3 * i, 2.0 + 3 * i
+        for d in range(n_days):
+            x = max(0.0, level + 0.8 * (x - level) + rng.normal(0, 1 + 0.3 * i) + (1.0 if d % 7 == 1 else 0))
+            berth = max(0.0, 8 + i + rng.normal(0, 1))
+            rows.append({
+                "port": f"P{i}", "date": start + timedelta(days=d), "waiting_mean": x, "waiting_max": x + 2,
+                "waiting_cargo_mean": 0.7 * x, "waiting_large_cargo_mean": 0.3 * x, "waiting_tanker_mean": 0.3 * x,
+                "at_berth_mean": berth, "queue_share": x / (x + berth) if x + berth else 0.0,
+                "berth_arrivals": 4.0, "wait_hours_mean": 10.0, "region": "East Coast" if i % 2 else "Gulf Coast",
+            })
+    p = pd.DataFrame(rows)
+    p["port_code"] = p["port"].astype("category").cat.codes.astype("int16")
+    p["region_code"] = p["region"].astype("category").cat.codes.astype("int8")
+    return p.sort_values(["port", "date"]).reset_index(drop=True)
+
+
+def test_features_use_only_the_past_and_targets_align():
+    panel = synthetic_panel(n_ports=2, n_days=60)
+    base = features.origin_features(panel)
+    changed = panel.copy()
+    future = changed["date"] > date(2024, 2, 1)
+    changed.loc[future, ["waiting_mean", "at_berth_mean"]] += 50
+    after = features.origin_features(changed)
+    past = (base["date"] <= date(2024, 2, 1)).to_numpy()
+    cols = [c for c in features.ORIGIN_FEATURES if c not in ("port_code", "region_code")]
+    pd.testing.assert_frame_equal(base.loc[past, cols], after.loc[past, cols])
+
+    rows = features.stack(base, panel, [1, 3, 9])
+    one = rows[(rows["port"] == "P0") & (rows["horizon"] == 3)].iloc[20]
+    truth = panel[(panel["port"] == "P0") & (panel["date"] == one["target_date"])]["waiting_mean"].iloc[0]
+    assert one["y"] == truth
+    same = panel[(panel["port"] == "P0") & (panel["date"] == one["target_date"] - timedelta(days=7))]
+    assert one["same_weekday"] == same["waiting_mean"].iloc[0]
+
+
+@pytest.fixture
+def small_gbm(monkeypatch):
+    monkeypatch.setattr(queue_forecast, "GBM_PARAMS", {**queue_forecast.GBM_PARAMS, "max_iter": 40})
+
+
+def test_queue_backtest_scores_every_horizon_and_gates(small_gbm):
+    panel = synthetic_panel()
+    bt, candidate, selection = queue_forecast.backtest(panel, candidate="lean_regularised")
+    assert candidate == "lean_regularised" and selection.empty
+    assert (bt["origin"] >= min(bt["cutoff"])).all()
+    assert (pd.to_datetime(bt["target_date"]) > pd.to_datetime(bt["origin"])).all()
+    table = queue_forecast.score(bt, n_boot=50)
+    assert list(table["horizon"]) == list(queue_forecast.HORIZONS)
+    assert table["coverage"].between(0.6, 1.0).all()
+    for r in table.itertuples():
+        assert r.served == ("model" if r.gate_passed else r.best_baseline)
+    served = {int(r.horizon): r.served for r in table.itertuples()}
+    latest = queue_forecast.forecast_latest(panel, served, "lean_regularised")
+    assert len(latest) == panel["port"].nunique() * len(queue_forecast.HORIZONS)
+    assert (latest["p10"] <= latest["p50"]).all() and (latest["p50"] <= latest["p90"]).all()
+
+
+def test_conformal_widening_reaches_nominal_coverage(small_gbm):
+    panel = synthetic_panel(n_days=200, seed=3)
+    rows = queue_forecast.build_rows(panel)
+    cutoff = date(2024, 5, 15)
+    train, cal = queue_forecast._split(rows, cutoff, 40)
+    model = queue_forecast.QuantileForecaster.fit(train, {"max_iter": 30}, columns=queue_forecast.LEAN)
+    model.calibrate(cal)
+    test = rows[(rows["origin"] >= cutoff) & rows["y"].notna()]
+    pred = model.predict(test)
+    covered = ((test["y"] >= pred["p10"]) & (test["y"] <= pred["p90"])).mean()
+    assert covered >= 0.72  # 80% nominal, small sample
+
+
+def episode(mmsi, state, start, hours, port, **kw):
+    start = pd.Timestamp(start)
+    return {"mmsi": mmsi, "state": state, "start": start, "end": start + pd.Timedelta(hours=hours),
+            "hours": float(hours), "port": port, "port_final": kw.get("port_final", port),
+            "vessel_class": "cargo", "length_m": 250, "large": True, "left_censored": kw.get("left", False),
+            "right_censored": False}
+
+
+def test_calls_merge_dock_shifts_and_measure_the_wait_before_the_first_berth():
+    ep = pd.DataFrame([
+        episode(1, "waiting", "2024-03-01 00:00", 30, "Houston", port_final="Houston"),
+        episode(1, "berth", "2024-03-02 08:00", 20, "Houston"),
+        episode(1, "berth", "2024-03-03 06:00", 10, "Houston"),  # shifted to another dock: same call
+        episode(1, "berth", "2024-03-10 00:00", 12, "Houston"),  # a week later: new call, no wait
+        episode(2, "waiting", "2024-03-01 00:00", 40, "Savannah"),  # never berths
+        episode(3, "berth", "2024-03-01 00:00", 1, "Savannah", left=True),
+    ])
+    calls = wait_time.build_calls(ep).sort_values(["mmsi", "arrival"]).reset_index(drop=True)
+    assert len(calls) == 4
+    first, second = calls.iloc[0], calls.iloc[1]
+    assert first["wait_hours"] == 30 and first["waited"] and first["berthed"]
+    assert second["wait_hours"] == 0 and not second["waited"]
+    assert not calls.iloc[2]["berthed"]
+    assert len(wait_time.usable(calls)) == 2
+
+
+def test_unconditional_quantiles_of_the_hurdle_mixture():
+    cond = np.log1p(np.array([[2, 4, 8, 16, 32, 48]] * 3, dtype=float))  # levels .1 .25 .5 .75 .9 .95
+    p = np.array([0.0, 0.3, 1.0])
+    med = wait_time.unconditional(p, cond, 0.5)
+    assert med[0] == 0 and med[1] == 0  # half the ships do not wait when p < 0.5
+    assert med[2] == pytest.approx(8.0)
+    p90 = wait_time.unconditional(p, cond, 0.9)
+    # p = 0.3: level (0.9 - 0.7) / 0.3 = 0.667, between the 0.5 and 0.75 conditional quantiles
+    assert 8 < p90[1] < 16 and p90[2] == pytest.approx(32.0)
+
+
+def detector_panel() -> pd.DataFrame:
+    p = synthetic_panel(n_ports=3, n_days=150, seed=1)
+    p.loc[(p["port"] == "P1") & (p["date"] == date(2024, 4, 10)), "waiting_mean"] += 40
+    drop = (p["port"] == "P2") & p["date"].between(date(2024, 5, 1), date(2024, 5, 4))
+    p.loc[drop, "at_berth_mean"] = 1.0
+    return p
+
+
+def test_detectors_flag_a_spike_and_a_berth_closure_and_ignore_quiet_days():
+    p = detector_panel()
+    runs = anomaly.runs(anomaly.flags(anomaly.scores(p)))
+    surge = runs[(runs["kind"] == "queue_surge") & (runs["port"] == "P1")]
+    assert date(2024, 4, 10) in set(surge["date"])
+    closure = runs[(runs["kind"] == "berth_activity_drop") & (runs["port"] == "P2")]
+    assert len(closure) == 1 and closure.iloc[0]["date"] == date(2024, 5, 1) and closure.iloc[0]["days"] == 4
+    # the first 28 days have no baseline, so nothing can be flagged there
+    assert (pd.to_datetime(runs["date"]) >= pd.Timestamp("2024-01-29")).all()
+
+
+def test_event_recall_counts_flags_in_the_window():
+    p = detector_panel()
+    runs = anomaly.runs(anomaly.flags(anomaly.scores(p)))
+    events = [anomaly.Event("closure", date(2024, 5, 1), date(2024, 5, 3), ("P2",), "test"),
+              anomaly.Event("nothing happened", date(2024, 3, 1), date(2024, 3, 2), ("P0",), "test")]
+    summary, pairs = anomaly.evaluate(runs, p, events)
+    combined = summary.set_index("detector").loc["combined"]
+    assert combined["event_ports"] == 2 and combined["detected"] >= 1
+    assert pairs[(pairs["detector"] == "berth_activity_drop") & (pairs["event"] == "closure")]["detected"].all()
+
+
+def test_cusum_restarts_after_an_alarm():
+    z = np.array([3.0] * 12)
+    out = anomaly._cusum(z, np.array(["A"] * 12))
+    assert out.max() >= anomaly.CUSUM_H and (out < anomaly.CUSUM_H).sum() > 6
