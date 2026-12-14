@@ -173,6 +173,14 @@ def eval_backtest(
     )
 
 
+@eval_app.command("nlp")
+def eval_nlp() -> None:
+    """Held-out evaluation of the port resolver, intent models, advisor and number check."""
+    from dockwise.nlp import evaluate
+
+    typer.echo(evaluate.run())
+
+
 # ── models ────────────────────────────────────────────────────────────────────
 
 MODEL_STEPS = ("labels", "queue", "wait", "anomaly")

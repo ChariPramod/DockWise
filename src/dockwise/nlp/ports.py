@@ -171,9 +171,14 @@ class Resolution:
 
 
 class PortResolver:
-    def __init__(self, ports: list[dict]):
-        """`ports`: registry rows with at least name, display_name, slug, locode."""
+    def __init__(self, ports: list[dict], curated: bool = True, fuzzy: bool = True):
+        """`ports`: registry rows with at least name, display_name, slug, locode.
+
+        `curated` (shipping nicknames, shared names) and `fuzzy` (typo matching) can be
+        switched off to measure what each adds (docs/experiments/EXP-07-nlp.md).
+        """
         self.names = {p["name"] for p in ports}
+        self.fuzzy = fuzzy
         self.locodes: dict[str, str] = {}
         index: dict[str, set[str]] = {}
 
@@ -197,11 +202,11 @@ class PortResolver:
             if locode:
                 self.locodes[locode] = name
                 add(locode, name)
-        for name, aliases in CURATED.items():
+        for name, aliases in CURATED.items() if curated else ():
             if name in self.names:
                 for alias in aliases:
                     add(alias, name)
-        for alias, names in SHARED.items():
+        for alias, names in SHARED.items() if curated else ():
             known = {n for n in names if n in self.names}
             if known:
                 index[normalize(alias)] = known
@@ -244,7 +249,7 @@ class PortResolver:
                 mentions.append(Mention(text[start:end], self.index[phrase], "alias", 100.0, start, end))
                 taken.append((start, end))
 
-        for size in range(min(3, MAX_NGRAM), 0, -1):
+        for size in range(min(3, MAX_NGRAM), 0, -1) if self.fuzzy else ():
             for i in range(len(tokens) - size + 1):
                 start, end = tokens[i][1], tokens[i + size - 1][2]
                 if not free(start, end):
@@ -280,7 +285,7 @@ class PortResolver:
             port = names[0] if len(names) == 1 else None
             return Resolution(port, names, "alias", 100.0)
         mentions = self.extract(text)
-        if not mentions and len(key) >= 4:
+        if not mentions and self.fuzzy and len(key) >= 4:
             hit = process.extractOne(key, self.fuzzy_keys, scorer=fuzz.WRatio, score_cutoff=86.0)
             if hit:
                 alias, score, _ = hit

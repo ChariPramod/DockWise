@@ -82,3 +82,28 @@ def test_glossary_finds_the_right_entry():
     assert glossary.search("what does at berth mean")[0]["key"] == "at_berth"
     assert glossary.search("where does the data come from")[0]["key"] == "sources"
     assert glossary.search("zzzz qqqq") == []
+
+
+def test_units_must_match_the_kind_of_field():
+    tool = {"waiting": 18.0, "wait_hours_p50": 30.0, "probability_of_waiting": 0.4, "horizon_days": 7}
+    assert grounding.verify("a median wait of 30 hours, 18 ships waiting, 40% chance", [tool]).grounded
+    assert grounding.verify("expected in 7 days", [tool]).grounded
+    wrong = grounding.verify("a median wait of 18 hours", [tool])
+    assert wrong.ungrounded == ["18"]  # 18 is a ship count, not hours
+    assert grounding.verify("a median wait of 18 hours", [tool], units=False).grounded
+    # the user's own numbers are fair to repeat, whatever the unit
+    assert grounding.verify("over the next 10 days", [tool, "what about the next 10 days?"]).grounded
+
+
+def test_v2_matcher_reproduces_fragment_matching():
+    from dockwise.nlp.evaluate import V2Matcher, mention_scores
+
+    m = V2Matcher(["Los Angeles-Long Beach", "Mobile", "Houston (US-TX)", "Portland, OR", "Portland, ME"])
+    assert m.extract("queue at long beach") == [("Los Angeles-Long Beach",)]
+    assert m.extract("is there a mobile app") == [("Mobile",)]  # v2 had no case or context rule
+    rows = [{"text": "is there a mobile app", "ports": []},
+            {"text": "Houston (US-TX) and Mobile", "ports": ["Houston (US-TX)", "Mobile"]},
+            {"text": "portland", "ports": ["Portland, OR", "Portland, ME"], "ambiguous": True}]
+    scores, errors = mention_scores(rows, m.extract)
+    assert scores["false_positive_rate"] == 1.0 and scores["recall"] == 1.0
+    assert scores["ambiguity_reported"] == 0.0 and len(errors) == 2

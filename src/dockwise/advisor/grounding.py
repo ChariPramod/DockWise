@@ -11,6 +11,13 @@ transformations are the ones a careful writer makes without new information:
 * a fraction written as a percentage (0.42 -> "42%");
 * hours written as days, for values whose field name says they are hours.
 
+With `units=True` (the default) a number followed by a unit must also match a
+field of that kind: "18 hours" an hours field, "3 days" a day or hours field,
+"62%" a percentage, probability or share, "12 ships" a field that is none of
+those. Tool results carry hundreds of numbers (a 90-day history has 630), so
+without this a wrong number often equals some unrelated figure by chance;
+EXP-07 measures how much the unit check closes that gap.
+
 Dates, years and list numbering are ignored. Numbers written as words ("two
 ships") are not checked; the prompt asks for digits.
 
@@ -40,12 +47,27 @@ NUMBER_RE = re.compile(r"(?<![\w.])([-+−]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s
 YEAR_RANGE = range(1900, 2101)
 
 
+UNIT_RE = {
+    "hours": re.compile(r"^\s?-?(hours?|hrs?|h)\b", re.IGNORECASE),
+    "days": re.compile(r"^\s?-?(days?)\b", re.IGNORECASE),
+    "ships": re.compile(r"^\s?(ships?|vessels?|tankers?|containerships?)\b", re.IGNORECASE),
+}
+UNIT_KEYS = {
+    "hours": ("hour",),
+    "days": ("day", "horizon", "hour"),
+    "percent": ("pct", "prob", "share", "coverage", "percent", "skill"),
+}
+
+
 @dataclass(frozen=True)
 class Claim:
     text: str
     value: float
     decimals: int
     percent: bool
+    start: int = -1  # position in the answer
+    end: int = -1
+    unit: str | None = None  # hours | days | ships | percent, from the words after the number
 
 
 @dataclass
@@ -77,8 +99,25 @@ def claims(text: str) -> list[Claim]:
             value = -value
         if not frac and not pct and int(abs(value)) in YEAR_RANGE and len(whole) == 4:
             continue
-        out.append(Claim(m.group(0).strip(), value, max(0, len(frac) - 1), bool(pct)))
+        out.append(Claim(m.group(0).strip(), value, max(0, len(frac) - 1), bool(pct), m.start(), m.end(),
+                         "percent" if pct else _unit(text[m.end(): m.end() + 16])))
     return out
+
+
+def _unit(after: str) -> str | None:
+    return next((unit for unit, pattern in UNIT_RE.items() if pattern.match(after)), None)
+
+
+def _key_fits(unit: str | None, key: str, value: float) -> bool:
+    """Unkeyed evidence (the user's own question, fixed template text) fits any unit."""
+    key = key.lower()
+    if unit is None or not key:
+        return True
+    if unit == "ships":
+        return not any(k in key for k in ("hour", "pct", "prob", "share", "coverage", "day", "horizon"))
+    if unit == "percent" and abs(value) <= 1.0:
+        return True
+    return any(k in key for k in UNIT_KEYS[unit])
 
 
 def _walk(obj: object, key: str = "") -> Iterable[tuple[str, float]]:
@@ -104,10 +143,17 @@ def evidence(sources: Iterable[object]) -> list[tuple[str, float]]:
     return values
 
 
-def _supported(claim: Claim, values: list[tuple[str, float]]) -> bool:
+def supported(claim: Claim, values: list[tuple[str, float]], units: bool = True) -> bool:
+    """Whether `claim` equals some evidence value under the accepted transformations."""
+    return _supported(claim, values, units)
+
+
+def _supported(claim: Claim, values: list[tuple[str, float]], units: bool = True) -> bool:
     tol = 0.5 * 10 ** (-claim.decimals) + 1e-9
     target = abs(claim.value)
     for key, v in values:
+        if units and not _key_fits(claim.unit, key, v):
+            continue
         options = [abs(v)]
         if claim.percent or abs(v) <= 1.0:
             options.append(abs(v) * 100.0)
@@ -118,11 +164,11 @@ def _supported(claim: Claim, values: list[tuple[str, float]]) -> bool:
     return False
 
 
-def verify(answer: str, sources: Iterable[object]) -> GroundingReport:
+def verify(answer: str, sources: Iterable[object], units: bool = True) -> GroundingReport:
     values = evidence(sources)
     found = claims(answer)
     report = GroundingReport(checked=len(found))
     for claim in found:
-        if not _supported(claim, values):
+        if not _supported(claim, values, units):
             report.ungrounded.append(claim.text)
     return report
