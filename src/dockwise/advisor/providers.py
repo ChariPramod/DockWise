@@ -181,8 +181,10 @@ def from_env() -> Provider | None:
     if choice in {"anthropic", "claude"}:
         return AnthropicProvider()
     if choice == "groq":
+        # Groq retired llama-3.3-70b-versatile for free and developer accounts on 16 Aug 2026 and
+        # points to gpt-oss instead (docs/research/04-llm-nlp-maritime.md, section 5). Not yet run live.
         return OpenAICompatibleProvider(
-            "https://api.groq.com/openai/v1", os.environ.get("DOCKWISE_LLM_MODEL", "llama-3.3-70b-versatile"),
+            "https://api.groq.com/openai/v1", os.environ.get("DOCKWISE_LLM_MODEL", "openai/gpt-oss-120b"),
             api_key=os.environ.get("GROQ_API_KEY"), label="groq")
     if choice == "ollama":
         return OpenAICompatibleProvider(

@@ -1,0 +1,58 @@
+import { describeApiBase, isApiError } from './client';
+
+export interface ErrorDescription {
+  title: string;
+  message: string;
+  hint?: string;
+}
+
+/** Words for an error, by kind. Never phrased so that a failure could read as "all clear". */
+export function describeError(error: unknown): ErrorDescription {
+  if (!isApiError(error)) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { title: 'Something went wrong', message: message || 'An unexpected error occurred.' };
+  }
+  switch (error.kind) {
+    case 'network':
+      return {
+        title: 'Cannot reach the DockWise API',
+        message: `No response from ${describeApiBase()}. No figures are shown until it answers.`,
+        hint: 'Start it with `uv run dockwise serve api`, or set VITE_API_BASE to where it runs.',
+      };
+    case 'timeout':
+      return {
+        title: 'The API took too long to answer',
+        message: error.message,
+        hint: 'Try again in a moment.',
+      };
+    case 'no_snapshot':
+      return {
+        title: 'No data snapshot is published',
+        // Not the API's detail: for some endpoints it is a server file path.
+        message: 'The API is running but has no data to serve yet, so no figures are shown.',
+        hint: 'Publish one with `uv run dockwise serve publish`, then try again.',
+      };
+    case 'not_found':
+      return {
+        title: 'No matching port',
+        message: error.detail ?? 'No port matches that name.',
+      };
+    case 'bad_request':
+      return {
+        title: 'The API rejected this request',
+        message: error.detail ?? error.message,
+      };
+    case 'bad_response':
+      return {
+        title: 'Unexpected answer from the API',
+        message: error.message,
+        hint: `Check that VITE_API_BASE (${describeApiBase()}) points at the DockWise API.`,
+      };
+    case 'http':
+    default:
+      return {
+        title: error.status ? `The API failed (HTTP ${error.status})` : 'The API failed',
+        message: error.message,
+      };
+  }
+}
