@@ -201,7 +201,9 @@ def test_mention_scores_count_groups_as_ports_and_leave_areas_out():
 
 
 def test_guards_refuse_weather_and_schedules_even_with_a_port():
-    model = intent.default_model()
+    r = registry_resolver()
+    texts, labels = intent.load_examples()
+    model = intent.HybridIntentModel(intent.IntentModel(resolver=r).fit(texts, labels), intent.KeywordIntentModel(r))
     assert model.predict_one("Is it windy in Houston?").intent == "out_of_scope"
     assert model.predict_one("When is the next ship due to arrive at Oakland from Busan?").intent == "out_of_scope"
     # the same words in a question about the queue are fine

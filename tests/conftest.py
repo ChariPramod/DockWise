@@ -110,3 +110,19 @@ def resolver():
     from dockwise.nlp.ports import PortResolver
 
     return PortResolver(port_rows())
+
+
+@pytest.fixture(autouse=True)
+def fresh_caches():
+    """Process-wide caches (resolver, intent model, advisor) must not carry one test's data into the next."""
+    from dockwise.advisor import agent
+    from dockwise.nlp import intent, ports
+
+    def clear():
+        ports.default_resolver.cache_clear()
+        intent.default_model.cache_clear()
+        agent.default_advisor.cache_clear()
+
+    clear()
+    yield
+    clear()

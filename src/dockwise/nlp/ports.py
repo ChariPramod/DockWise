@@ -601,6 +601,14 @@ def _named_abroad(text: str, port: str) -> bool:
 
 @lru_cache(maxsize=1)
 def default_resolver() -> PortResolver:
-    from dockwise.ports import registry
+    """From the published serving snapshot's port table, so the API needs nothing but the
+    snapshot; from the registry file when nothing is published yet (pipeline runs)."""
+    from dockwise.serving import snapshot
 
-    return PortResolver(registry.load().to_dict("records"))
+    try:
+        ports = snapshot.load().ports
+    except FileNotFoundError:
+        from dockwise.ports import registry
+
+        ports = registry.load()
+    return PortResolver(ports.to_dict("records"))
