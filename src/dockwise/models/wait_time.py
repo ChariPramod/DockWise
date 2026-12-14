@@ -105,8 +105,10 @@ def build_calls(ep: pd.DataFrame) -> pd.DataFrame:
         first_berth=("first_berth", "first"), wait_hours=("wait_part", "sum"),
         vessel_class=("vessel_class", "first"), length_m=("length_m", "max"), large=("large", "max"),
         left_censored=("left_censored", "first"), last_right_censored=("right_censored", "last"),
+        last_end=("end", "max"),
     ).reset_index(drop=True)
     calls["berthed"] = calls["first_berth"].notna()
+    calls["raw_wait_hours"] = calls["wait_hours"]
     calls["waited"] = calls["wait_hours"] >= WAIT_MIN_HOURS
     calls["wait_hours"] = np.where(calls["waited"], calls["wait_hours"], 0.0)
     calls["arrival_date"] = calls["arrival"].dt.date

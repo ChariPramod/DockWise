@@ -30,6 +30,14 @@ def test_offline_answers_are_grounded(advisor_factory):
     assert fc.intent == "forecast" and fc.grounding["grounded"] and "80% interval" in fc.answer
 
 
+def test_wait_answer_reports_ships_already_waiting_and_stays_grounded(advisor_factory):
+    out = advisor_factory().answer("How long would a cargo ship wait at Savannah?")
+    assert out.intent == "wait_time"
+    assert "waiting there in the last observed hour, for 30 hours so far" in out.answer
+    assert "about 40%" in out.answer
+    assert out.grounding["grounded"]
+
+
 def test_follow_up_questions_reuse_the_last_port(advisor_factory):
     adv = advisor_factory()
     adv.answer("Is Savannah congested?", session_id="s")

@@ -238,6 +238,25 @@ def forecast(port: str) -> dict:
     return out
 
 
+REMAINING_HORIZON_HOURS = 24
+
+
+def _waiting_now(s: snap.Snapshot, key: str, vessel_class: str) -> dict | None:
+    """Ships of the class waiting at the port in the last observed hour, with the remaining-wait
+    estimate: how long they have waited, and how many are expected to reach a berth within a day."""
+    v = s.vessels
+    if v.empty or "p_berth_24h" not in v.columns:
+        return None
+    here = v[(v["port"] == key) & (v["state"] == "waiting") & (v["vessel_class"] == vessel_class)
+             & v["p_berth_24h"].notna()]
+    if here.empty:
+        return None
+    return {"ships": len(here), "median_hours_waited": _num(here["waited_hours"].median(), 0),
+            "expected_to_berth": _num(here["p_berth_24h"].sum(), 1),
+            "share_expected_to_berth": _num(here["p_berth_24h"].mean(), 2),
+            "horizon_hours": REMAINING_HORIZON_HOURS}
+
+
 def wait_estimate(port: str, vessel_class: str = "cargo", length_m: float | None = None) -> dict:
     s = _current()
     row = _port_row(s, port)
@@ -247,6 +266,9 @@ def wait_estimate(port: str, vessel_class: str = "cargo", length_m: float | None
     out = {"port": row["display_name"], "key": row["name"], "vessel_class": vessel_class,
            "length_m": _num(length_m, 0), "as_of": s.as_of.isoformat(), "available": False,
            "freshness": _freshness(s)}
+    now = _waiting_now(s, row["name"], vessel_class)
+    if now:
+        out["waiting_now"] = now
     g = s.wait_grid
     if g.empty:
         out["reason"] = "waiting-time model not published yet"
@@ -287,7 +309,11 @@ def vessels(port: str | None = None, state: str | None = None) -> dict:
     items = [] if v.empty else [
         {"mmsi": int(r.mmsi), "name": r.vessel_name if isinstance(r.vessel_name, str) else None,
          "class": r.vessel_class, "length_m": _num(r.length_m, 0), "state": r.state,
-         "port": _display(s, r.port), "lat": _num(r.lat, 4), "lon": _num(r.lon, 4)}
+         "port": _display(s, r.port), "lat": _num(r.lat, 4), "lon": _num(r.lon, 4),
+         # remaining-wait estimate, for waiting ships when the model describes this data date
+         "waited_hours": _num(getattr(r, "waited_hours", None), 0),
+         "p_berth_24h": _num(getattr(r, "p_berth_24h", None), 2),
+         "hours_to_even": _num(getattr(r, "hours_to_even", None), 0)}
         for r in v.itertuples()
     ]
     return {"as_of_hour": hour, "count": len(items), "port": _display(s, key) if key else None,

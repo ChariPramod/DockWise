@@ -54,7 +54,7 @@ const vessels = {
   count: 2,
   port: 'Savannah',
   items: [
-    { mmsi: 215560000, name: 'APL SENTOSA', class: 'cargo', length_m: 369.0, state: 'waiting', port: 'Savannah', lat: 31.9647, lon: -80.2891 },
+    { mmsi: 215560000, name: 'APL SENTOSA', class: 'cargo', length_m: 369.0, state: 'waiting', port: 'Savannah', lat: 31.9647, lon: -80.2891, waited_hours: 30, p_berth_24h: 0.4, hours_to_even: 36 },
     { mmsi: 256820000, name: 'ARCADIA', class: 'cargo', length_m: 180.0, state: 'berth', port: 'Savannah', lat: 32.0797, lon: -81.0627 },
   ],
   freshness,
@@ -236,6 +236,11 @@ describe.each([
     const ships = screen.getByRole('region', { name: 'Ships at the port in the last observed hour' });
     await waitFor(() => expect(within(ships).getByTestId('vessel-map')).toBeInTheDocument());
     expect(ships).toHaveTextContent('Mar 18, 2025, 23:00 UTC');
+    // the remaining-wait columns, for the waiting ship only
+    const list = within(ships).getByRole('region', { name: 'Ships at the port' });
+    expect(list).toHaveTextContent('Chance of a berth within 24 h');
+    expect(list).toHaveTextContent('40%');
+    expect(list).toHaveTextContent('30 h');
     expect(screen.getByRole('region', { name: 'On the data date' })).toHaveTextContent('9.8');
     expectNoRenderErrors();
   });

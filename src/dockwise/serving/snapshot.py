@@ -9,7 +9,8 @@
         forecasts.parquet  latest queue forecast per monitored port and horizon
         wait_grid.parquet  waiting-time estimates by port, vessel class and length
         anomalies.parquet  flagged port-days
-        vessels.parquet    ships waiting or at berth in the last observed hour
+        vessels.parquet    ships waiting or at berth in the last observed hour, with
+                           the remaining-wait estimate for those waiting
         validation.parquet AIS-derived counts next to the official BTS series
         models.json        model cards (what was trained, how it scored, gate decision)
 
@@ -134,7 +135,25 @@ def _vessels(as_of: date) -> pd.DataFrame:
     snap = vh[vh["hour"] == last]
     cols = ["mmsi", "vessel_name", "imo", "vessel_class", "length_m", "state", "port", "lat", "lon",
             "sog", "anchorage_id", "hour"]
-    return snap[[c for c in cols if c in snap.columns]].reset_index(drop=True)
+    snap = snap[[c for c in cols if c in snap.columns]].reset_index(drop=True)
+    return _with_remaining_wait(snap, as_of)
+
+
+REMAINING_WAIT_COLUMNS = ("waited_hours", "p_berth_24h", "hours_to_even")
+
+
+def _with_remaining_wait(snap: pd.DataFrame, as_of: date) -> pd.DataFrame:
+    """Add how long each waiting ship has waited and its chance of a berth within a day,
+    when the remaining-wait model describes this data date."""
+    from dockwise.models import remaining_wait
+
+    latest = remaining_wait.latest_for(as_of)
+    if latest.empty:
+        return snap
+    est = latest[["mmsi", *REMAINING_WAIT_COLUMNS]].drop_duplicates("mmsi")
+    out = snap.merge(est, on="mmsi", how="left")
+    out.loc[out["state"] != "waiting", list(REMAINING_WAIT_COLUMNS)] = np.nan
+    return out
 
 
 def _validation() -> pd.DataFrame:
@@ -187,7 +206,8 @@ def publish(as_of: date | None = None) -> Path:
             "positions": "NOAA Office for Coastal Management, MarineCadastre nationwide AIS (published quarterly)",
             "port_registry": "IMF PortWatch ports database",
             "geofences": "NOAA charted anchorages; USACE port facilities (docks)",
-            "validation": "US DOT BTS Supply Chain and Freight Indicators: containerships awaiting berths",
+            "validation": "US DOT BTS Supply Chain and Freight Indicators: containerships awaiting berths "
+                          "and anchored",
         },
         "live_feed": False,
     }

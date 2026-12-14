@@ -7,10 +7,12 @@ import { Num } from '../../components/Num';
 import { Panel } from '../../components/Panel';
 import { QueryView } from '../../components/QueryView';
 import { EmptyState } from '../../components/States';
-import { formatHourUtc, formatLength } from '../../lib/display';
+import { formatHourUtc, formatHours, formatLength, formatProbability } from '../../lib/display';
 
 function VesselTable({ data }: { data: VesselsResponse }) {
   const items = [...data.items].sort((a, b) => a.state.localeCompare(b.state) || (a.name ?? '').localeCompare(b.name ?? ''));
+  // the remaining-wait columns appear only when the snapshot has the estimate
+  const remaining = items.some((v) => v.p_berth_24h !== undefined && v.p_berth_24h !== null);
   return (
     <div className="table-scroll" role="region" aria-label="Ships at the port" tabIndex={0}>
       <table className="data-table compact">
@@ -21,6 +23,12 @@ function VesselTable({ data }: { data: VesselsResponse }) {
             <th scope="col">State</th>
             <th scope="col">Class</th>
             <th scope="col" className="num-cell">Length</th>
+            {remaining ? (
+              <>
+                <th scope="col" className="num-cell">Waited so far</th>
+                <th scope="col" className="num-cell">Chance of a berth within 24 h</th>
+              </>
+            ) : null}
             <th scope="col" className="num-cell">MMSI</th>
           </tr>
         </thead>
@@ -33,6 +41,16 @@ function VesselTable({ data }: { data: VesselsResponse }) {
               <td className="num-cell">
                 <Num value={v.length_m} format={formatLength} />
               </td>
+              {remaining ? (
+                <>
+                  <td className="num-cell">
+                    <Num value={v.waited_hours ?? null} format={formatHours} missing={v.state === 'berth' ? 'at berth' : undefined} />
+                  </td>
+                  <td className="num-cell">
+                    <Num value={v.p_berth_24h ?? null} format={formatProbability} missing={v.state === 'berth' ? 'at berth' : undefined} />
+                  </td>
+                </>
+              ) : null}
               <td className="num-cell">{v.mmsi}</td>
             </tr>
           ))}

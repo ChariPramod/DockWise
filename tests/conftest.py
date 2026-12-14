@@ -69,7 +69,8 @@ def write_snapshot(root) -> None:
     vessels = pd.DataFrame([
         {"mmsi": 366000001, "vessel_name": "TEST ONE", "imo": 9000001, "vessel_class": "cargo",
          "length_m": 300, "state": "waiting", "port": "Savannah", "lat": 31.9, "lon": -80.8, "sog": 0.1,
-         "anchorage_id": 3, "hour": datetime(2025, 6, 30, 23)},
+         "anchorage_id": 3, "hour": datetime(2025, 6, 30, 23), "waited_hours": 30.0, "p_berth_24h": 0.4,
+         "hours_to_even": 36.0},
     ])
     validation = pd.DataFrame([
         {"date": AS_OF - timedelta(days=7), "port": "Savannah", "segment": "Savannah",

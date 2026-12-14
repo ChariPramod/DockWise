@@ -55,7 +55,9 @@ SPECS: list[dict[str, Any]] = [
     {
         "name": "get_wait_estimate",
         "description": "Estimated waiting time for a ship arriving at a port on the data date: probability of "
-                       "waiting, median and 90th-percentile hours, by vessel class and length.",
+                       "waiting, median and 90th-percentile hours, by vessel class and length; and, for ships "
+                       "of that class already waiting there, how long they have waited and how many are "
+                       "expected to reach a berth within 24 hours.",
         "input_schema": {"type": "object", "properties": {
             "port": PORT_ARG,
             "vessel_class": {"type": "string", "enum": ["cargo", "tanker"],

@@ -198,8 +198,8 @@ def eval_nlp(
 
 # ── models ────────────────────────────────────────────────────────────────────
 
-MODEL_STEPS = ("labels", "queue", "wait", "anomaly")
-MODEL_STEPS_HELP = "Any of labels, queue, wait, anomaly; default all."
+MODEL_STEPS = ("labels", "queue", "wait", "remaining", "anomaly")
+MODEL_STEPS_HELP = "Any of labels, queue, wait, remaining, anomaly; default all."
 
 
 @models_app.command("run")
@@ -208,7 +208,14 @@ def models_run(
     n_boot: int = typer.Option(500, help="Bootstrap resamples for confidence intervals."),
 ) -> None:
     """Backtest each model, apply its release gate and write its serving output and card."""
-    from dockwise.models import anomaly, common, labels_card, queue_forecast, wait_time
+    from dockwise.models import (
+        anomaly,
+        common,
+        labels_card,
+        queue_forecast,
+        remaining_wait,
+        wait_time,
+    )
 
     steps = which or list(MODEL_STEPS)
     unknown = sorted(set(steps) - set(MODEL_STEPS))
@@ -222,6 +229,8 @@ def models_run(
             path = queue_forecast.run(panel, n_boot=n_boot)
         elif step == "wait":
             path = wait_time.run(panel, n_boot=n_boot)
+        elif step == "remaining":
+            path = remaining_wait.run(panel, n_boot=n_boot)
         else:
             path = anomaly.run(panel)
         card = common.read_card(path.parent.name)

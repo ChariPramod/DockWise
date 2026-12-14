@@ -210,6 +210,12 @@ export interface Vessel {
   port: string;
   lat: number | null;
   lon: number | null;
+  /** Waiting ships only, when the remaining-wait model describes this data date. */
+  waited_hours?: number | null;
+  /** Chance of reaching a berth at the port within 24 hours. */
+  p_berth_24h?: number | null;
+  /** Hours until that chance passes one half; null if not within 14 days. */
+  hours_to_even?: number | null;
 }
 
 export interface VesselsResponse {

@@ -124,7 +124,7 @@ def wait_time(port: str, vessel_class: str = "cargo", length_m: float | None = N
         return Drafted(_not_found(r, port), calls)
     if not r.get("available"):
         return Drafted(f"No waiting-time estimate for {r['port']}{_through(r)}: "
-                       f"{r.get('reason', 'not available')}.", calls)
+                       f"{r.get('reason', 'not available')}.{_waiting_now(r)}", calls)
     size = f" of about {_fmt(r['length_m'])} m" if r.get("length_m") else ""
     text = (
         f"For a {r['vessel_class']} ship{size} arriving at {r['port']} on {r['as_of']}: "
@@ -133,8 +133,22 @@ def wait_time(port: str, vessel_class: str = "cargo", length_m: float | None = N
     )
     if r.get("typical_wait_if_waiting_hours") is not None:
         text += f"; ships that do wait typically wait {_fmt(r['typical_wait_if_waiting_hours'])} hours"
-    text += f". Based on {r['n_history']} past calls ({r['basis']}). {_date_note(r)}"
+    text += f". Based on {r['n_history']} past calls ({r['basis']}).{_waiting_now(r)} {_date_note(r)}"
     return Drafted(text, calls)
+
+
+def _waiting_now(r: dict) -> str:
+    """The remaining-wait sentence, for ships already in the queue; empty when not published."""
+    now = r.get("waiting_now")
+    if not now:
+        return ""
+    if now["ships"] == 1:
+        return (f" One {r['vessel_class']} ship was waiting there in the last observed hour, for "
+                f"{_fmt(now['median_hours_waited'])} hours so far; the chance it reaches a berth within "
+                f"{now['horizon_hours']} hours is about {_fmt(round(100 * now['share_expected_to_berth']), '%')}.")
+    return (f" Of the {now['ships']} {r['vessel_class']} ships waiting there in the last observed hour "
+            f"(median {_fmt(now['median_hours_waited'])} hours so far), about {_fmt(now['expected_to_berth'])} "
+            f"are expected to reach a berth within {now['horizon_hours']} hours.")
 
 
 def compare(ports: list[str]) -> Drafted:
