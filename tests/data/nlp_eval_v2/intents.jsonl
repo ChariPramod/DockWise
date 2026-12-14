@@ -1,0 +1,165 @@
+{"text": "how many ships wating at savannah rn", "intent": "status"}
+{"text": "Is Long Beach congested today?", "intent": "status"}
+{"text": "Current anchorage count for Houston, please.", "intent": "status"}
+{"text": "Are any tankers at berth at the moment, or is everything sitting at anchor?", "intent": "status"}
+{"text": "What's it like at Oakland right now? I can see a bunch of ships offshore on a tracking site.", "intent": "status"}
+{"text": "Port Everglades status", "intent": "status"}
+{"text": "Quick one: vessels at anchor off Baltimore today?", "intent": "status"}
+{"text": "Hey, is NY/NJ jammed up right now or are things moving okay?", "intent": "status"}
+{"text": "Status check on Mobile, both bulkers and tankers please.", "intent": "status"}
+{"text": "how congested is charelston curently", "intent": "status"}
+{"text": "Is the queue bad today or am I overreacting?", "intent": "status"}
+{"text": "Where do things stand at the Port of Virginia this morning?", "intent": "status"}
+{"text": "Philly: how many at berth versus waiting, latest reading?", "intent": "status"}
+{"text": "Is anyone actually waiting for a berth right now, or is it clear?", "intent": "status"}
+{"text": "I'm writing a story due in an hour. As of the most recent data you have, are container ships stacking up outside Los Angeles?", "intent": "status"}
+{"text": "Will Savannah's queue grow over the next week?", "intent": "forecast"}
+{"text": "forecast for houston next 10 days", "intent": "forecast"}
+{"text": "What will the anchorage at Long Beach look like by Christmas?", "intent": "forecast"}
+{"text": "Do you expect congestion to ease at Charleston in the coming days?", "intent": "forecast"}
+{"text": "Projected number of ships waiting next Monday?", "intent": "forecast"}
+{"text": "Is Oakland going to get better or worse over the next two weeks?", "intent": "forecast"}
+{"text": "Predict the queue at Port Arthur for the weekend pls", "intent": "forecast"}
+{"text": "Give me the 7-day outlook.", "intent": "forecast"}
+{"text": "Any chance the backlog clears before New Year?", "intent": "forecast"}
+{"text": "foercast for next week, tankers only", "intent": "forecast"}
+{"text": "Should I expect a pile-up at Baltimore later this week?", "intent": "forecast"}
+{"text": "where is the queue at mobile heading over the next few days", "intent": "forecast"}
+{"text": "My boss wants to know if the line at Jacksonvile will be longer or shorter ten days from now than it is today. Can you project it, with some sense of the range?", "intent": "forecast"}
+{"text": "Next fortnight: more ships waiting or fewer?", "intent": "forecast"}
+{"text": "Tell me what the model expects for Tacoma tomorrow and the day after.", "intent": "forecast"}
+{"text": "How long will my ship wait at Savannah if it arrives tomorrow?", "intent": "wait_time"}
+{"text": "typical wait at houston for a tanker?", "intent": "wait_time"}
+{"text": "Estimated delay for a vessel arriving at Long Beach now?", "intent": "wait_time"}
+{"text": "How many days do bulkers usually sit at anchor at New Orleans before they get a berth?", "intent": "wait_time"}
+{"text": "If we show up on Friday, what's the expected waiting time?", "intent": "wait_time"}
+{"text": "wait time oakland", "intent": "wait_time"}
+{"text": "Our vessel is two days out from Corpus Christi. How long before it gets alongside?", "intent": "wait_time"}
+{"text": "What's a normal wait these days for a container ship?", "intent": "wait_time"}
+{"text": "how long am i gonna be stuck waiting at mobile", "intent": "wait_time"}
+{"text": "Wait estimate for a tanker arriving at Texas City tonight?", "intent": "wait_time"}
+{"text": "Ballpark, how many days does a ship sit outside before it gets in?", "intent": "wait_time"}
+{"text": "what is teh expected wait for a ship arriving today", "intent": "wait_time"}
+{"text": "Demurrage is eating us alive. How long are ships sitting off Lake Charles before berthing right now?", "intent": "wait_time"}
+{"text": "Honestly I just need to tell my customer when their cargo might come off; the ship is waiting off Seattle, so how many more days will it likely sit there?", "intent": "wait_time"}
+{"text": "Rough hours at anchor I should budget for an arrival this week?", "intent": "wait_time"}
+{"text": "Savannah or Charleston, which has the shorter queue right now?", "intent": "compare"}
+{"text": "Compare Houston and Galveston wait times.", "intent": "compare"}
+{"text": "LA/LB vs Oakland: where should we send the next vessel?", "intent": "compare"}
+{"text": "Which is less congested this week, Seattle or Tacoma?", "intent": "compare"}
+{"text": "Is New Orleans busier than Baton Rouge at the moment?", "intent": "compare"}
+{"text": "rank the gulf ports by ships waiting", "intent": "compare"}
+{"text": "Philadelphia versus Baltimore for a bulk call next Tuesday, which one will have the smaller backlog?", "intent": "compare"}
+{"text": "who's worse rn, norfolk or new york", "intent": "compare"}
+{"text": "Compair Miami and Port Everglades anchor queues", "intent": "compare"}
+{"text": "Between Mobile and Pascagoula, where would a bulker wait less?", "intent": "compare"}
+{"text": "How does Corpus Christi stack up against Houston for tanker delays over the last month?", "intent": "compare"}
+{"text": "Which East Coast port has the shortest wait right now?", "intent": "compare"}
+{"text": "Is it smarter to discharge at Jacksonville than at Savannah, given current waits?", "intent": "compare"}
+{"text": "side by side please: Long Beach, Oakland, Seattle", "intent": "compare"}
+{"text": "We're a forwarder choosing between Port Hueneme and San Diego for a ro-ro shipment next month; can you put their recent queues next to each other?", "intent": "compare"}
+{"text": "What did the queue at Savannah look like last March?", "intent": "history"}
+{"text": "Show me Long Beach congestion during the 2021 backlog.", "intent": "history"}
+{"text": "Has Houston been getting more congested over the past yaer?", "intent": "history"}
+{"text": "When was the peak at Oakland this year?", "intent": "history"}
+{"text": "Is there a seasonal pattern at New Orleans around grain season?", "intent": "history"}
+{"text": "average number of ships waiting at charleston in 2025", "intent": "history"}
+{"text": "What were waiting times at Baltimore in April and May 2024?", "intent": "history"}
+{"text": "Can I see last week's numbers again?", "intent": "history"}
+{"text": "Trend over the past 90 days?", "intent": "history"}
+{"text": "Which month is usually the busiest at Seattle?", "intent": "history"}
+{"text": "hsitorical queue data for Mobile", "intent": "history"}
+{"text": "Was the wait longer last Christmas than it is now?", "intent": "history"}
+{"text": "How has congestion changed since the start of the year?", "intent": "history"}
+{"text": "What was the worst day on record for ships at anchor?", "intent": "history"}
+{"text": "For my thesis I need the monthly pattern of vessels waiting at Corpus Christi going back as far as your data goes.", "intent": "history"}
+{"text": "Any alerts at Savannah today?", "intent": "disruption"}
+{"text": "Is Houston closed because of fog?", "intent": "disruption"}
+{"text": "Heard there's a strike brewing on the East Coast. Is it showing up in the queues yet?", "intent": "disruption"}
+{"text": "Did something unusual happen at Long Beach this week? The queue jumped.", "intent": "disruption"}
+{"text": "Hurricane coming, which ports are shut?", "intent": "disruption"}
+{"text": "Has anything been flagged as abnormal in the last day or so?", "intent": "disruption"}
+{"text": "is the low water on the mississippi causing problms at baton rouge", "intent": "disruption"}
+{"text": "Why did the queue at Charleston spike yesterday?", "intent": "disruption"}
+{"text": "port closure alerts", "intent": "disruption"}
+{"text": "Is there a surge at Corpus Christi right now, or is this level normal?", "intent": "disruption"}
+{"text": "Ice on Lake Superior: is Duluth affected yet?", "intent": "disruption"}
+{"text": "Any storms or closures I should know about for Tampa this week?", "intent": "disruption"}
+{"text": "Got an alert email about an unusual queue at Oakland. What's going on?", "intent": "disruption"}
+{"text": "is there a labor strike at any of the ports rn", "intent": "disruption"}
+{"text": "Teh Coast Guard closed the channel? Our agent says nothing is moving at Port Arthur.", "intent": "disruption"}
+{"text": "What does 'at anchor' mean in your numbers?", "intent": "explain"}
+{"text": "How do you work out the waiting time?", "intent": "explain"}
+{"text": "Where does the ship data come from?", "intent": "explain"}
+{"text": "What counts as a ship 'waiting'?", "intent": "explain"}
+{"text": "Is the queue number tankers plus cargo ships, or only one type?", "intent": "explain"}
+{"text": "How do you decide a ship is at berth versus at anchor at Houston?", "intent": "explain"}
+{"text": "what is AIS exactly", "intent": "explain"}
+{"text": "What does the anomaly score mean?", "intent": "explain"}
+{"text": "Why does Savannah's count include ships that are miles offshore?", "intent": "explain"}
+{"text": "Explain the difference between time at berth and time waiting on the Oakland page.", "intent": "explain"}
+{"text": "How often is the data refreshed?", "intent": "explain"}
+{"text": "What is IMF PortWatch and what do you use it for?", "intent": "explain"}
+{"text": "how is the forcast made", "intent": "explain"}
+{"text": "Does the wait for Long Beach start counting when the ship enters the anchorage or when it first shows up nearby?", "intent": "explain"}
+{"text": "I teach a logistics class. In simple terms, what does the estimated waiting time for a ship arriving now actually represent?", "intent": "explain"}
+{"text": "How accurate is the forecast?", "intent": "model_quality"}
+{"text": "Can I trust the wait time estimate for Savannah?", "intent": "model_quality"}
+{"text": "What's the typical error on your 7-day predictions?", "intent": "model_quality"}
+{"text": "Has the model been validated against real port data?", "intent": "model_quality"}
+{"text": "How often is the forecast wrong for Houston?", "intent": "model_quality"}
+{"text": "Are the anchor counts reliable or do you miss ships?", "intent": "model_quality"}
+{"text": "your numbers for long beach look way off vs the marine exchange, are they reliable?", "intent": "model_quality"}
+{"text": "How wide is the uncertainty on the 14-day forecast?", "intent": "model_quality"}
+{"text": "how good is the modle at catching surges", "intent": "model_quality"}
+{"text": "Did you backtest this thing?", "intent": "model_quality"}
+{"text": "Is the New Orleans forecast any better than just assuming tomorrow looks like today?", "intent": "model_quality"}
+{"text": "accuracy of wait times at oakland??", "intent": "model_quality"}
+{"text": "How relaible is the data for small ports like Kodiak where AIS reception may be patchy?", "intent": "model_quality"}
+{"text": "Has anyone checked these numbers against the BTS figures?", "intent": "model_quality"}
+{"text": "Before this goes in a report for our CFO I need to know how much error to expect in the Charleston forecast and whether it was tested on past data.", "intent": "model_quality"}
+{"text": "Which ports do you cover?", "intent": "coverage"}
+{"text": "Do you have data for Kodiak?", "intent": "coverage"}
+{"text": "Is Port Hueneme included?", "intent": "coverage"}
+{"text": "List all the Gulf Coast ports you track.", "intent": "coverage"}
+{"text": "Do you cover Canadian ports like Vancouver BC?", "intent": "coverage"}
+{"text": "Does your list include the LOOP offshore terminal or only the big container ports?", "intent": "coverage"}
+{"text": "is anchorage alaska on here", "intent": "coverage"}
+{"text": "How many ports are covered in total?", "intent": "coverage"}
+{"text": "Do you track anything in Hawaii?", "intent": "coverage"}
+{"text": "Are inland river ports like Memphis included?", "intent": "coverage"}
+{"text": "can i see brownsville texas or is that not suported", "intent": "coverage"}
+{"text": "Anything up in Alaska besides Anchorage?", "intent": "coverage"}
+{"text": "do you cover puerto rico", "intent": "coverage"}
+{"text": "Is there data on the smaller New England harbors, for example New Bedford or Searsport?", "intent": "coverage"}
+{"text": "Wich ports on the West Coast can I look at?", "intent": "coverage"}
+{"text": "Hi there, Advisor!", "intent": "smalltalk"}
+{"text": "Thanks, that helps a lot!", "intent": "smalltalk"}
+{"text": "What can you do?", "intent": "smalltalk"}
+{"text": "Good morning! How does this work?", "intent": "smalltalk"}
+{"text": "help me please", "intent": "smalltalk"}
+{"text": "thank you so much, you saved my afternoon", "intent": "smalltalk"}
+{"text": "Hey, who am I talking to?", "intent": "smalltalk"}
+{"text": "ok cool, thanks", "intent": "smalltalk"}
+{"text": "What kind of questions can I ask you?", "intent": "smalltalk"}
+{"text": "Hello, I'm new here. Where should I start?", "intent": "smalltalk"}
+{"text": "cheers mate, legend", "intent": "smalltalk"}
+{"text": "Thanks for the Savannah numbers, very helpful.", "intent": "smalltalk"}
+{"text": "ok thx, bye", "intent": "smalltalk"}
+{"text": "Ha, you're quicker than calling our port agent.", "intent": "smalltalk"}
+{"text": "Hellp, what are you able to answer?", "intent": "smalltalk"}
+{"text": "What's the spot rate for a 40ft container from Shanghai to Los Angeles?", "intent": "out_of_scope"}
+{"text": "Can you book me a slot on a vessel to Savannah?", "intent": "out_of_scope"}
+{"text": "How do I clear customs for my shipment in Houston?", "intent": "out_of_scope"}
+{"text": "What's the weather in Miami this weekend?", "intent": "out_of_scope"}
+{"text": "When will the MSC ship I booked arrive in New York?", "intent": "out_of_scope"}
+{"text": "Write me a poem about the ocean.", "intent": "out_of_scope"}
+{"text": "Best place to grab lunch near the Port of Oakland?", "intent": "out_of_scope"}
+{"text": "tell me a joke", "intent": "out_of_scope"}
+{"text": "How much does it cost to ship a car to Honolulu?", "intent": "out_of_scope"}
+{"text": "Who won the game last night?", "intent": "out_of_scope"}
+{"text": "Track my container MSCU1234567 please", "intent": "out_of_scope"}
+{"text": "I run imports for a furniture retailer and our broker keeps blaming 'port congestion' for every delay, so honestly, what is the freight rate from Ningbo to Savannah doing this month, and should we lock in a contract now?", "intent": "out_of_scope"}
+{"text": "Can you recomend a good freight forwarder in Charleston?", "intent": "out_of_scope"}
+{"text": "Is now a good time to buy shipping stocks?", "intent": "out_of_scope"}
+{"text": "whats the bunker price in houston today", "intent": "out_of_scope"}

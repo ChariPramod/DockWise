@@ -303,6 +303,14 @@ def evaluate_grounding(ports: list[str], seed: int = 11, units: bool = True) -> 
 # ── report ────────────────────────────────────────────────────────────────────
 
 
+def _relative(path: Path) -> str:
+    """The path from the repository root, so reports do not record where the repo lives."""
+    try:
+        return str(Path(path).resolve().relative_to(EVAL_DIR.parents[2]))
+    except ValueError:
+        return Path(path).name
+
+
 def run(eval_dir: Path = EVAL_DIR, out_dir: Path = REPORT_DIR, note: str = "") -> Path:
     """Score everything on the test files in `eval_dir`; write the report to `out_dir`.
 
@@ -316,8 +324,9 @@ def run(eval_dir: Path = EVAL_DIR, out_dir: Path = REPORT_DIR, note: str = "") -
     registry_rows = snap.ports.to_dict("records")
     resolver = PortResolver(registry_rows)
     out_dir.mkdir(parents=True, exist_ok=True)
-    results: dict = {"snapshot_as_of": snap.as_of.isoformat(), "eval_dir": str(eval_dir), "note": note}
-    sections = [f"# NLP evaluation\n\nSnapshot {snap.as_of}. Test files: `{eval_dir}`.\n"]
+    shown = _relative(eval_dir)
+    results: dict = {"snapshot_as_of": snap.as_of.isoformat(), "eval_dir": shown, "note": note}
+    sections = [f"# NLP evaluation\n\nSnapshot {snap.as_of}. Test files: `{shown}`.\n"]
     if note:
         sections.append(f"{note}\n")
 
