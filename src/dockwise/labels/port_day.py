@@ -1,0 +1,125 @@
+"""Port-day queue metrics: the table the models are trained on and scored against.
+
+Two kinds of column, with different data needs:
+
+* occupancy (how many ships are waiting, how many are at berth): computed from
+  hourly states, valid for any single day.
+* flow (how many ships got a berth today and how long they had waited):
+  computed from episodes, so only available where days are consecutive.
+
+A day with no waiting ships at a port has no vessel-hours there, so the table
+is completed with explicit zeros for every port on every built day. Missing
+must mean "not built", never "zero".
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import date, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from dockwise import config
+from dockwise.ingest import noaa_ais
+from dockwise.labels import episodes, states
+from dockwise.ports import registry
+
+logger = logging.getLogger(__name__)
+
+PORT_DAY_FILE = config.PROCESSED / "labels" / "port_day.parquet"
+
+OCCUPANCY_COLUMNS = (
+    "waiting_mean",
+    "waiting_max",
+    "waiting_cargo_mean",
+    "waiting_large_cargo_mean",
+    "waiting_tanker_mean",
+    "at_berth_mean",
+)
+
+
+def occupancy(vh: pd.DataFrame) -> pd.DataFrame:
+    """Mean and peak number of ships waiting and at berth, per port and UTC day."""
+    vh = vh[vh["port"].notna()].assign(date=lambda d: d["hour"].dt.date)
+    waiting = vh[vh["state"] == "waiting"]
+    cargo = waiting["vessel_class"] == "cargo"
+    keys = ["date", "port"]
+
+    def per_day(frame: pd.DataFrame, name: str) -> pd.Series:
+        # a vessel-hour is one row, so rows / 24 is the average number of ships present
+        return (frame.groupby(keys).size() / 24.0).rename(name)
+
+    peak = waiting.groupby([*keys, "hour"]).size().groupby(keys).max().rename("waiting_max")
+    out = pd.concat(
+        [
+            per_day(waiting, "waiting_mean"),
+            peak,
+            per_day(waiting[cargo], "waiting_cargo_mean"),
+            per_day(waiting[cargo & waiting["large"]], "waiting_large_cargo_mean"),
+            per_day(waiting[~cargo], "waiting_tanker_mean"),
+            per_day(vh[vh["state"] == "berth"], "at_berth_mean"),
+        ],
+        axis=1,
+    )
+    # every port on every built day, zeros included
+    days = sorted(vh["date"].unique())
+    full = pd.MultiIndex.from_product([days, registry.load()["name"]], names=keys)
+    out = out.reindex(full).fillna(0.0).reset_index()
+    busy = out["waiting_mean"] + out["at_berth_mean"]
+    out["queue_share"] = np.where(busy > 0, out["waiting_mean"] / busy.where(busy > 0, 1), 0.0)
+    coverage = vh.groupby("date")["hour"].nunique().rename("hours_observed")
+    return out.merge(coverage, on="date", how="left")
+
+
+def flow(ep: pd.DataFrame) -> pd.DataFrame:
+    """Berth arrivals per port and day, and how long those ships had waited."""
+    berths = ep[(ep["state"] == "berth") & ~ep["left_censored"] & ep["port"].notna()]
+    berths = berths.assign(date=berths["start"].dt.date, waited=berths["wait_hours_before"] > 0)
+    grouped = berths.groupby(["date", "port"])
+    return grouped.agg(
+        berth_arrivals=("mmsi", "size"),
+        arrivals_that_waited=("waited", "sum"),
+        wait_hours_mean=("wait_hours_before", "mean"),
+        wait_hours_p90=("wait_hours_before", lambda s: s.quantile(0.9)),
+        waits_left_censored=("wait_left_censored", "sum"),
+    ).reset_index()
+
+
+def build_range(first: date, last: date) -> Path:
+    """Classify each day in the range that has AIS positions, then rebuild the port-day table."""
+    day = first
+    built = 0
+    while day <= last:
+        if noaa_ais.positions_path(day).exists():
+            states.build_day(day)
+            built += 1
+        day += timedelta(days=1)
+    if not built:
+        raise FileNotFoundError(f"no AIS positions between {first} and {last}")
+    return rebuild()
+
+
+def rebuild() -> Path:
+    """Port-day table from every classified day on disk."""
+    table = occupancy(states.load())
+    try:
+        ep = episodes.build()
+    except RuntimeError:
+        logger.info("no consecutive days yet: flow columns skipped")
+    else:
+        table = table.merge(flow(ep), on=["date", "port"], how="left")
+        runs = ep[["run_start", "run_end"]].drop_duplicates().itertuples(index=False)
+        run_days = {d.date() for a, b in runs for d in pd.date_range(a, b)}
+        counts = ["berth_arrivals", "arrivals_that_waited"]
+        in_run = table["date"].isin(run_days)
+        table.loc[in_run, counts] = table.loc[in_run, counts].fillna(0)
+    PORT_DAY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    table.to_parquet(PORT_DAY_FILE, index=False)
+    logger.info("port_day: %d rows, %d days", len(table), table["date"].nunique())
+    return PORT_DAY_FILE
+
+
+def load() -> pd.DataFrame:
+    return pd.read_parquet(PORT_DAY_FILE)

@@ -1,0 +1,170 @@
+"""Command line entry point: `dockwise <group> <command>`.
+
+Every scheduled job in production is one of these commands, so a job can be
+reproduced on a laptop with the same invocation the scheduler uses.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import date, datetime
+
+import typer
+
+app = typer.Typer(no_args_is_help=True, add_completion=False, help=__doc__)
+ingest_app = typer.Typer(no_args_is_help=True, help="Pull source data into the raw zone.")
+labels_app = typer.Typer(no_args_is_help=True, help="Build ground-truth congestion labels.")
+eval_app = typer.Typer(no_args_is_help=True, help="Backtests and evaluation reports.")
+ports_app = typer.Typer(no_args_is_help=True, help="The port registry.")
+app.add_typer(ingest_app, name="ingest")
+app.add_typer(labels_app, name="labels")
+app.add_typer(eval_app, name="eval")
+app.add_typer(ports_app, name="ports")
+
+
+@app.callback()
+def _main(verbose: bool = typer.Option(False, "--verbose", "-v")) -> None:
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def _parse_day(value: str) -> date:
+    return datetime.strptime(value, "%Y-%m-%d").date()
+
+
+# ── ingest ────────────────────────────────────────────────────────────────────
+
+
+@ingest_app.command("portwatch")
+def ingest_portwatch(
+    full: bool = typer.Option(False, help="Re-pull all history instead of the trailing window."),
+    lookback_days: int = typer.Option(45, help="Trailing days to re-pull, to capture revisions."),
+) -> None:
+    """IMF PortWatch daily port calls and chokepoint transits (new vintage each run)."""
+    from dockwise.ingest import portwatch
+
+    typer.echo(portwatch.pull_daily_ports(full=full, lookback_days=lookback_days))
+    typer.echo(portwatch.pull_daily_chokepoints(full=full, lookback_days=lookback_days))
+    typer.echo(portwatch.pull_ports_database())
+    typer.echo(portwatch.pull_disruptions())
+
+
+@ingest_app.command("geofences")
+def ingest_geofences() -> None:
+    """NOAA anchorage polygons and USACE dock points."""
+    from dockwise.ingest import geofences
+
+    for path in geofences.pull_all():
+        typer.echo(path)
+
+
+@ingest_app.command("bts")
+def ingest_bts() -> None:
+    """BTS freight indicators: containerships awaiting berth, anchored, monthly TEU."""
+    from dockwise.ingest import bts
+
+    typer.echo(bts.pull())
+
+
+@ingest_app.command("noaa-ais")
+def ingest_noaa_ais(
+    start: str = typer.Argument(..., help="First day, YYYY-MM-DD."),
+    end: str = typer.Argument(None, help="Last day inclusive. Defaults to the first day."),
+    keep_raw: bool = typer.Option(False, help="Keep the downloaded .csv.zst after filtering."),
+    every: int = typer.Option(1, help="Take every Nth day of the range (sparse sampling)."),
+    workers: int = typer.Option(3, help="Days downloaded at once."),
+) -> None:
+    """Download NOAA AIS day files and keep only cargo and tanker positions."""
+    from dockwise.ingest import noaa_ais
+
+    first = _parse_day(start)
+    last = _parse_day(end) if end else first
+    failed = []
+    for result in noaa_ais.ingest_range(first, last, keep_raw=keep_raw, every=every, workers=workers):
+        if result.error:
+            failed.append(result)
+        else:
+            typer.echo(result.path)
+    if failed:
+        typer.echo(f"{len(failed)} day(s) failed; re-run the same command to retry them:", err=True)
+        for result in failed:
+            typer.echo(f"  {result.day}: {result.error}", err=True)
+        raise typer.Exit(1)
+
+
+# ── ports ─────────────────────────────────────────────────────────────────────
+
+
+@ports_app.command("export")
+def ports_export(
+    out: str = typer.Argument(..., help="Where to write the JSON file."),
+) -> None:
+    """Write the port registry as JSON for the frontend."""
+    from pathlib import Path
+
+    from dockwise.ports import registry
+
+    typer.echo(registry.export_json(Path(out)))
+
+
+# ── labels ────────────────────────────────────────────────────────────────────
+
+
+@labels_app.command("build")
+def labels_build(
+    start: str = typer.Argument(..., help="First day, YYYY-MM-DD."),
+    end: str = typer.Argument(None, help="Last day inclusive. Defaults to the first day."),
+) -> None:
+    """Turn filtered AIS positions into stop events and port-day queue metrics."""
+    from dockwise.labels import port_day
+
+    first = _parse_day(start)
+    last = _parse_day(end) if end else first
+    typer.echo(port_day.build_range(first, last))
+
+
+@labels_app.command("validate")
+def labels_validate() -> None:
+    """Compare AIS-derived queue counts with the BTS awaiting-berth series."""
+    from dockwise.labels import validate
+
+    typer.echo(validate.report())
+
+
+# ── eval ──────────────────────────────────────────────────────────────────────
+
+
+@eval_app.command("backtest")
+def eval_backtest(
+    origins: int = typer.Option(52, help="Number of weekly forecast origins."),
+    horizon: int = typer.Option(7, help="Days ahead to forecast."),
+    lag_days: int = typer.Option(0, help="Publication lag: days of history hidden at each origin."),
+    top_ports: int = typer.Option(0, help="Restrict to the N busiest ports (0 = all)."),
+    legacy: bool = typer.Option(False, help="Also run the v2 Prophet / XGBoost / ensemble models."),
+    legacy_ports: int = typer.Option(20, help="Busiest ports the v2 models are run on."),
+    legacy_origins: int = typer.Option(26, help="Most recent origins the v2 models are run on."),
+    tag: str = typer.Option("default", help="Name for this run's output files."),
+) -> None:
+    """Rolling-origin backtest of baselines (and optionally the v2 models)."""
+    from dockwise.evaluation import run
+
+    typer.echo(
+        run.backtest(
+            n_origins=origins,
+            horizon=horizon,
+            lag_days=lag_days,
+            top_ports=top_ports,
+            legacy=legacy,
+            legacy_ports=legacy_ports,
+            legacy_origins=legacy_origins,
+            tag=tag,
+        )
+    )
+
+
+if __name__ == "__main__":
+    app()

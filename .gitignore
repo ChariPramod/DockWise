@@ -1,46 +1,37 @@
-# ── Secrets (NEVER commit) ────────────────────────────────────
+# Secrets (never commit)
 .env
 *.env
 .env.*
 
-# ── Python virtual environment (packages, not source) ─────────
-venv2/Lib/
-venv2/Scripts/
-venv2/Include/
-venv2/pyvenv.cfg
-venv2/share/
-
-# ── Python cache ──────────────────────────────────────────────
+# Python
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
 
-# ── Large data files ──────────────────────────────────────────
+# Data. The local lake under data/ is rebuilt from public sources (docs/PLAN.md, appendix A).
+data/
 *.csv
 *.parquet
 *.pkl
 *.h5
 model_comparison_results.json
 
-# ── Frontend build artifacts ──────────────────────────────────
-venv2/frontend/node_modules/
-venv2/frontend/build/
-venv2/frontend/dist/
-venv2/frontend/.vite/
+# Frontend build output
+frontend/node_modules/
+frontend/build/
+frontend/dist/
+frontend/.vite/
 
-# ── OS / IDE ──────────────────────────────────────────────────
+# OS and editors
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 *.log
-
-# ── Editor swap files ─────────────────────────────────────────
 *.swp
 *~
 
-# ── Local-only data / DB / teammate backups (kept on disk) ────
-venv2/backend/dockwise_local.db
-venv2/backend/*.jasreen.bak
+# v2 local-only files
+legacy/backend/dockwise_local.db

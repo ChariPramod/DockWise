@@ -1,0 +1,116 @@
+"""Forecast metrics for count data, intervals and ordinal tiers.
+
+Deliberately absent: MAPE and SMAPE. The median US port in PortWatch has 0.6
+calls a day and zero calls on half its days, so percentage errors are either
+undefined or reward forecasting exactly zero.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+TIERS = ("LOW", "MEDIUM", "HIGH")
+
+
+def mae(y: np.ndarray, yhat: np.ndarray) -> float:
+    return float(np.mean(np.abs(y - yhat)))
+
+
+def rmse(y: np.ndarray, yhat: np.ndarray) -> float:
+    return float(np.sqrt(np.mean((y - yhat) ** 2)))
+
+
+def wape(y: np.ndarray, yhat: np.ndarray) -> float:
+    """Weighted absolute percentage error: total absolute error over total volume."""
+    denom = float(np.sum(np.abs(y)))
+    return float(np.sum(np.abs(y - yhat)) / denom) if denom > 0 else float("nan")
+
+
+def mase(y: np.ndarray, yhat: np.ndarray, scale: np.ndarray) -> float:
+    """Mean absolute scaled error. `scale` is the in-sample seasonal-naive MAE per row.
+
+    Below 1 beats "same weekday last week" on that series; above 1 loses to it.
+    Rows whose scale is zero (a port with no activity in the window) are skipped.
+    """
+    ok = scale > 0
+    if not ok.any():
+        return float("nan")
+    return float(np.mean(np.abs(y[ok] - yhat[ok]) / scale[ok]))
+
+
+def pinball(y: np.ndarray, q_pred: np.ndarray, q: float) -> float:
+    """Quantile loss. Averaged over several q it approximates CRPS."""
+    diff = y - q_pred
+    return float(np.mean(np.maximum(q * diff, (q - 1) * diff)))
+
+
+def coverage(y: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> float:
+    return float(np.mean((y >= lower) & (y <= upper)))
+
+
+def poisson_noise_floor(rate: np.ndarray) -> tuple[float, float]:
+    """Irreducible daily error if arrivals were Poisson with a perfectly known rate.
+
+    Returns (MAE, RMSE). No forecaster of independent Poisson counts can average
+    below this, which makes it the yardstick for "is there any signal left?".
+    """
+    rate = np.asarray(rate, dtype=float)
+    rate = rate[rate > 0]
+    if rate.size == 0:
+        return float("nan"), float("nan")
+    from scipy.stats import poisson
+
+    floor = np.floor(rate)
+    # Mean absolute deviation of Poisson(lam) about its mean: 2*lam*pmf(floor(lam); lam)
+    mad = 2.0 * rate * poisson.pmf(floor, rate)
+    return float(np.mean(mad)), float(np.sqrt(np.mean(rate)))
+
+
+def confusion(actual: np.ndarray, predicted: np.ndarray, k: int = 3) -> np.ndarray:
+    """k x k matrix, rows = actual class, columns = predicted class."""
+    matrix = np.zeros((k, k), dtype=int)
+    np.add.at(matrix, (actual.astype(int), predicted.astype(int)), 1)
+    return matrix
+
+
+def cohen_kappa(actual: np.ndarray, predicted: np.ndarray, k: int = 3, quadratic: bool = False) -> float:
+    """Agreement beyond chance. With `quadratic`, LOW-vs-HIGH costs more than LOW-vs-MEDIUM."""
+    observed = confusion(actual, predicted, k).astype(float)
+    n = observed.sum()
+    if n == 0:
+        return float("nan")
+    expected = np.outer(observed.sum(axis=1), observed.sum(axis=0)) / n
+    if quadratic:
+        idx = np.arange(k)
+        weights = ((idx[:, None] - idx[None, :]) ** 2) / float((k - 1) ** 2)
+    else:
+        weights = 1.0 - np.eye(k)
+    denom = float((weights * expected).sum())
+    if denom == 0:
+        return float("nan")
+    return float(1.0 - (weights * observed).sum() / denom)
+
+
+def cluster_bootstrap_ci(
+    values: np.ndarray,
+    clusters: np.ndarray,
+    statistic,
+    *,
+    n_boot: int = 1000,
+    alpha: float = 0.05,
+    seed: int = 7,
+) -> tuple[float, float]:
+    """Percentile CI that resamples whole clusters (forecast origins), not rows.
+
+    Seven consecutive days from one origin share a fit and a level error; treating
+    them as independent, as v2 did, makes intervals far too narrow.
+    """
+    rng = np.random.default_rng(seed)
+    unique, inverse = np.unique(clusters, return_inverse=True)
+    groups = [np.flatnonzero(inverse == i) for i in range(len(unique))]
+    stats = np.empty(n_boot)
+    for b in range(n_boot):
+        pick = rng.integers(0, len(groups), len(groups))
+        idx = np.concatenate([groups[i] for i in pick])
+        stats[b] = statistic(values[idx])
+    return float(np.quantile(stats, alpha / 2)), float(np.quantile(stats, 1 - alpha / 2))
