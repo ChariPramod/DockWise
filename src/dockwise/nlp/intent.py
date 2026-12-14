@@ -83,10 +83,23 @@ class IntentPrediction:
 
 # ── rules ─────────────────────────────────────────────────────────────────────
 
+# Out-of-scope questions that name a port, so the learned model can take them for port
+# questions ("Is it windy in Houston?"). Precise enough to win whatever the model says.
+GUARDS = (
+    r"freight rate|spot rate|track (my )?container|"
+    # schedules of particular ships or lines: AIS-derived queues say nothing about them
+    r"\bnext\b.*\b(ship|vessel|sailing)\b.*\b(due|arriv|scheduled)|sailing schedule|vessel schedule|"
+    r"liner schedule|"
+    # the weather itself, when the question is not about ships or queues
+    r"^(?!.*\b(queue|wait|delay|ships?\b|vessels?\b|berth|anchor|congest|ports?\b))"
+    r".*\b(weather|windy|wind|rain|raining|temperature|snow)\b"
+)
+GUARD_RE = re.compile(GUARDS, re.IGNORECASE)
+
 RULES: tuple[tuple[str, str], ...] = (
-    ("out_of_scope", r"freight rate|spot rate|\brates?\b.*\b(container|teu|feu)|book(ing)? a|customs|"
-                     r"\bduty\b|tariff|stocks?\b|poem|joke|weather in|track (my )?container|charter|bunker|"
-                     r"translate|cover letter|\bclaim\b|capital of|airport|truck gate|quantum"),
+    ("out_of_scope", GUARDS + r"|\brates?\b.*\b(container|teu|feu)|book(ing)? a|customs|"
+                     r"\bduty\b|tariff|stocks?\b|poem|joke|weather in|charter|bunker|"
+                     r"translate|cover letter|\bclaim\b|capital of|airport|truck gate|quantum|\brotation\b|\beta\b"),
     ("smalltalk", r"^\s*(hi|hello|hey|yo|thanks|thank you|thx|cheers|bye|good (morning|afternoon|evening)|"
                   r"help|ok(ay)?|nice|great|appreciate)\b|what can you do|who are you|how do i use|"
                   r"example questions|what is this tool|kind of questions"),
@@ -105,7 +118,8 @@ RULES: tuple[tuple[str, str], ...] = (
                 r"\bbusiest\b|least congested|longest queues?|shortest queues?|most ships (at anchor|waiting) "
                 r"(right )?now"),
     ("disruption", r"disrupt|strike|hurricane|storm|closure|closed|alert|anomal|unusual|abnormal|surge|spike|"
-                   r"incident|\bfog\b|labou?r|red flag|weird|what caused|collapse"),
+                   r"incident|\bfog\b|labou?r|red flag|weird|what caused|collapse|jump(ed)?\b|shot up|"
+                   r"sudden(ly)?\b|what happened"),
     ("wait_time", r"wait|how long|delay|hours? .*anchor|days at anchor|chance .* anchor|get a berth|"
                   r"anchorage time|sit outside|queue for"),
     ("forecast", r"forecast|forcast|predict|projection|outlook|next (week|month|\d+|few|two)|tomorrow|"
@@ -181,7 +195,7 @@ class IntentModel:
 
 
 class HybridIntentModel:
-    """The learned model, unless it is unsure and a rule fires."""
+    """The learned model, unless a guard rule fires, or it is unsure and a rule fires."""
 
     name = "hybrid"
 
@@ -190,6 +204,8 @@ class HybridIntentModel:
 
     def predict_one(self, text: str) -> IntentPrediction:
         guess = self.learned.predict_one(text)
+        if GUARD_RE.search(mask(text, self.rules.resolver)):
+            return IntentPrediction("out_of_scope", guess.confidence, self.name + ":guard")
         if guess.confidence >= self.threshold:
             return IntentPrediction(guess.intent, guess.confidence, self.name)
         rule = self.rules.predict_one(text)

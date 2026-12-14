@@ -12,7 +12,10 @@ Four evaluations:
    rate on sentences that name no port, and whether ambiguous names ("Portland")
    are reported as ambiguous instead of guessed. Variants: v2's matcher
    (reproduced from legacy/backend/llm.py), registry names only, plus curated
-   shipping aliases, plus fuzzy matching (the shipped resolver).
+   shipping aliases, plus typo matching, plus the context checks (the shipped
+   resolver). A group mention ("NWSA") counts as each of its ports; an area
+   ("Puget Sound") is a region, not a port name, so it is left out of the
+   score and listed separately.
 2. Intents: accuracy and macro-F1 of the majority class, the keyword rules,
    TF-IDF + logistic regression and the hybrid, all trained only on
    `intents_train.jsonl`.
@@ -85,9 +88,25 @@ class V2Matcher:
 
 
 def _extractor(obj):
-    if isinstance(obj, PortResolver):
-        return lambda text: [m.ports for m in obj.extract(text)]
-    return obj.extract
+    if not isinstance(obj, PortResolver):
+        return obj.extract
+
+    def extract(text: str) -> list[tuple[str, ...]]:
+        found: list[tuple[str, ...]] = []
+        for m in obj.extract(text):
+            if m.kind == "group":
+                found += [(p,) for p in m.ports]
+            elif m.kind != "area":
+                found.append(m.ports)
+        return found
+
+    return extract
+
+
+def area_mentions(rows: list[dict], resolver: PortResolver) -> list[dict]:
+    """Areas the resolver found ("Puget Sound"); they are not scored as port mentions."""
+    return [{"text": r["text"], "gold": r["ports"], "area": m.text, "ports": list(m.ports)}
+            for r in rows for m in resolver.extract(r["text"]) if m.kind == "area"]
 
 
 def mention_scores(rows: list[dict], extract) -> tuple[dict, list[dict]]:
@@ -138,9 +157,10 @@ def mention_scores(rows: list[dict], extract) -> tuple[dict, list[dict]]:
 def evaluate_mentions(rows: list[dict], registry_rows: list[dict]) -> tuple[pd.DataFrame, dict]:
     variants = {
         "v2 matcher (names and fragments)": V2Matcher([p["name"] for p in registry_rows]),
-        "names only": PortResolver(registry_rows, curated=False, fuzzy=False),
-        "names + curated aliases": PortResolver(registry_rows, curated=True, fuzzy=False),
-        "names + aliases + fuzzy (shipped)": PortResolver(registry_rows),
+        "names only": PortResolver(registry_rows, curated=False, fuzzy=False, context=False),
+        "names + curated aliases": PortResolver(registry_rows, fuzzy=False, context=False),
+        "names + aliases + typos": PortResolver(registry_rows, context=False),
+        "names + aliases + typos + context (shipped)": PortResolver(registry_rows),
     }
     out, errors = [], {}
     for name, obj in variants.items():
@@ -204,7 +224,10 @@ def evaluate_advisor(rows: list[dict], advisor: agent.Advisor) -> tuple[pd.DataF
         exp = r.get("expect", {})
         a = advisor.answer(r["question"])
         gold_ports = set(r.get("ports") or [])
-        ambiguous = len(gold_ports) > 1 and "clarif" in exp.get("notes", "").lower()
+        if "must_clarify" in exp:  # second test set: stated explicitly
+            ambiguous = bool(exp["must_clarify"])
+        else:  # first test set: written in the notes
+            ambiguous = len(gold_ports) > 1 and "clarif" in exp.get("notes", "").lower()
         checks = {"intent": a.intent == r["intent"], "grounded": bool(a.grounding.get("grounded"))}
         if exp.get("must_refuse"):
             checks["refused"] = a.intent == "out_of_scope" and not a.tool_calls
@@ -215,7 +238,7 @@ def evaluate_advisor(rows: list[dict], advisor: agent.Advisor) -> tuple[pd.DataF
         if exp.get("must_state_data_date") and not exp.get("must_refuse") and a.as_of:
             checks["states_date"] = a.as_of in a.answer
         out.append({"id": r["id"], "question": r["question"], "expected_intent": r["intent"],
-                    "got_intent": a.intent, "ports": ", ".join(a.ports), **{k: bool(v) for k, v in checks.items()},
+                    "got_intent": a.intent, "answer_ports": ", ".join(a.ports), **{k: bool(v) for k, v in checks.items()},
                     "passed": all(checks.values())})
     detail = pd.DataFrame(out)
     check_cols = [c for c in ("intent", "ports", "asked_which_port", "refused", "states_date", "grounded", "passed")
@@ -280,23 +303,36 @@ def evaluate_grounding(ports: list[str], seed: int = 11, units: bool = True) -> 
 # ── report ────────────────────────────────────────────────────────────────────
 
 
-def run(eval_dir: Path = EVAL_DIR) -> Path:
+def run(eval_dir: Path = EVAL_DIR, out_dir: Path = REPORT_DIR, note: str = "") -> Path:
+    """Score everything on the test files in `eval_dir`; write the report to `out_dir`.
+
+    `note` goes at the top of the report: say there whether the test set was still
+    unseen when this ran, or had already been used for error analysis.
+    """
     from dockwise.serving import service
     from dockwise.serving.snapshot import load as load_snapshot
 
     snap = load_snapshot()
     registry_rows = snap.ports.to_dict("records")
     resolver = PortResolver(registry_rows)
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    results: dict = {"snapshot_as_of": snap.as_of.isoformat()}
-    sections = [f"# NLP evaluation (held-out data)\n\nSnapshot {snap.as_of}. Test files: `{eval_dir}`.\n"]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    results: dict = {"snapshot_as_of": snap.as_of.isoformat(), "eval_dir": str(eval_dir), "note": note}
+    sections = [f"# NLP evaluation\n\nSnapshot {snap.as_of}. Test files: `{eval_dir}`.\n"]
+    if note:
+        sections.append(f"{note}\n")
 
     mentions = load_jsonl(eval_dir / "port_mentions.jsonl")
     m_table, m_errors = evaluate_mentions(mentions, registry_rows)
     results["mentions"] = m_table.to_dict("records")
     sections.append(f"## Port mentions ({len(mentions)} sentences)\n\n{md_table(m_table)}\n")
-    shipped = m_errors["names + aliases + fuzzy (shipped)"]
-    (REPORT_DIR / "mention_errors.json").write_text(json.dumps(shipped, indent=1))
+    shipped = m_errors["names + aliases + typos + context (shipped)"]
+    (out_dir / "mention_errors.json").write_text(json.dumps(shipped, indent=1))
+    areas = area_mentions(mentions, resolver)
+    results["area_mentions"] = areas
+    if areas:
+        listed = "\n".join(f"- {a['text']!r}: {a['area']} -> {', '.join(a['ports'])} (gold: {a['gold'] or 'none'})"
+                           for a in areas)
+        sections.append(f"Areas found, not scored as port mentions:\n\n{listed}\n")
 
     ints = load_jsonl(eval_dir / "intents.jsonl")
     i_table, i_classes, i_conf = evaluate_intents(ints, resolver)
@@ -309,7 +345,7 @@ def run(eval_dir: Path = EVAL_DIR) -> Path:
     qs = load_jsonl(eval_dir / "advisor_questions.jsonl")
     a_summary, a_detail = evaluate_advisor(qs, agent.Advisor(None, resolver=resolver))
     results["advisor_offline"] = a_summary.to_dict("records")
-    a_detail.to_csv(REPORT_DIR / "advisor_detail.csv", index=False)
+    a_detail.to_csv(out_dir / "advisor_detail.csv", index=False)
     sections.append(f"## Advisor, offline templates ({len(qs)} questions)\n\n{md_table(a_summary)}\n")
 
     monitored = [p["port"] for p in service.list_ports()["ports"]]
@@ -318,18 +354,18 @@ def run(eval_dir: Path = EVAL_DIR) -> Path:
     g_plain, g_plain_extra = evaluate_grounding(monitored, units=False)
     results["grounding_without_units"] = {"by_delta": g_plain.to_dict("records"), **g_plain_extra}
     sections.append(
-        f"## Number check without the unit rule\n\n{md_table(g_plain)}\n\nUnchanged answers flagged: "
-        f"{g_plain_extra['original_flagged']:.1%}; invented sentence flagged: "
-        f"{g_plain_extra['fabricated_sentence_flagged']:.1%}.\n"
-    )
-    sections.append(
         f"## Number check ({g_extra['answers']} grounded answers)\n\nUnchanged answers flagged: "
         f"{g_extra['original_flagged']:.1%}. Decimals rounded to whole numbers (allowed) flagged: "
         f"{g_extra['rounded_rewrite_flagged']:.1%}. An invented sentence with a new number flagged: "
         f"{g_extra['fabricated_sentence_flagged']:.1%}.\n\nOne number changed by a relative amount:\n\n"
         f"{md_table(g_table)}\n"
     )
-    (REPORT_DIR / "results.json").write_text(json.dumps(results, indent=1, default=float))
-    path = REPORT_DIR / "report.md"
+    sections.append(
+        f"## Number check without the unit rule\n\n{md_table(g_plain)}\n\nUnchanged answers flagged: "
+        f"{g_plain_extra['original_flagged']:.1%}; invented sentence flagged: "
+        f"{g_plain_extra['fabricated_sentence_flagged']:.1%}.\n"
+    )
+    (out_dir / "results.json").write_text(json.dumps(results, indent=1, default=float))
+    path = out_dir / "report.md"
     path.write_text("\n".join(sections))
     return path

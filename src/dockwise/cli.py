@@ -174,11 +174,18 @@ def eval_backtest(
 
 
 @eval_app.command("nlp")
-def eval_nlp() -> None:
+def eval_nlp(
+    eval_dir: Annotated[str | None, typer.Option(help="Test-set folder (default tests/data/nlp_eval).")] = None,
+    out: Annotated[str | None, typer.Option(help="Report folder (default data/processed/eval/nlp).")] = None,
+    note: Annotated[str, typer.Option(help="Put at the top of the report: was the test set still unseen?")] = "",
+) -> None:
     """Held-out evaluation of the port resolver, intent models, advisor and number check."""
+    from pathlib import Path
+
     from dockwise.nlp import evaluate
 
-    typer.echo(evaluate.run())
+    typer.echo(evaluate.run(Path(eval_dir) if eval_dir else evaluate.EVAL_DIR,
+                            Path(out) if out else evaluate.REPORT_DIR, note))
 
 
 # ── models ────────────────────────────────────────────────────────────────────

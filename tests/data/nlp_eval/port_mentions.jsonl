@@ -1,0 +1,160 @@
+{"text": "How many ships are waiting at the Port of Savannah today?", "ports": ["Savannah"], "note": "official name with 'Port of' prefix"}
+{"text": "Current anchorage count for Corpus Christi please", "ports": ["Corpus Christi"], "note": "official two-word name; 'anchorage' used as a common noun must not add Anchorage"}
+{"text": "Show me the berth occupancy for Port Hueneme.", "ports": ["Port Hueneme"], "note": "official name that itself begins with 'Port'; trailing full stop"}
+{"text": "What does the queue look like at Lake Charles this week?", "ports": ["Lake Charles"], "note": "official name containing the common word 'Lake'"}
+{"text": "any vessels stacking up off Port Arthur?", "ports": ["Port Arthur"], "note": "official name inside a lower-case sentence"}
+{"text": "Tell me about congestion at the Port of South Louisiana", "ports": ["South Louisiana"], "note": "long official form 'Port of South Louisiana' maps to registry 'South Louisiana'"}
+{"text": "Kalama grain elevator - any ships waiting?", "ports": ["Kalama"], "note": "official name of a small Columbia River port"}
+{"text": "Benicia car imports, how many ships at berth?", "ports": ["Benicia"], "note": "official name of a small Bay Area port"}
+{"text": "Cherry Point refinery tankers waiting?", "ports": ["Cherry Point"], "note": "official two-word name of a refinery port"}
+{"text": "Are there ships anchored off Searsport?", "ports": ["Searsport"], "note": "official name, small Maine port"}
+{"text": "How's LA/LB doing?", "ports": ["Los Angeles-Long Beach"], "note": "slash short form for the San Pedro Bay complex"}
+{"text": "NOLA anchorage numbers for the last few days?", "ports": ["New Orleans"], "note": "nickname NOLA; 'anchorage' as a common noun"}
+{"text": "Is NY/NJ still congested after the holidays?", "ports": ["New York-New Jersey"], "note": "slash short form NY/NJ"}
+{"text": "What's the wait at Hampton Roads?", "ports": ["Port of Virginia", "Norfolk", "Newport News"], "ambiguous": true, "note": "Hampton Roads is the harbor shared by three registry entries; resolver should return all three or ask"}
+{"text": "JAXPORT berth count today", "ports": ["Jacksonville"], "note": "port-authority brand JAXPORT"}
+{"text": "Any queue at Port Fourchon?", "ports": ["Fourchon"], "note": "common form 'Port Fourchon' vs registry 'Fourchon'"}
+{"text": "How long are tankers sitting at the LOOP?", "ports": ["United States - Offshore Oil Terminal 1"], "note": "acronym LOOP = Louisiana Offshore Oil Port; 'How long' must not trigger Long Beach or Longview"}
+{"text": "Is PortMiami busy this morning?", "ports": ["Miami"], "note": "brand spelling PortMiami written as one word"}
+{"text": "San Pedro Bay ports queue", "ports": ["Los Angeles-Long Beach"], "note": "San Pedro Bay complex = LA + Long Beach, one registry entry"}
+{"text": "Port of Alaska berth status?", "ports": ["Anchorage"], "note": "Port of Alaska is the current name of the Port of Anchorage"}
+{"text": "Is Unalaska seeing any delays?", "ports": ["Dutch Harbor"], "note": "Unalaska is the city at Dutch Harbor"}
+{"text": "Kalaeloa harbor ships waiting", "ports": ["Barbor's Point"], "note": "Kalaeloa = Barbers Point Harbor; registry spelling Barbor's Point"}
+{"text": "Port Canaveral cargo traffic today", "ports": ["Canaveral Harbor"], "note": "common name Port Canaveral vs registry Canaveral Harbor"}
+{"text": "Fort Lauderdale port congestion", "ports": ["Port Everglades"], "note": "city name Fort Lauderdale refers to Port Everglades"}
+{"text": "Grays Harbor log ships, any backlog?", "ports": ["Aberdeen"], "note": "Grays Harbor is the harbor at Aberdeen, WA"}
+{"text": "Quonset/Davisville auto imports, anyone waiting?", "ports": ["Davisville Depot"], "note": "Quonset and Davisville both refer to Davisville Depot; listed once"}
+{"text": "Barbours Cut and Bayport waits", "ports": ["Houston (US-TX)"], "note": "two Houston container terminal names, one port, listed once; 'Barbours' must not fuzzy-match Barbor's Point"}
+{"text": "status for USHOU", "ports": ["Houston (US-TX)"], "note": "UN/LOCODE, compact upper case"}
+{"text": "Ships waiting at US SAV?", "ports": ["Savannah"], "note": "LOCODE with a space between country and location"}
+{"text": "us-chs berth occupancy", "ports": ["Charleston"], "note": "LOCODE lower case with hyphen"}
+{"text": "Forecast for USLAX next week", "ports": ["Los Angeles-Long Beach"], "note": "registry LOCODE of the combined LA-Long Beach entry"}
+{"text": "What about USLGB?", "ports": ["Los Angeles-Long Beach"], "note": "real-world Long Beach LOCODE that is not in the registry; still refers to the combined entry"}
+{"text": "USORF and USNNS side by side", "ports": ["Norfolk", "Newport News"], "note": "two LOCODEs in one line"}
+{"text": "US NYC queue", "ports": ["New York-New Jersey"], "note": "real-world LOCODE USNYC (registry has no code for this port) written with a space"}
+{"text": "Show USILM", "ports": ["Wilmington, NC"], "note": "real-world LOCODE for Wilmington, NC (not in registry); the code removes the Wilmington ambiguity"}
+{"text": "ustiw", "ports": ["Tacoma"], "note": "lower-case LOCODE on its own; Tacoma's code does not resemble its name"}
+{"text": "Ships at anchor for USPZH?", "ports": ["Chicago"], "note": "registry LOCODE for Chicago is USPZH, not the familiar USCHI"}
+{"text": "USMSY vs USBTR", "ports": ["New Orleans", "Baton Rouge"], "note": "two LOCODEs compared"}
+{"text": "US-PEF berth occupancy", "ports": ["Port Everglades"], "note": "hyphenated LOCODE"}
+{"text": "What's at USDCI?", "ports": ["Delaware"], "note": "LOCODE is the clearest way to reach the registry port named 'Delaware'"}
+{"text": "Queue at Savanah?", "ports": ["Savannah"], "note": "misspelling: single n"}
+{"text": "how many ships at anchor in Huston", "ports": ["Houston (US-TX)"], "note": "misspelling Huston"}
+{"text": "Charelston wait times", "ports": ["Charleston"], "note": "transposed letters"}
+{"text": "Is Los Angles congested?", "ports": ["Los Angeles-Long Beach"], "note": "misspelling Los Angles"}
+{"text": "Corpus Cristi tanker queue", "ports": ["Corpus Christi"], "note": "misspelling Cristi"}
+{"text": "Jacksonvile wait?", "ports": ["Jacksonville"], "note": "misspelling: single l"}
+{"text": "Philadephia berth count", "ports": ["Philadelphia"], "note": "misspelling: missing l"}
+{"text": "Pascagula queue please", "ports": ["Pascagoula"], "note": "misspelling: missing o"}
+{"text": "seatle and tacoma", "ports": ["Seattle", "Tacoma"], "note": "misspelling Seatle in a lower-case pair"}
+{"text": "Norflok congestion", "ports": ["Norfolk"], "note": "keyboard typo Norflok"}
+{"text": "Is Beaumount congested?", "ports": ["Beaumont"], "note": "misspelling Beaumount"}
+{"text": "Pensecola ships waiting", "ports": ["Pensacola"], "note": "misspelling Pensecola"}
+{"text": "What's Oakland's average wait this month?", "ports": ["Oakland"], "note": "possessive"}
+{"text": "Savannah's queue looks huge, is that right?", "ports": ["Savannah"], "note": "possessive at sentence start"}
+{"text": "Mobile's anchorage is full again?", "ports": ["Mobile"], "note": "possessive Mobile next to the common noun 'anchorage'; only Mobile is a port"}
+{"text": "Ships at berth in Tacoma/Seattle?", "ports": ["Tacoma", "Seattle"], "note": "two ports joined by a slash, order of appearance"}
+{"text": "Houston's, Galveston's and Texas City's queues - all up?", "ports": ["Houston (US-TX)", "Galveston", "Texas City"], "note": "three possessives; Texas City must not be split into a state and a word"}
+{"text": "(Charleston) how many waiting??", "ports": ["Charleston"], "note": "name in parentheses, doubled question marks"}
+{"text": "Norfolk! Is it clear yet?", "ports": ["Norfolk"], "note": "name followed by exclamation mark"}
+{"text": "Boston's berths: full or not?", "ports": ["Boston"], "note": "possessive followed by colon"}
+{"text": "Is Baton Rouge's grain backlog clearing?", "ports": ["Baton Rouge"], "note": "possessive of a two-word name"}
+{"text": "WHAT IS THE WAIT AT NEW ORLEANS", "ports": ["New Orleans"], "note": "all caps"}
+{"text": "SEATTLE BERTH STATUS NOW", "ports": ["Seattle"], "note": "all caps"}
+{"text": "GALVESTON CRUISE PIER BUSY?", "ports": ["Galveston"], "note": "all caps"}
+{"text": "long beach", "ports": ["Los Angeles-Long Beach"], "note": "lower case short name only"}
+{"text": "PORT EVERGLADES VS MIAMI", "ports": ["Port Everglades", "Miami"], "note": "all caps comparison"}
+{"text": "new orleans anchorage", "ports": ["New Orleans"], "note": "lower case; 'anchorage' must not add Anchorage"}
+{"text": "MILWAUKEE", "ports": ["Milwaukee"], "note": "all caps, single word"}
+{"text": "el segundo tanker queue", "ports": ["EL Segundo"], "note": "lower case; registry spelling has unusual capitalisation EL Segundo"}
+{"text": "is there a backlog at the port of nikiski or kodiak", "ports": ["Nikiski", "Kodiak"], "note": "lower case, two Alaska ports"}
+{"text": "How is Barbers Point doing?", "ports": ["Barbor's Point"], "note": "display spelling Barbers Point vs registry Barbor's Point"}
+{"text": "Burns Harbor steel ships, any waiting?", "ports": ["Burns Harbour"], "note": "US spelling Harbor vs registry Burns Harbour"}
+{"text": "Portsmouth NH tankers?", "ports": ["Portmouth"], "note": "Portsmouth, NH maps to the misspelled registry name Portmouth"}
+{"text": "Sydney, Nova Scotia coal ship queue", "ports": ["Sydney"], "note": "Sydney NS is the registry Sydney"}
+{"text": "Vancouver, Washington grain ships waiting?", "ports": ["Vancouver"], "note": "Vancouver WA is the registry Vancouver"}
+{"text": "Port Freeport tanker line", "ports": ["Freeport (US-FL)"], "note": "Port Freeport (Texas) maps to registry Freeport (US-FL)"}
+{"text": "Brownsville, TX ship channel wait", "ports": ["Brownsville (US-PA)"], "note": "display name Brownsville, TX maps to registry Brownsville (US-PA)"}
+{"text": "Port Tampa Bay queue", "ports": ["Tampa Port"], "note": "brand name Port Tampa Bay vs registry Tampa Port"}
+{"text": "How about Tampa?", "ports": ["Tampa Port"], "note": "bare city name"}
+{"text": "Everett, WA ships at berth", "ports": ["Everett (US-WA)"], "note": "display name with state abbreviation"}
+{"text": "Bridgeport, CT any cargo ships in?", "ports": ["Bridgeport (US-CT)"], "note": "display name with state abbreviation"}
+{"text": "Houston Ship Channel queue", "ports": ["Houston (US-TX)"], "note": "Houston Ship Channel refers to the port of Houston"}
+{"text": "Can I check Mobile on the mobile site?", "ports": ["Mobile"], "note": "same word twice: capitalised Mobile is the port, 'mobile site' is not"}
+{"text": "How many ships are at anchorage in Anchorage?", "ports": ["Anchorage"], "note": "common noun and port name side by side; only the second is a port"}
+{"text": "What's going on at Portland?", "ports": ["Portland, ME", "Portland, OR"], "ambiguous": true, "note": "bare Portland: Maine or Oregon"}
+{"text": "wilmington berth status", "ports": ["Wilmington, DE", "Wilmington, NC"], "ambiguous": true, "note": "bare lower-case wilmington: Delaware or North Carolina"}
+{"text": "Is Wilmington or Portland worse right now?", "ports": ["Wilmington, DE", "Wilmington, NC", "Portland, ME", "Portland, OR"], "ambiguous": true, "note": "two ambiguous names in one question; all four candidates in order of appearance"}
+{"text": "Portland Oregon grain terminals waiting time", "ports": ["Portland, OR"], "note": "Portland disambiguated by state name without a comma"}
+{"text": "Portland, Maine ships at anchor", "ports": ["Portland, ME"], "note": "Portland disambiguated by full state name"}
+{"text": "Wilmington on the Cape Fear River, how long is the queue?", "ports": ["Wilmington, NC"], "note": "context disambiguation: the Cape Fear River is in North Carolina"}
+{"text": "Wilmington, Delaware fruit ships waiting?", "ports": ["Wilmington, DE"], "note": "Delaware is the state qualifier here, not the separate registry port Delaware"}
+{"text": "How do the two Portlands compare?", "ports": ["Portland, ME", "Portland, OR"], "note": "explicit reference to both Portlands; not ambiguous"}
+{"text": "Should I route via Savannah, Charleston or Jacksonville this month?", "ports": ["Savannah", "Charleston", "Jacksonville"], "note": "three ports in one sentence"}
+{"text": "Is Newark still backed up?", "ports": ["New York-New Jersey"], "note": "Newark maps to New York-New Jersey"}
+{"text": "Port Newark/Elizabeth vs Baltimore, which is clearer?", "ports": ["New York-New Jersey", "Baltimore"], "note": "Port Newark/Elizabeth is one registry port; compared with Baltimore"}
+{"text": "Hilo or Honolulu, where do ships wait longer?", "ports": ["Hilo", "Honolulu"], "note": "two Hawaii ports; 'longer' is not Long Beach"}
+{"text": "NWSA container ships waiting", "ports": ["Seattle", "Tacoma"], "note": "Northwest Seaport Alliance = Seattle + Tacoma, a collective reference to both"}
+{"text": "Beaumont vs Port Arthur vs Sabine Pass tanker waits", "ports": ["Beaumont", "Port Arthur", "Sabine Pass"], "note": "three ports separated by vs"}
+{"text": "LA, Long Beach and Oakland - which has the shortest wait?", "ports": ["Los Angeles-Long Beach", "Oakland"], "note": "LA and Long Beach both map to the one combined entry (listed once), then Oakland"}
+{"text": "Philly or Baltimore for autos?", "ports": ["Philadelphia", "Baltimore"], "note": "nickname Philly"}
+{"text": "I'm comparing Mobile, Pascagoula and Gulfport for a project cargo move next month", "ports": ["Mobile", "Pascagoula", "Gulfport"], "note": "Mobile as a port at the head of a list"}
+{"text": "duluth two harbors and thunder bay iron ore queues", "ports": ["Duluth", "Two Harbors"], "note": "lower case; Thunder Bay is Canadian and not in the registry"}
+{"text": "Port of Virginia queue today", "ports": ["Port of Virginia"], "note": "official umbrella name"}
+{"text": "Our LNG desk tracks Sabine Pass, Cove Point and Calcasieu Pass; can you show waiting carriers for all three?", "ports": ["Sabine Pass", "Dominion Cove Point", "Calcasieu Pass LNG Terminal"], "note": "short forms Cove Point and Calcasieu Pass; three LNG ports"}
+{"text": "I'm a freight forwarder with three containers of furniture arriving from Ningbo around the 20th - how long should I expect them to sit at anchor before berthing in Savannah, and is that typical for December?", "ports": ["Savannah"], "note": "port named late in a long question; Ningbo is foreign and not covered"}
+{"text": "We usually discharge steel coils at Houston but the customer is asking whether Freeport would be quicker next month given what you're seeing, can you help?", "ports": ["Houston (US-TX)", "Freeport (US-FL)"], "note": "two ports in a long question"}
+{"text": "For a story I'm writing on the holiday rush, could you tell me whether the number of ships waiting off New York and New Jersey has gone up compared to the same week last year?", "ports": ["New York-New Jersey"], "note": "'New York and New Jersey' written out as two states refers to the one combined port"}
+{"text": "Hi, I'm with a small importer in Ohio. We bring in machinery and right now it lands at Baltimore, then trucks west. Is Baltimore any worse than Norfolk at the moment, or should we just stay put?", "ports": ["Baltimore", "Norfolk"], "note": "Ohio is a state, not a port; Baltimore mentioned twice but listed once"}
+{"text": "Could you explain why the vessel count at Port Everglades jumped on Sunday, and whether that's a data glitch or a real surge of tankers?", "ports": ["Port Everglades"], "note": "single port inside a long question"}
+{"text": "Our ops lead wants a one-paragraph summary of anchorage conditions at Corpus Christi and Port Aransas for the board meeting, focusing on crude tankers", "ports": ["Corpus Christi", "Port Aransas"], "note": "two adjacent ports in a long request; 'anchorage' is a common noun"}
+{"text": "As a student studying supply chains, I'd like to know how the Great Lakes season affects places like Duluth or Toledo - do queues build before the Soo Locks close?", "ports": ["Duluth", "Toledo"], "note": "region word plus two ports; the Soo Locks are not a port"}
+{"text": "If my bulk carrier arrives off the Mississippi River mouth next Tuesday headed for Baton Rouge, what's a realistic wait, and does it differ from going to New Orleans?", "ports": ["Baton Rouge", "New Orleans"], "note": "river is not a port; two ports in a long question"}
+{"text": "Real question: when Oakland had that big backlog a few years back, was it worse than what we're seeing now at Stockton?", "ports": ["Oakland", "Stockton"], "note": "history phrasing with two ports"}
+{"text": "Hey there! I'm totally new to this. My boss mentioned Lake Charles and Calcasieu Pass in the same breath. Are those the same place?", "ports": ["Lake Charles", "Calcasieu Pass LNG Terminal"], "note": "two distinct but nearby registry ports in a chatty question"}
+{"text": "Before I send this to the client, can you double-check whether any tankers are waiting at Marcus Hook, Chester or Fairless Hills along the river this week?", "ports": ["Marcus Hook", "Chester", "Fairless Hills"], "note": "three small Delaware River ports in a long question"}
+{"text": "We are an auto importer moving roughly two hundred units a month through Brunswick; if we switched some volume to Jacksonville, would our ships wait less on average?", "ports": ["Brunswick", "Jacksonville"], "note": "two ports in a long question with numbers in words"}
+{"text": "Which ports in the Gulf are worst right now?", "ports": [], "note": "region word 'the Gulf', not a port"}
+{"text": "Show me East Coast congestion overall", "ports": [], "note": "region word East Coast"}
+{"text": "Great Lakes ports with the longest waits", "ports": [], "note": "region word Great Lakes; 'longest' is not Long Beach"}
+{"text": "anything unusual on the West Coast today", "ports": [], "note": "region word, lower case"}
+{"text": "USEC vs USWC congestion this month", "ports": [], "note": "trade-lane codes USEC/USWC look like LOCODEs but are regions"}
+{"text": "PNW ports outlook", "ports": [], "note": "region abbreviation PNW (Pacific Northwest)"}
+{"text": "Is the Gulf Coast still affected by the storm?", "ports": [], "note": "region word Gulf Coast"}
+{"text": "Which Texas ports have the biggest queues?", "ports": [], "note": "state used as a region; must not map to Texas City"}
+{"text": "Heavy flooding across south Louisiana this week - which ports in the region are affected?", "ports": [], "note": "hard negative: 'south Louisiana' describes a region here, not the Port of South Louisiana"}
+{"text": "Congestion along the Mississippi River", "ports": [], "note": "river, not a port (it spans several registry ports)"}
+{"text": "Puget Sound queue overall", "ports": [], "note": "body of water covering several ports, none named"}
+{"text": "Southeast ports compared to last year", "ports": [], "note": "region word Southeast"}
+{"text": "Is anything happening in Alaska?", "ports": [], "note": "state/region; no Alaska port named"}
+{"text": "How is the Bay Area holding up?", "ports": [], "note": "region (San Francisco Bay Area) with several ports, none named"}
+{"text": "Any ships waiting in Hawaii?", "ports": [], "note": "state/region word, not a port"}
+{"text": "Any ports on the Gulf of America with unusual queues?", "ports": [], "note": "region (renamed Gulf of Mexico)"}
+{"text": "Chesapeake Bay fog advisory - any impact?", "ports": [], "note": "body of water/region; no port named"}
+{"text": "Is the mobile app down? I can't load the chart.", "ports": [], "note": "hard negative: 'mobile' as an adjective, not the Port of Mobile"}
+{"text": "How many ships are at anchorage outside the breakwater right now?", "ports": [], "note": "hard negative: 'anchorage' as a common noun, no port named"}
+{"text": "We keep two vessels on reserve for peak season.", "ports": [], "note": "hard negative: 'on reserve' (Reserve, LA is a river town)"}
+{"text": "Our supplier is a Delaware corporation, does that matter for which port we use?", "ports": [], "note": "hard negative: Delaware as a state of incorporation, not the registry port Delaware"}
+{"text": "how long is the wait usually?", "ports": [], "note": "hard negative: 'long' must not trigger Long Beach or Longview"}
+{"text": "Are there fair port fees anywhere on the lakes?", "ports": [], "note": "hard negative: 'fair port' looks like Fairport; 'the lakes' is a region"}
+{"text": "Is the main channel open?", "ports": [], "note": "hard negative: 'main' must not map to Portland, ME; no port named"}
+{"text": "Which Gulf port is least busy?", "ports": [], "note": "hard negative: 'Gulf port' as two words means any Gulf port, not Gulfport"}
+{"text": "ice on Lake Erie closing shipping?", "ports": [], "note": "hard negative: Lake Erie is the lake, not the port of Erie"}
+{"text": "Gary from our ops team says the queue doubled overnight, can you check?", "ports": [], "note": "hard negative: Gary is a person; no port named"}
+{"text": "Norfolk Southern rail delays are hurting us, is it the port?", "ports": [], "note": "hard negative: Norfolk Southern is a railroad"}
+{"text": "keep me in the loop on any closures", "ports": [], "note": "hard negative: lower-case 'loop' is not LOOP"}
+{"text": "We're weighing Panama Canal transit times against going around the Cape", "ports": [], "note": "hard negative: Panama Canal is not Panama City, FL"}
+{"text": "I meant Panama City in Panama, not Florida - do you have that?", "ports": [], "note": "hard negative: user explicitly excludes Panama City, FL"}
+{"text": "Aberdeen, Scotland offshore supply boats waiting?", "ports": [], "note": "hard negative: Aberdeen in Scotland, not Aberdeen, WA"}
+{"text": "Our UK office in Manchester needs a weekly summary", "ports": [], "note": "hard negative: Manchester, England, not Manchester, WA"}
+{"text": "Savannah from our logistics team asked me to pull this report", "ports": [], "note": "hard negative: Savannah as a person's name"}
+{"text": "Does the Empire Wind construction affect vessel traffic?", "ports": [], "note": "hard negative: Empire Wind is an offshore wind project, not Empire, OR"}
+{"text": "Is the port in Sydney, Australia congested?", "ports": [], "note": "hard negative: Sydney, Australia is not the registry Sydney (Nova Scotia)"}
+{"text": "How bad is the anchorage at Vancouver BC (English Bay)?", "ports": [], "note": "hard negative: Vancouver, British Columbia is not the registry Vancouver (WA)"}
+{"text": "Freeport, Bahamas transshipment delays?", "ports": [], "note": "hard negative: Freeport in the Bahamas is not a US port"}
+{"text": "Do you cover San Juan, Puerto Rico?", "ports": [], "note": "not in registry: no Puerto Rico port is covered"}
+{"text": "The Charleston, West Virginia barge terminal - is it in here?", "ports": [], "note": "hard negative: Charleston, WV is not Charleston, SC"}
+{"text": "Is Salem in Oregon a port?", "ports": [], "note": "hard negative: Salem, Oregon is inland; the registry Salem is on the East Coast"}
+{"text": "This isn't my first rodeo, just give me the raw numbers", "ports": [], "note": "hard negative: 'rodeo' idiom, not the port of Rodeo"}
+{"text": "Can I get a long view of the queue, like twelve months?", "ports": [], "note": "hard negative: 'long view' looks like Longview"}
+{"text": "How does fall river traffic compare with spring on the Mississippi?", "ports": [], "note": "hard negative: 'fall river traffic' (autumn) looks like Fall River; Mississippi is a river"}

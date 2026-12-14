@@ -183,8 +183,10 @@ class Advisor:
         if state.intent in CARRY_INTENTS and BARE_PORT_RE.match(intents.mask(question, self.resolver)):
             guess = intents.IntentPrediction(state.intent, 1.0, "dialogue")
         mentions = self.resolver.extract(question)
-        ports = list(dict.fromkeys(m.ports[0] for m in mentions if not m.ambiguous))
+        # A group ("NWSA") or an area ("Puget Sound") stands for all of its ports.
+        ports = list(dict.fromkeys(p for m in mentions if not m.ambiguous for p in m.ports))
         ambiguous = [m.ports for m in mentions if m.ambiguous]
+        several = [m for m in mentions if m.kind in ("group", "area")]
         carried = False
         if not ports and not ambiguous and state.ports and _carries_ports(guess.intent, question, state):
             ports, carried = list(state.ports), True  # "and next week?" after asking about Savannah
@@ -200,7 +202,7 @@ class Advisor:
         )
 
         if self.provider is not None:
-            note = self._note(guess, ports, ambiguous, carried, state)
+            note = self._note(guess, ports, ambiguous, carried, state, several)
             self._with_model(result, question, note, draft)
 
         if ports:
@@ -208,11 +210,14 @@ class Advisor:
         state.intent, state.turns = guess.intent, state.turns + 1
         return result
 
-    def _note(self, guess, ports, ambiguous, carried, state) -> str:
+    def _note(self, guess, ports, ambiguous, carried, state, several=()) -> str:
         lines = [f"Intent classifier guess: {guess.intent} (confidence {guess.confidence:.2f})."]
         if ports:
             label = "Ports carried over from the previous question" if carried else "Ports resolved in the question"
             lines.append(f"{label}: {', '.join(ports)}.")
+        for m in several:
+            what = "an area that holds" if m.kind == "area" else "a name for"
+            lines.append(f"'{m.text}' is {what} these ports: {', '.join(m.ports)}. Answer for them together.")
         for cands in ambiguous:
             lines.append(f"Ambiguous port mention; candidates: {', '.join(cands)}.")
         if state.turns and state.intent:

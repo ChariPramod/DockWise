@@ -49,6 +49,12 @@ def _date_note(result: dict) -> str:
     return fresh.get("note", "")
 
 
+def _through(result: dict) -> str:
+    """" in the data through 2025-03-18", for answers that do not carry the full date note."""
+    day = (result.get("freshness") or {}).get("data_through")
+    return f" in the data through {day}" if day else ""
+
+
 def _not_found(result: dict, query: str) -> str:
     cands = result.get("candidates") or []
     if cands:
@@ -90,7 +96,8 @@ def forecast(port: str) -> Drafted:
     if not ok:
         return Drafted(_not_found(r, port), calls)
     if not r.get("available"):
-        return Drafted(f"No forecast is available for {r['port']}: {r.get('reason', 'not published')}.", calls)
+        return Drafted(f"No forecast is available for {r['port']}{_through(r)}: "
+                       f"{r.get('reason', 'not published')}.", calls)
     h = {row["horizon_days"]: row for row in r["horizons"]}
     cover = r["interval"]["coverage_pct"]
     lines = [f"Forecast of ships waiting at {r['port']}, from {r['origin']} ({r['model']}):"]
@@ -116,7 +123,8 @@ def wait_time(port: str, vessel_class: str = "cargo", length_m: float | None = N
     if not ok:
         return Drafted(_not_found(r, port), calls)
     if not r.get("available"):
-        return Drafted(f"No waiting-time estimate for {r['port']}: {r.get('reason', 'not available')}.", calls)
+        return Drafted(f"No waiting-time estimate for {r['port']}{_through(r)}: "
+                       f"{r.get('reason', 'not available')}.", calls)
     size = f" of about {_fmt(r['length_m'])} m" if r.get("length_m") else ""
     text = (
         f"For a {r['vessel_class']} ship{size} arriving at {r['port']} on {r['as_of']}: "
@@ -187,8 +195,8 @@ def disruption(port: str | None = None) -> Drafted:
         return Drafted("Anomaly flags are not published yet.", calls)
     if not r["items"]:
         scope = f" at {port}" if port else ""
-        return Drafted(f"No unusual days are flagged{scope} in the published data.", calls)
-    lines = ["Most recent flagged days:"]
+        return Drafted(f"No unusual days are flagged{scope}{_through(r) or ' in the published data'}.", calls)
+    lines = [f"Most recent flagged days{_through(r)}:"]
     for a in r["items"]:
         event = f" Coincides with: {a['event']}." if a.get("event") else ""
         lines.append(f"- {a['port']}, {a['date']}: {a['explanation']}.{event}")

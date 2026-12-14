@@ -126,8 +126,9 @@ def _walk(obj: object, key: str = "") -> Iterable[tuple[str, float]]:
     if isinstance(obj, int | float):
         yield key, float(obj)
     elif isinstance(obj, str):
+        # Prose ("at least 2 hours") states its own unit; a bare number keeps the field's name.
         for c in claims(obj):
-            yield key, c.value
+            yield c.unit or key, c.value
     elif isinstance(obj, dict):
         for k, v in obj.items():
             yield from _walk(v, str(k))

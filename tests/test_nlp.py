@@ -107,3 +107,103 @@ def test_v2_matcher_reproduces_fragment_matching():
     scores, errors = mention_scores(rows, m.extract)
     assert scores["false_positive_rate"] == 1.0 and scores["recall"] == 1.0
     assert scores["ambiguity_reported"] == 0.0 and len(errors) == 2
+
+
+def registry_resolver() -> PortResolver:
+    """Enough of the registry for the context rules; the real one is a data file."""
+    names = {
+        "Charleston": "USCHS", "Aberdeen": None, "Salem": "USAAM", "Wilmington, DE": None, "Wilmington, NC": None,
+        "Albany": None, "New York-New Jersey": "USNYC", "Houston (US-TX)": "USHOU", "Texas City": "USTXT",
+        "Galveston": "USGLS", "Seattle": "USSEA", "Tacoma": "USTIW", "Everett (US-WA)": "USPAE",
+        "Manchester": None, "Vancouver": "USVAN", "Norfolk": "USORF", "Port of Virginia": None,
+        "Newport News": "USNNS", "Erie": "USERI", "Delaware": "USDCI", "Gary": "USGYY", "Kodiak": "USADQ",
+        "Nikiski": None, "South Louisiana": None, "Port Everglades": "USPEF", "Pensacola": "USPNS",
+        "Freeport (US-FL)": "USXAS", "Sydney": "USSDY", "Panama City": "USPFN", "Empire": "USEPE",
+        "Gulfport": "USGPT", "Portland, OR": None, "Portland, ME": "USPWM", "Savannah": "USSAV",
+        "Baltimore": "USBAL",
+    }
+    rows = []
+    for name, locode in names.items():
+        plain = name.split(" (")[0]
+        rows.append({"name": name, "display_name": plain, "slug": plain.lower().replace(", ", "-").replace(" ", "-"),
+                     "locode": locode})
+    return PortResolver(rows)
+
+
+def found(text: str) -> list[tuple[tuple[str, ...], str]]:
+    return [(m.ports, m.kind) for m in registry_resolver().extract(text)]
+
+
+def test_context_rules_drop_people_companies_and_places_abroad():
+    for text in (
+        "Gary from our ops team says the queue doubled",
+        "Savannah asked me to pull this report",
+        "Norfolk Southern rail delays",
+        "Does the Empire Wind construction affect traffic?",
+        "ice on Lake Erie closing shipping?",
+        "Our supplier is a Delaware corporation",
+        "Aberdeen, Scotland offshore supply boats",
+        "Our UK office in Manchester needs a summary",
+        "Is the port in Sydney, Australia congested?",
+        "the anchorage at Vancouver BC",
+        "Freeport, Bahamas transshipment delays?",
+        "I meant Panama City in Panama, not Florida",
+        "The Charleston, West Virginia barge terminal",
+        "Is Salem in Oregon a port?",
+        "flooding across south Louisiana this week",
+        "Which Gulf port is least busy?",
+    ):
+        assert found(text) == [], text
+    # the same names still work as ports
+    assert found("Charleston, SC and Gary") == [(("Charleston",), "port"), (("Gary",), "port")]
+    assert found("South Louisiana queue") == [(("South Louisiana",), "port")]
+    assert found("ships coming to Savannah from the Panama Canal") == [(("Savannah",), "port")]
+
+
+def test_qualifiers_settle_or_rule_out_a_name():
+    assert found("Wilmington, NC") == [(("Wilmington, NC",), "port")]
+    assert found("Wilmington on the Cape Fear River") == [(("Wilmington, NC",), "port")]
+    assert found("wilmington berth status") == [(("Wilmington, DE", "Wilmington, NC"), "ambiguous")]
+    assert found("Albany, New York and Savannah") == [(("Albany",), "port"), (("Savannah",), "port")]
+    # a list, not a qualifier
+    assert [p for p, _ in found("Houston, New York and Savannah")] == [
+        ("Houston (US-TX)",), ("New York-New Jersey",), ("Savannah",)]
+    assert [p for p, _ in found("Compare Houston, Texas City and Galveston")] == [
+        ("Houston (US-TX)",), ("Texas City",), ("Galveston",)]
+    assert [p for p, _ in found("Baltimore, Washington and Norfolk")] == [("Baltimore",), ("Norfolk",)]
+
+
+def test_groups_areas_slashes_and_locode_spellings():
+    assert found("NWSA container ships waiting") == [(("Seattle", "Tacoma"), "group")]
+    assert found("How do the two Portlands compare?") == [(("Portland, ME", "Portland, OR"), "group")]
+    assert found("Puget Sound queue overall") == [(("Everett (US-WA)", "Seattle", "Tacoma"), "area")]
+    assert found("Ships at berth in Tacoma/Seattle?") == [(("Tacoma",), "port"), (("Seattle",), "port")]
+    assert found("us-pef berth occupancy") == [(("Port Everglades",), "port")]
+    assert found("US PEF and USCHS") == [(("Port Everglades",), "port"), (("Charleston",), "port")]
+    assert found("tell us pef") == []  # lower case with a space is two words
+
+
+def test_typos_and_lower_case_proper_names():
+    assert found("Norflok congestion") == [(("Norfolk",), "port")]  # swapped letters: one edit
+    assert found("Pensecola ships waiting") == [(("Pensacola",), "port")]
+    assert found("backlog at nikiski or kodiak") == [(("Nikiski",), "port"), (("Kodiak",), "port")]
+    assert found("please settle the invoice") == []  # one edit from "seattle"
+    assert found("is gulf port busy") == []  # two words never fuzzy-match the one-word "gulfport"
+
+
+def test_mention_scores_count_groups_as_ports_and_leave_areas_out():
+    from dockwise.nlp.evaluate import _extractor, mention_scores
+
+    rows = [{"text": "NWSA container ships waiting", "ports": ["Seattle", "Tacoma"]},
+            {"text": "Puget Sound queue overall", "ports": []}]
+    scores, errors = mention_scores(rows, _extractor(registry_resolver()))
+    assert scores["recall"] == 1.0 and scores["false_positive_rate"] == 0.0 and errors == []
+
+
+def test_guards_refuse_weather_and_schedules_even_with_a_port():
+    model = intent.default_model()
+    assert model.predict_one("Is it windy in Houston?").intent == "out_of_scope"
+    assert model.predict_one("When is the next ship due to arrive at Oakland from Busan?").intent == "out_of_scope"
+    # the same words in a question about the queue are fine
+    assert model.predict_one("How long will my ship wait when it arrives at Savannah?").intent == "wait_time"
+    assert model.predict_one("Will windy weather delay ships at Galveston?").intent != "out_of_scope"
