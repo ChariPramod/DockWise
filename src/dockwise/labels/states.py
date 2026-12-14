@@ -14,8 +14,8 @@ Known limits, stated rather than hidden:
 
 * NOAA's data is from shore receivers, so a queue held more than ~40-50 nm
   offshore (as LA-LB did from mid-November 2021) is invisible.
-* AIS types 70-79 are all "cargo"; container ships are not distinguishable
-  without a ship register. `large` (200 m and over) is the closest free proxy.
+* AIS types 70-79 are all "cargo". `large` (200 m and over) is a rough proxy
+  for container ships; `vessels.py` tags them properly, by the docks they use.
 * Berths missing from the USACE dock list are caught only if the crew set the
   navigation status to "moored".
 """

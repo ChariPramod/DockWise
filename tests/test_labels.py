@@ -156,3 +156,15 @@ def test_port_day_counts_average_ships_and_fills_zeros(ref, monkeypatch):
     assert table.loc["P", "waiting_large_cargo_mean"] == pytest.approx(1.5)
     assert table.loc["Oil Terminal", "waiting_mean"] == 0
     assert table.loc["P", "queue_share"] == pytest.approx(1.0)
+
+
+def test_port_day_counts_only_tagged_container_ships(ref, monkeypatch):
+    monkeypatch.setattr(port_day.registry, "load", lambda: pd.DataFrame({"name": ["P", "Oil Terminal"]}))
+    day = [(24, AT_ANCHOR)]
+    vh = pd.concat([vessel_track(ref, day).assign(mmsi=1), vessel_track(ref, day).assign(mmsi=2)])
+    tagged = port_day.occupancy(vh, pd.Index([1])).set_index("port")
+    assert tagged.loc["P", "waiting_cargo_mean"] == pytest.approx(2.0)
+    assert tagged.loc["P", "waiting_container_mean"] == pytest.approx(1.0)
+    assert tagged.loc["Oil Terminal", "waiting_container_mean"] == 0
+    # no register yet: unknown, not zero
+    assert port_day.occupancy(vh)["waiting_container_mean"].isna().all()

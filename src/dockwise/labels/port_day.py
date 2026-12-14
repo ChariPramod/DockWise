@@ -7,6 +7,10 @@ Two kinds of column, with different data needs:
 * flow (how many ships got a berth today and how long they had waited):
   computed from episodes, so only available where days are consecutive.
 
+`waiting_container_mean` counts only ships the register in `vessels.py` tags
+as container ships. It is the count comparable with the official BTS series,
+and is empty (NaN) until the register has been built.
+
 A day with no waiting ships at a port has no vessel-hours there, so the table
 is completed with explicit zeros for every port on every built day. Missing
 must mean "not built", never "zero".
@@ -23,7 +27,7 @@ import pandas as pd
 
 from dockwise import config
 from dockwise.ingest import noaa_ais
-from dockwise.labels import episodes, states
+from dockwise.labels import episodes, states, vessels
 from dockwise.ports import registry
 
 logger = logging.getLogger(__name__)
@@ -35,13 +39,18 @@ OCCUPANCY_COLUMNS = (
     "waiting_max",
     "waiting_cargo_mean",
     "waiting_large_cargo_mean",
+    "waiting_container_mean",
     "waiting_tanker_mean",
     "at_berth_mean",
 )
 
 
-def occupancy(vh: pd.DataFrame) -> pd.DataFrame:
-    """Mean and peak number of ships waiting and at berth, per port and UTC day."""
+def occupancy(vh: pd.DataFrame, container: pd.Index | None = None) -> pd.DataFrame:
+    """Mean and peak number of ships waiting and at berth, per port and UTC day.
+
+    `container` is the MMSIs tagged as container ships; without it the container
+    count is left empty rather than reported as zero.
+    """
     vh = vh[vh["port"].notna()].assign(date=lambda d: d["hour"].dt.date)
     waiting = vh[vh["state"] == "waiting"]
     cargo = waiting["vessel_class"] == "cargo"
@@ -58,6 +67,8 @@ def occupancy(vh: pd.DataFrame) -> pd.DataFrame:
             peak,
             per_day(waiting[cargo], "waiting_cargo_mean"),
             per_day(waiting[cargo & waiting["large"]], "waiting_large_cargo_mean"),
+            per_day(waiting[cargo & waiting["mmsi"].isin(container)] if container is not None
+                    else waiting.iloc[:0], "waiting_container_mean"),
             per_day(waiting[~cargo], "waiting_tanker_mean"),
             per_day(vh[vh["state"] == "berth"], "at_berth_mean"),
         ],
@@ -67,6 +78,8 @@ def occupancy(vh: pd.DataFrame) -> pd.DataFrame:
     days = sorted(vh["date"].unique())
     full = pd.MultiIndex.from_product([days, registry.load()["name"]], names=keys)
     out = out.reindex(full).fillna(0.0).reset_index()
+    if container is None:
+        out["waiting_container_mean"] = np.nan
     busy = out["waiting_mean"] + out["at_berth_mean"]
     out["queue_share"] = np.where(busy > 0, out["waiting_mean"] / busy.where(busy > 0, 1), 0.0)
     coverage = vh.groupby("date")["hour"].nunique().rename("hours_observed")
@@ -101,25 +114,26 @@ def build_range(first: date, last: date) -> Path:
     return rebuild()
 
 
-OCCUPANCY_INPUT = ("hour", "port", "state", "vessel_class", "large")
+OCCUPANCY_INPUT = ("mmsi", "hour", "port", "state", "vessel_class", "large")
 CHUNK_DAYS = 31
 
 
-def occupancy_all() -> pd.DataFrame:
+def occupancy_all(container: pd.Index | None = None) -> pd.DataFrame:
     """Occupancy for every classified day, a month at a time to bound memory."""
     days = states.built_days()
     if not days:
         raise FileNotFoundError("no vessel-hour states; run `dockwise labels build`")
     chunks = [days[i : i + CHUNK_DAYS] for i in range(0, len(days), CHUNK_DAYS)]
     return pd.concat(
-        [occupancy(states.load(chunk, columns=OCCUPANCY_INPUT)) for chunk in chunks],
+        [occupancy(states.load(chunk, columns=OCCUPANCY_INPUT), container) for chunk in chunks],
         ignore_index=True,
     )
 
 
 def rebuild() -> Path:
-    """Port-day table from every classified day on disk."""
-    table = occupancy_all()
+    """Ship register, then the port-day table, from every classified day on disk."""
+    vessels.build()
+    table = occupancy_all(vessels.container_ships())
     try:
         ep = episodes.build()
     except RuntimeError:

@@ -176,13 +176,15 @@ def queue_history(port: str, start: date | None = None, end: date | None = None,
             "waiting": _num(w),
             "waiting_max": _num(wm),
             "waiting_cargo": _num(wc),
+            "waiting_container": _num(wk),
             "waiting_tanker": _num(wt),
             "at_berth": _num(b),
             "berth_arrivals": _num(a, 0),
             "wait_hours_mean": _num(h, HOUR_DECIMALS),
         }
-        for d, w, wm, wc, wt, b, a, h in zip(
-            q["date"], q["waiting_mean"], q["waiting_max"], q["waiting_cargo_mean"], q["waiting_tanker_mean"],
+        for d, w, wm, wc, wk, wt, b, a, h in zip(
+            q["date"], q["waiting_mean"], q["waiting_max"], q["waiting_cargo_mean"],
+            q.get("waiting_container_mean", pd.Series(np.nan, index=q.index)), q["waiting_tanker_mean"],
             q["at_berth_mean"], q.get("berth_arrivals", pd.Series(np.nan, index=q.index)),
             q.get("wait_hours_mean", pd.Series(np.nan, index=q.index)), strict=True,
         )
@@ -355,8 +357,8 @@ def validation() -> dict:
     v = s.validation
     if v.empty:
         return {"available": False, "series": []}
-    cols = [c for c in v.columns if c in {"date", "port", "segment", "bts_awaiting_berth",
-                                          "waiting_cargo_mean", "waiting_large_cargo_mean"}]
+    cols = [c for c in v.columns if c in {"date", "port", "segment", "bts_awaiting_berth", "waiting_cargo_mean",
+                                          "waiting_large_cargo_mean", "waiting_container_mean"}]
     out = v[cols].sort_values(["port", "date"])
     series = [{k: (val.isoformat() if isinstance(val, date) else _num(val) if isinstance(val, float) else val)
                for k, val in rec.items()} for rec in out.to_dict("records")]

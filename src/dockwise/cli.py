@@ -134,9 +134,17 @@ def labels_build(
     typer.echo(port_day.build_range(first, last))
 
 
+@labels_app.command("rebuild")
+def labels_rebuild() -> None:
+    """Rebuild the ship register and the port-day table from the days already classified."""
+    from dockwise.labels import port_day
+
+    typer.echo(port_day.rebuild())
+
+
 @labels_app.command("validate")
 def labels_validate() -> None:
-    """Compare AIS-derived queue counts with the BTS awaiting-berth series."""
+    """Compare AIS-derived queue counts with the seven BTS container-ship series."""
     from dockwise.labels import validate
 
     typer.echo(validate.report())

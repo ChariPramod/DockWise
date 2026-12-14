@@ -208,6 +208,7 @@ describe.skipIf(!LIVE)('live API contract', () => {
       expect(typeof p.port).toBe('string');
       expect(typeof p.segment).toBe('string');
       for (const x of [p.bts_awaiting_berth, p.waiting_cargo_mean, p.waiting_large_cargo_mean]) expect(numberOrNull(x)).toBe(true);
+      if (p.waiting_container_mean !== undefined) expect(numberOrNull(p.waiting_container_mean)).toBe(true);
     }
     if (v.available) expect(Array.isArray(v.agreement)).toBe(true);
   });

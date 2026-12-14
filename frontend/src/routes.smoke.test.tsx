@@ -63,8 +63,8 @@ const vessels = {
 const validation = {
   available: true,
   series: [
-    { date: '2021-07-27', port: 'Los Angeles-Long Beach', segment: 'Los Angeles-Long Beach, queue near shore', bts_awaiting_berth: 26.0, waiting_cargo_mean: 26.8, waiting_large_cargo_mean: 20.4 },
-    { date: '2021-08-03', port: 'Los Angeles-Long Beach', segment: 'Los Angeles-Long Beach, queue near shore', bts_awaiting_berth: 25.0, waiting_cargo_mean: 25.5, waiting_large_cargo_mean: 20.8 },
+    { date: '2021-07-27', port: 'Los Angeles-Long Beach', segment: 'Los Angeles-Long Beach, queue near shore', bts_awaiting_berth: 26.0, waiting_cargo_mean: 26.8, waiting_large_cargo_mean: 20.4, waiting_container_mean: 17.9 },
+    { date: '2021-08-03', port: 'Los Angeles-Long Beach', segment: 'Los Angeles-Long Beach, queue near shore', bts_awaiting_berth: 25.0, waiting_cargo_mean: 25.5, waiting_large_cargo_mean: 20.8, waiting_container_mean: 18.2 },
     { date: '2024-12-24', port: 'Savannah', segment: 'Savannah', bts_awaiting_berth: 3.0, waiting_cargo_mean: 2.7, waiting_large_cargo_mean: 2.0 },
     { date: '2025-01-07', port: 'Savannah', segment: 'Savannah, held-out period', bts_awaiting_berth: 6.0, waiting_cargo_mean: 5.9, waiting_large_cargo_mean: 4.1 },
   ],
@@ -290,7 +290,8 @@ describe.each([
     await page('Methods and validation');
     const validationPanel = await screen.findByRole('region', { name: /^Validation/ });
     await waitFor(() => expect(validationPanel.querySelectorAll('figure').length).toBe(2));
-    expect(validationPanel.querySelectorAll('.recharts-line').length).toBe(6);
+    // three lines per port, plus the container-ship line where the snapshot has it (LA-LB here)
+    expect(validationPanel.querySelectorAll('.recharts-line').length).toBe(7);
     const modelsPanel = screen.getByRole('region', { name: 'Model cards' });
     if (published) {
       await waitFor(() => expect(within(modelsPanel).getByText('Queue forecast')).toBeInTheDocument());

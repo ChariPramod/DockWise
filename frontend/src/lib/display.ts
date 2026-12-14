@@ -108,6 +108,7 @@ export const SERIES = {
   bts: CATEGORICAL[0],
   aisLarge: CATEGORICAL[1],
   aisAll: CATEGORICAL[2],
+  aisContainer: CATEGORICAL[3],
 } as const;
 
 /** Chart chrome. Text uses ink tokens, never a series colour. */

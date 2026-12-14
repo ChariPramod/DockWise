@@ -17,9 +17,10 @@ import { DateText, Num } from '../Num';
 import { AXIS_TICK, CHART_MARGIN, ChartLegend, DataTableDisclosure, TooltipBox, TooltipRow } from './common';
 
 const LINES = [
-  { key: 'bts', name: 'BTS', color: SERIES.bts },
-  { key: 'aisLarge', name: 'AIS large cargo', color: SERIES.aisLarge },
-  { key: 'aisAll', name: 'AIS all cargo', color: SERIES.aisAll },
+  { key: 'bts', name: 'BTS', color: SERIES.bts, legend: 'BTS: containerships awaiting berth' },
+  { key: 'aisLarge', name: 'AIS large cargo', color: SERIES.aisLarge, legend: 'AIS: large cargo ships waiting (200 m and over)' },
+  { key: 'aisAll', name: 'AIS all cargo', color: SERIES.aisAll, legend: 'AIS: all cargo ships waiting' },
+  { key: 'aisContainer', name: 'AIS container ships', color: SERIES.aisContainer, legend: 'AIS: container ships waiting (tagged by berth)' },
 ] as const;
 
 interface Row {
@@ -27,6 +28,7 @@ interface Row {
   bts: number | null;
   aisLarge: number | null;
   aisAll: number | null;
+  aisContainer: number | null;
   segment: string | null;
   gap?: true;
 }
@@ -37,7 +39,7 @@ export function segmentNote(segment: string, port: string): string | null {
   return segment.startsWith(`${port}, `) ? segment.slice(port.length + 2) : segment;
 }
 
-function ValidationTooltip({ active, payload, label, port }: TooltipContentProps & { port: string }) {
+function ValidationTooltip({ active, payload, label, port, container }: TooltipContentProps & { port: string; container: boolean }) {
   const row = payload?.[0]?.payload as Row | undefined;
   if (!active || !row || row.gap) return null;
   const note = row.segment ? segmentNote(row.segment, port) : null;
@@ -46,6 +48,9 @@ function ValidationTooltip({ active, payload, label, port }: TooltipContentProps
       <TooltipRow color={SERIES.bts} label="BTS: containerships awaiting berth" value={formatCount(row.bts)} />
       <TooltipRow color={SERIES.aisLarge} label="AIS: large cargo ships waiting" value={formatCount(row.aisLarge)} />
       <TooltipRow color={SERIES.aisAll} label="AIS: all cargo ships waiting" value={formatCount(row.aisAll)} />
+      {container ? (
+        <TooltipRow color={SERIES.aisContainer} label="AIS: container ships waiting" value={formatCount(row.aisContainer)} />
+      ) : null}
       {note ? (
         <div className="chart-tooltip-row">
           <dt>Period</dt>
@@ -72,25 +77,39 @@ function segmentRuns(rows: Row[], port: string): { from: number; to: number; not
 
 /** AIS-derived counts against the official BTS series for one port. */
 export function ValidationChart({ port, points }: { port: string; points: ValidationPoint[] }) {
-  const { rows, runs, startMs, endMs, values } = useMemo(() => {
+  const { rows, runs, startMs, endMs, values, container } = useMemo(() => {
     const sorted: Row[] = points
       .flatMap((p): Row[] => {
         const t = parseIsoDate(p.date);
         return t === null
           ? []
-          : [{ t, bts: p.bts_awaiting_berth, aisLarge: p.waiting_large_cargo_mean, aisAll: p.waiting_cargo_mean, segment: p.segment }];
+          : [
+              {
+                t,
+                bts: p.bts_awaiting_berth,
+                aisLarge: p.waiting_large_cargo_mean,
+                aisAll: p.waiting_cargo_mean,
+                aisContainer: p.waiting_container_mean ?? null,
+                segment: p.segment,
+              },
+            ];
       })
       .sort((a, b) => a.t - b.t);
     const gap = gapThresholdDays(sorted.map((r) => r.t));
-    const withGaps = breakGaps(sorted, gap, (t): Row => ({ t, bts: null, aisLarge: null, aisAll: null, segment: null, gap: true }));
+    const withGaps = breakGaps(sorted, gap, (t): Row => ({ t, bts: null, aisLarge: null, aisAll: null, aisContainer: null, segment: null, gap: true }));
     return {
       rows: withGaps,
       runs: segmentRuns(sorted, port),
       startMs: sorted[0]?.t ?? 0,
       endMs: sorted[sorted.length - 1]?.t ?? 0,
-      values: sorted.flatMap((r) => [r.bts, r.aisLarge, r.aisAll]),
+      values: sorted.flatMap((r) => [r.bts, r.aisLarge, r.aisAll, r.aisContainer]),
+      // older snapshots have no container count: draw that line only when there is one
+      container: sorted.some((r) => r.aisContainer !== null),
     };
   }, [points, port]);
+  const lines = LINES.map((line, i) => ({ ...line, shape: CATEGORICAL_SHAPES[i] })).filter(
+    (line) => line.key !== 'aisContainer' || container,
+  );
 
   const { ticks, step } = timeTicks(startMs, endMs, 6);
   const yMax = niceMax(values, 4);
@@ -101,11 +120,7 @@ export function ValidationChart({ port, points }: { port: string; points: Valida
       <h3 className="chart-title">{port}</h3>
       <ChartLegend
         label={`Series for ${port}`}
-        items={[
-          { label: 'BTS: containerships awaiting berth', color: SERIES.bts, symbol: CATEGORICAL_SHAPES[0] },
-          { label: 'AIS: large cargo ships waiting (200 m and over)', color: SERIES.aisLarge, symbol: CATEGORICAL_SHAPES[1] },
-          { label: 'AIS: all cargo ships waiting', color: SERIES.aisAll, symbol: CATEGORICAL_SHAPES[2] },
-        ]}
+        items={lines.map((line) => ({ label: line.legend, color: line.color, symbol: line.shape }))}
       />
       <div className="chart-frame" style={{ height: 280 }}>
         <ResponsiveContainer width="100%" height="100%">
@@ -135,8 +150,8 @@ export function ValidationChart({ port, points }: { port: string; points: Valida
               minTickGap={12}
             />
             <YAxis domain={[0, yMax]} allowDecimals={false} width={36} tick={AXIS_TICK} stroke={INK.axis} tickLine={false} axisLine={false} />
-            <Tooltip content={(props) => <ValidationTooltip {...props} port={port} />} cursor={{ stroke: INK.axis }} isAnimationActive={false} />
-            {LINES.map((line, i) => (
+            <Tooltip content={(props) => <ValidationTooltip {...props} port={port} container={container} />} cursor={{ stroke: INK.axis }} isAnimationActive={false} />
+            {lines.map((line) => (
               <Line
                 key={line.key}
                 type="linear"
@@ -144,8 +159,8 @@ export function ValidationChart({ port, points }: { port: string; points: Valida
                 name={line.name}
                 stroke={line.color}
                 strokeWidth={2}
-                dot={{ symbol: CATEGORICAL_SHAPES[i], r: 4, fill: line.color, stroke: INK.surface, strokeWidth: 1 }}
-                activeDot={{ symbol: CATEGORICAL_SHAPES[i], r: 6, fill: line.color, stroke: INK.surface, strokeWidth: 1 }}
+                dot={{ symbol: line.shape, r: 4, fill: line.color, stroke: INK.surface, strokeWidth: 1 }}
+                activeDot={{ symbol: line.shape, r: 6, fill: line.color, stroke: INK.surface, strokeWidth: 1 }}
                 connectNulls={false}
                 isAnimationActive={false}
               />
@@ -167,6 +182,7 @@ export function ValidationChart({ port, points }: { port: string; points: Valida
                 <th scope="col" className="num-cell">BTS awaiting berth</th>
                 <th scope="col" className="num-cell">AIS large cargo waiting</th>
                 <th scope="col" className="num-cell">AIS all cargo waiting</th>
+                {container ? <th scope="col" className="num-cell">AIS container ships waiting</th> : null}
                 <th scope="col">Period</th>
               </tr>
             </thead>
@@ -185,6 +201,11 @@ export function ValidationChart({ port, points }: { port: string; points: Valida
                   <td className="num-cell">
                     <Num value={p.waiting_cargo_mean} />
                   </td>
+                  {container ? (
+                    <td className="num-cell">
+                      <Num value={p.waiting_container_mean ?? null} />
+                    </td>
+                  ) : null}
                   <td>{segmentNote(p.segment, port) ?? 'main'}</td>
                 </tr>
               ))}

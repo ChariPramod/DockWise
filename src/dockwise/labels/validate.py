@@ -1,18 +1,33 @@
 """Check the AIS-derived queue counts against the official BTS series.
 
-BTS publishes "containerships awaiting berths" for LA-LB and Savannah, counted
-by the local marine exchanges. It is the only independent measurement of the
-quantity these labels claim to measure, so agreement with it is the acceptance
-test for the label rules.
+BTS publishes two counts of container ships from 2021-07-27, weekly or more
+often:
 
-Two things make exact agreement impossible, so the report shows rank and
-linear correlation as well as level:
+* awaiting a berth, for LA-LB (from the Marine Exchange of Southern
+  California, drift and holding areas included), Savannah, all other ports and
+  all U.S. container ports;
+* anchored, for the East, Gulf and West coasts (MARAD, from live AIS on
+  Tuesday afternoons: inbound ships inside port limits with status
+  "anchored").
 
-* AIS cannot tell a container ship from other cargo ships. All cargo ships
-  over-count; cargo ships of 200 m and over is the closer proxy.
+They are the only independent measurements of what the labels claim to
+measure, so agreement with them is the acceptance test for the label rules.
+Each series is compared with the matching AIS count: one port, or the sum over
+the monitored ports of a coast or of the country.
+
+Three AIS counts are compared, from loosest to strictest: all cargo ships,
+cargo ships of 200 m and over, and ships the register in `vessels.py` tags as
+container ships. Only the last counts the same kind of ship as BTS.
+
+Known reasons the counts differ, beyond label errors:
+
 * From 16 November 2021 LA-LB ships queued far offshore, out of reach of the
-  shore receivers NOAA's data comes from, while BTS kept counting them. The
-  two periods are reported separately.
+  shore receivers NOAA's data comes from, while BTS kept counting them. Those
+  days are reported on their own.
+* BTS counts at one moment; the AIS counts are daily means.
+* The coast and national sums cover only the monitored ports, and the
+  "anchored" series leaves out ships drifting rather than at anchor, which the
+  AIS rules count as waiting.
 """
 
 from __future__ import annotations
@@ -26,6 +41,7 @@ import pandas as pd
 from dockwise import config
 from dockwise.ingest import bts
 from dockwise.labels import port_day
+from dockwise.ports import registry
 
 REPORT_FILE = config.PROCESSED / "labels" / "validation_bts.md"
 JOINED_FILE = config.PROCESSED / "labels" / "validation_bts.parquet"
@@ -35,64 +51,120 @@ OFFSHORE_QUEUE_START = date(2021, 11, 16)
 # The label rules were set and tuned on 2021-2023. Anything later was never looked at
 # while choosing thresholds, so it is reported on its own as a held-out check.
 HELD_OUT_FROM = date(2024, 1, 1)
-MEASURES = ("waiting_cargo_mean", "waiting_large_cargo_mean")
+MEASURES = ("waiting_cargo_mean", "waiting_large_cargo_mean", "waiting_container_mean")
+WITHIN_SHIPS = 2
+
+PORT_SERIES = {"LA-LB awaiting berth": LA_LB, "Savannah awaiting berth": "Savannah"}
+COAST_SERIES = {
+    "East Coast anchored": "East Coast",
+    "Gulf Coast anchored": "Gulf Coast",
+    "West Coast anchored": "West Coast",
+}
 
 
-def joined() -> pd.DataFrame:
-    labels = port_day.load()
-    official = bts.awaiting_berth()
-    df = labels.merge(official, on=["date", "port"], how="inner").sort_values(["port", "date"])
-    df["segment"] = df["port"]
-    offshore = (df["port"] == LA_LB) & (df["date"] >= OFFSHORE_QUEUE_START)
-    df.loc[(df["port"] == LA_LB) & ~offshore, "segment"] = f"{LA_LB}, queue near shore"
-    df.loc[offshore, "segment"] = f"{LA_LB}, queue held offshore"
-    held_out = df["date"] >= HELD_OUT_FROM
-    df.loc[held_out, "segment"] = df.loc[held_out, "port"] + ", held-out period"
-    return df
+def members(ports: pd.DataFrame) -> dict[str, list[str]]:
+    """The monitored ports whose AIS counts are summed for each BTS series."""
+    us = ports.loc[ports["in_us_waters"].astype(bool), "name"].tolist()
+    out = {series: [port] for series, port in PORT_SERIES.items()}
+    out["All U.S. ports awaiting berth"] = us
+    out["Other ports awaiting berth"] = [p for p in us if p not in PORT_SERIES.values()]
+    for series, region in COAST_SERIES.items():
+        out[series] = ports.loc[ports["region"] == region, "name"].tolist()
+    return out
 
 
-def _agreement(df: pd.DataFrame, measure: str) -> dict:
-    x, y = df[measure].to_numpy(float), df["bts_awaiting_berth"].to_numpy(float)
-    varies = len(df) >= 3 and x.std() > 0 and y.std() > 0
+def segment(series: str, day: date) -> str:
+    if day >= HELD_OUT_FROM:
+        return f"{series}, held-out period"
+    if series == "LA-LB awaiting berth":
+        offshore = day >= OFFSHORE_QUEUE_START
+        return f"{series}, queue held offshore" if offshore else f"{series}, queue near shore"
+    return series
+
+
+def series_joined(labels: pd.DataFrame | None = None, official: pd.DataFrame | None = None,
+                  ports: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Every official count next to the matching AIS counts, one row per (series, date)."""
+    labels = port_day.load() if labels is None else labels
+    official = bts.container_series() if official is None else official
+    ports = registry.load() if ports is None else ports
+    measures = [m for m in MEASURES if m in labels.columns]
+    parts = []
+    for series, names in members(ports).items():
+        mine = labels[labels["port"].isin(names)]
+        ais = mine.groupby("date")[measures].sum(min_count=1).reset_index()
+        parts.append(official[official["series"] == series].merge(ais, on="date", how="inner"))
+    df = pd.concat(parts, ignore_index=True)
+    df["period"] = np.where([d >= HELD_OUT_FROM for d in df["date"]], "held-out", "tuning")
+    df["segment"] = [segment(s, d) for s, d in zip(df["series"], df["date"], strict=True)]
+    return df.sort_values(["series", "date"]).reset_index(drop=True)
+
+
+def joined(df: pd.DataFrame | None = None) -> pd.DataFrame:
+    """LA-LB and Savannah, one row per port-day: the series drawn on the methods page."""
+    df = series_joined() if df is None else df
+    df = df[df["series"].isin(PORT_SERIES)].copy()
+    df["port"] = df["series"].map(PORT_SERIES)
+    df["segment"] = [s.replace(series, port, 1)
+                     for s, series, port in zip(df["segment"], df["series"], df["port"], strict=True)]
+    return df.rename(columns={"official": "bts_awaiting_berth"}).drop(columns=["series"])
+
+
+def _agreement(df: pd.DataFrame, measure: str) -> dict | None:
+    x, y = df[measure].to_numpy(float), df["official"].to_numpy(float)
+    keep = ~np.isnan(x)
+    x, y = x[keep], y[keep]
+    if len(x) == 0:
+        return None
+    diff = x - y
+    varies = len(x) >= 3 and x.std() > 0 and y.std() > 0
     return {
         "measure": measure,
-        "days": len(df),
+        "days": len(x),
         "official_mean": round(float(y.mean()), 1),
         "ais_mean": round(float(x.mean()), 1),
+        "bias": round(float(diff.mean()), 1) + 0.0,  # + 0.0 turns -0.0 into 0.0
+        "mean_abs_diff": round(float(np.abs(diff).mean()), 1),
+        "within_2": round(float((np.abs(diff) <= WITHIN_SHIPS).mean()), 2),
         "pearson": round(float(np.corrcoef(x, y)[0, 1]), 3) if varies else None,
         "spearman": round(float(pd.Series(x).corr(pd.Series(y), method="spearman")), 3)
         if varies
         else None,
-        "mean_abs_diff": round(float(np.abs(x - y).mean()), 1),
     }
 
 
 def summary(df: pd.DataFrame | None = None) -> pd.DataFrame:
-    df = joined() if df is None else df
-    rows = [
-        {"segment": segment, **_agreement(part, measure)}
-        for segment, part in df.groupby("segment", sort=True)
-        for measure in MEASURES
-    ]
+    """Agreement per series, period and AIS count."""
+    df = series_joined() if df is None else df
+    measures = [m for m in MEASURES if m in df.columns]
+    rows = []
+    for (series, seg), part in df.groupby(["series", "segment"], sort=True):
+        for measure in measures:
+            stats = _agreement(part, measure)
+            if stats is not None:
+                rows.append({"series": series, "segment": seg, **stats})
     return pd.DataFrame(rows)
 
 
 def report() -> Path:
-    df = joined()
+    df = series_joined()
     if df.empty:
         raise RuntimeError("no overlapping days between the labels and the BTS series")
     table = summary(df)
     lines = [
         "# AIS-derived queue counts against the official BTS series",
         "",
-        f"{len(df)} port-days, {df['date'].min()} to {df['date'].max()}.",
-        "`ais_mean` is the daily average number of ships classified as waiting.",
+        f"{df['date'].nunique()} dates, {df['date'].min()} to {df['date'].max()}, "
+        f"{df['series'].nunique()} series.",
+        "`ais_mean` is the daily average number of ships classified as waiting, summed over the",
+        "ports a series covers. `bias` is AIS minus official; `within_2` is the share of dates where",
+        f"the two are within {WITHIN_SHIPS} ships. Rules were tuned before {HELD_OUT_FROM}.",
         "",
         "| " + " | ".join(table.columns) + " |",
         "|" + "---|" * len(table.columns),
     ]
     for row in table.itertuples(index=False):
-        lines.append("| " + " | ".join("" if v is None else str(v) for v in row) + " |")
+        lines.append("| " + " | ".join("" if v is None or v != v else str(v) for v in row) + " |")
     REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
     REPORT_FILE.write_text("\n".join(lines) + "\n")
     df.to_parquet(JOINED_FILE, index=False)

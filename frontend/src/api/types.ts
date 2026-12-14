@@ -102,6 +102,8 @@ export interface QueuePoint {
   waiting: number | null;
   waiting_max: number | null;
   waiting_cargo: number | null;
+  /** Ships tagged as container ships; absent in snapshots built before the tag existed. */
+  waiting_container?: number | null;
   waiting_tanker: number | null;
   at_berth: number | null;
   berth_arrivals: number | null;
@@ -259,6 +261,8 @@ export interface ValidationPoint {
   bts_awaiting_berth: number | null;
   waiting_cargo_mean: number | null;
   waiting_large_cargo_mean: number | null;
+  /** Ships tagged as container ships by where they berth; the like-for-like count. */
+  waiting_container_mean?: number | null;
 }
 
 export interface ValidationResponse {
