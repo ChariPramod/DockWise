@@ -28,8 +28,12 @@ from AIS.ais_store import vessel_store
 logger = logging.getLogger(__name__)
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-AISSTREAM_API_KEY = os.getenv("AISSTREAM_API_KEY", "")
-WSS_URL = "wss://stream.aisstream.io/v0/stream"
+# aisstream.io has announced that it shuts down on 2026-12-31 and no longer issues
+# keys. The endpoint and key are therefore configuration, not code, so a
+# replacement that speaks the same subscription protocol can be swapped in by
+# setting AIS_WSS_URL and AIS_API_KEY. AISSTREAM_API_KEY is still honoured.
+AISSTREAM_API_KEY = os.getenv("AIS_API_KEY") or os.getenv("AISSTREAM_API_KEY", "")
+WSS_URL = os.getenv("AIS_WSS_URL", "wss://stream.aisstream.io/v0/stream")
 
 BOUNDING_BOXES = [
     [[32.5, -125.0], [49.0, -117.0]],   # West Coast
@@ -148,7 +152,7 @@ async def connect_aisstream() -> None:
         "FilterMessageTypes": MESSAGE_TYPES,
     }
 
-    logger.info("Connecting to aisstream.io...")
+    logger.info("Connecting to AIS stream at %s ...", WSS_URL.split("//")[-1].split("/")[0])
     async with websockets.connect(
         WSS_URL,
         ping_interval=30,
@@ -174,7 +178,7 @@ async def connect_aisstream() -> None:
 async def start_ais_consumer() -> None:
     """Persistent connection with exponential backoff on disconnect."""
     if not AISSTREAM_API_KEY:
-        logger.warning("AISSTREAM_API_KEY not set — AIS consumer disabled")
+        logger.warning("AIS_API_KEY / AISSTREAM_API_KEY not set — AIS consumer disabled")
         return
 
     backoff = 5

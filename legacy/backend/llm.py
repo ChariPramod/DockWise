@@ -15,6 +15,8 @@ from __future__ import annotations
 import os
 import re
 import logging
+import threading
+from collections import OrderedDict
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -155,11 +157,35 @@ def build_context(
 
 
 # ─────────────────────────────────────────────────────────────
-# CONVERSATION HISTORY (module-level, shared across requests)
-# In production you'd key this per session/user
+# CONVERSATION HISTORY, keyed by session id.
+# It used to be one module-level list, so every visitor's questions and
+# answers were fed into every other visitor's prompt. A request without a
+# session id now gets no memory at all rather than a shared one.
 # ─────────────────────────────────────────────────────────────
-_history: list = []   # list of (HumanMessage | AIMessage)
+_histories: "OrderedDict[str, list]" = OrderedDict()   # session id -> messages
+_histories_lock = threading.Lock()
 _MAX_TURNS = 8        # keep last 8 exchanges (16 messages)
+_MAX_SESSIONS = 500   # oldest sessions are dropped beyond this
+
+
+def _load_history(session_id: str | None, reset: bool = False) -> list:
+    """Copy of the session's history (empty if there is no session)."""
+    if not session_id:
+        return []
+    with _histories_lock:
+        if reset:
+            _histories.pop(session_id, None)
+        return list(_histories.get(session_id, []))
+
+
+def _save_history(session_id: str | None, history: list) -> None:
+    if not session_id:
+        return
+    with _histories_lock:
+        _histories[session_id] = history[-(2 * _MAX_TURNS):]
+        _histories.move_to_end(session_id)
+        while len(_histories) > _MAX_SESSIONS:
+            _histories.popitem(last=False)
 
 
 def _get_llm():
@@ -444,18 +470,16 @@ def chat(
     port_chokepoints: list | None = None,
     weather: dict | None = None,
     reset_memory: bool = False,
+    session_id: str | None = None,
 ) -> str:
     """
     Send a question to the LLM with full maritime context.
-    Maintains a sliding window of conversation history.
+    Maintains a sliding window of conversation history per session.
     """
     from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
     from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
-    global _history
-
-    if reset_memory:
-        _history = []
+    _history = _load_history(session_id, reset=reset_memory)
 
     llm = _get_llm()
 
@@ -571,8 +595,7 @@ def chat(
         # Update history with trimmed versions (omit bulky knowledge for memory efficiency)
         _history.append(HumanMessage(content=f"[Port: {port}] {question}"))
         _history.append(AIMessage(content=answer_text))
-        # Keep only last N turns
-        _history = _history[-(2 * _MAX_TURNS):]
+        _save_history(session_id, _history)
 
         return {"answer": answer_text, "sources": sources}
     except Exception as e:

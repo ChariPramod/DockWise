@@ -8,6 +8,7 @@ Start:  uvicorn api:app --reload --port 8000
 """
 
 from __future__ import annotations
+import hmac
 import json
 import logging
 import os
@@ -21,7 +22,7 @@ import pandas as pd
 import requests as _requests
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 warnings.filterwarnings("ignore")
 logging.basicConfig(level=logging.INFO)
@@ -1227,6 +1228,7 @@ class ChatRequest(BaseModel):
     question: str
     port: str | None = None
     reset_memory: bool = False
+    session_id: str | None = Field(default=None, max_length=64)
 
 
 @app.post("/api/chat")
@@ -1287,10 +1289,10 @@ def chat_endpoint(req: ChatRequest):
                 rows = []
                 for _, row in fcst.iterrows():
                     s, lv = _portcalls_to_congestion(max(float(row["yhat"]), 0.0), mean_90, std_90)
-                    rows.append({"date": str(row["date"])[:10], "congestion_score": s, "congestion_level": lv})
+                    rows.append({"date": str(row["ds"])[:10], "congestion_score": s, "congestion_level": lv})
                 forecast_data = rows
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"/api/chat: no forecast context for {req.port}: {e}")
 
         try:
             weather_data = {"current": fetch_current_weather(req.port), "forecast": fetch_weather_forecast(req.port)}
@@ -1340,6 +1342,7 @@ def chat_endpoint(req: ChatRequest):
             port_chokepoints=port_chk_data,
             weather=weather_data,
             reset_memory=req.reset_memory,
+            session_id=req.session_id,
         )
         # result is now {"answer": str, "sources": list}
         if isinstance(result, dict):
@@ -1376,7 +1379,7 @@ def forecast_validation():
     Returns accuracy metrics (MAE, RMSE, MAPE, coverage) per model
     for all predictions where actual data is now available.
     """
-    return validate(DATA_FILE)
+    return validate()
 
 
 @app.get("/api/forecast-log")
@@ -1692,7 +1695,10 @@ def health():
 from fastapi import Header
 
 def _check_cron_secret(x_cron_secret: str = Header(default="")):
-    if CRON_SECRET and x_cron_secret != CRON_SECRET:
+    """Fail closed: with no secret configured the admin endpoints are off, not open."""
+    if not CRON_SECRET:
+        raise HTTPException(503, "Admin endpoints disabled: CRON_SECRET is not configured")
+    if not hmac.compare_digest(x_cron_secret.encode(), CRON_SECRET.encode()):
         raise HTTPException(401, "Unauthorized")
 
 
@@ -1726,7 +1732,7 @@ def run_model_comparison(x_cron_secret: str = Header(default="")):
     _check_cron_secret(x_cron_secret)
     try:
         from model_comparison import run_comparison
-        results = run_comparison(top_n=5)
+        results = run_comparison(filepath=None, top_n=5)
         port_count = len(results.get("results", {}).get("ports", results.get("ports", [])))
         return {"status": "ok", "ports_evaluated": port_count}
     except Exception as e:

@@ -40,11 +40,22 @@ export const usePortChokepoints  = (port)         => useFetch(port ? `/api/port-
 export const useWeather          = (port)         => useFetch(port ? `/api/weather?port=${encodeURIComponent(port)}` : null);
 export const useRiskAssessment   = (port)         => useFetch(port ? `/api/risk-assessment?port=${encodeURIComponent(port)}` : null);
 
+// Conversation memory is kept per session on the server. One session per tab;
+// "New chat" asks for a fresh one so earlier turns cannot leak into it.
+const newSessionId = () =>
+  (window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+let chatSessionId = newSessionId();
+export function startNewChatSession() {
+  chatSessionId = newSessionId();
+}
+
 export async function postChat(question, port, resetMemory = false) {
   const res = await fetch(`${BASE}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, port: port || null, reset_memory: resetMemory }),
+    body: JSON.stringify({
+      question, port: port || null, reset_memory: resetMemory, session_id: chatSessionId,
+    }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

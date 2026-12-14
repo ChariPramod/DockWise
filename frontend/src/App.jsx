@@ -11,7 +11,7 @@ import {
   Calendar, Navigation, Zap, Info, MessageSquare, Send, RotateCcw,
   Sun, Moon,
 } from "lucide-react";
-import { usePortList, useOverview, useForecast, useTopPorts, useTopLoadedPorts, useModelComp, usePortChokepoints, useWeather, useRiskAssessment, postChat, postFollowups } from "./hooks/useApi";
+import { usePortList, useOverview, useForecast, useTopPorts, useTopLoadedPorts, useModelComp, usePortChokepoints, useWeather, useRiskAssessment, postChat, postFollowups, startNewChatSession } from "./hooks/useApi";
 import { useTheme } from "./hooks/useTheme";
 import VesselMap from "./VesselMap";
 import Briefing from "./components/advisor/Briefing";
@@ -1113,6 +1113,7 @@ function AiAdvisor({ port, onSelectPort }) {
   };
 
   const reset = () => {
+    startNewChatSession();
     setMessages([]);
     setError(null);
   };
