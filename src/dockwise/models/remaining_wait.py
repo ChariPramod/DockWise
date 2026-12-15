@@ -35,7 +35,9 @@ Baseline
 
 Evaluation
     Waits are split by the day they began (test from TEST_START, as in
-    `wait_time`). Scored on the test intervals: multinomial log loss per
+    `wait_time`). Training waits are censored at the test start: only their
+    intervals that had finished by then are used, which is all production
+    would have had. Scored on the test intervals: multinomial log loss per
     interval, a proper score that needs no censoring weights. At landmarks of
     0, 12, 24 and 48 hours waited: the Brier score and calibration of
     P(berth within 24 hours), on waits whose outcome 24 hours later is known.
@@ -381,7 +383,11 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
     start = wait_time._test_start(days)
     data_end = pd.Timestamp(days[-1]) + pd.Timedelta(hours=23)
     usable = rows[~rows["left_censored"]]
-    train = usable[usable["start_date"] < start]
+    # train on what was known when the test period began: intervals of earlier waits that had
+    # finished by then (later intervals are censored there, as they would be in production)
+    cutoff = pd.Timestamp(start)
+    train = usable[(usable["start_date"] < start)
+                   & (usable["t0"] + pd.Timedelta(hours=STEP_HOURS) <= cutoff)]
     test = usable[usable["start_date"] >= start]
     logger.info("waits: %d (%d intervals train, %d test)", len(w), len(train), len(test))
 

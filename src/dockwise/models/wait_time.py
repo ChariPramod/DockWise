@@ -37,9 +37,13 @@ Baselines:
     littles_law  mean wait = 24 * ships waiting / calls arriving per day,
                  both over the previous 7 days (Little's law, L = lambda * W)
 
-Split: calls arriving before the test start are training data; later calls
-are the test set. The two weeks before the data ends are not scored, because
-a long wait that started then may not have ended yet.
+Split: training calls are those that arrived at least two weeks before the
+test start and had berthed by it (`resolved`): what production would have
+known, without keeping only the short waits of the last few days. Calls
+arriving from the test start are the test set. The two weeks before the data
+ends are not scored, for the same reason: a long wait that started then may
+not have ended yet. The served model is refitted by the same rule on the last
+day of data.
 """
 
 from __future__ import annotations
@@ -118,6 +122,18 @@ def build_calls(ep: pd.DataFrame) -> pd.DataFrame:
 def usable(calls: pd.DataFrame) -> pd.DataFrame:
     """Calls whose wait is fully observed."""
     return calls[calls["berthed"] & ~calls["left_censored"]].copy()
+
+
+def resolved(calls: pd.DataFrame, cutoff: date) -> pd.DataFrame:
+    """Training calls for a model fitted on `cutoff`: what would have been known by then, without bias.
+
+    A call counts only if it arrived at least UNSCORED_TAIL_DAYS before the cutoff
+    and had berthed by it. Taking every call that had berthed by the cutoff would
+    keep the short waits of the last few days' arrivals and drop their long ones,
+    so the most recent, most relevant training data would say waits are short.
+    """
+    return calls[(calls["arrival_date"] < cutoff - timedelta(days=UNSCORED_TAIL_DAYS))
+                 & (calls["first_berth"] < pd.Timestamp(cutoff))]
 
 
 # ── features ──────────────────────────────────────────────────────────────────
@@ -413,7 +429,7 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
     start, last = _test_start(days), days[-1]
     data = usable(calls)
     data = data[data["queue_prev"].notna()]
-    train = data[data["arrival_date"] < start]
+    train = resolved(data, start)
     test = data[(data["arrival_date"] >= start)
                 & (data["arrival_date"] <= last - timedelta(days=UNSCORED_TAIL_DAYS))]
     logger.info("calls: %d usable (%d train, %d test), %d never berthed", len(data), len(train), len(test),
@@ -434,8 +450,9 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
     scored.to_parquet(out_dir / "backtest.parquet", index=False)
 
     # serving: refit on every usable call, then estimate for an arrival after the last day
-    final_model, final_hist = HurdleModel.fit(data), HistoryBaseline.fit(data)
-    counts = data.groupby(["port", "vessel_class"]).size()
+    known = resolved(data, last + timedelta(days=1))
+    final_model, final_hist = HurdleModel.fit(known), HistoryBaseline.fit(known)
+    counts = known.groupby(["port", "vessel_class"]).size()
     latest = grid(final_model, final_hist, ctx, last, basis, counts)
     latest.to_parquet(out_dir / "grid_latest.parquet", index=False)
 

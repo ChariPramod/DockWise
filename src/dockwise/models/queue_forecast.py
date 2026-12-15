@@ -102,6 +102,8 @@ CANDIDATES: dict[str, tuple[tuple[str, ...], dict, str]] = {
     "no_identity_regularised": (NO_IDENTITY, REGULARISED, "wait_lag0"),
     "lean_regularised": (LEAN, REGULARISED, "wait_lag0"),
     "lean_regularised_ar1_anchor": (LEAN, REGULARISED, "ar1_point"),
+    # tests whether last year's seasonal pattern helps; see features.py on why season is not a default
+    "lean_regularised_season": ((*LEAN, *features.SEASON_FEATURES), REGULARISED, "wait_lag0"),
 }
 
 

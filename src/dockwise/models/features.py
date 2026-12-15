@@ -18,9 +18,12 @@ Groups, and why each is there:
 * normal: the port's own median and 90th percentile over the trailing year.
   At longer horizons a queue drifts back towards normal; this tells the model
   where normal is.
-* calendar: weekday of the target day. Season (day of year) is left out on
-  purpose: with fewer than two years of training data a tree memorises the
-  dates it saw rather than learning a season (EXP-03 shows the damage).
+* calendar: weekday of the target day. Season (day of year) is not a default
+  feature: with less than two years of training data a tree can memorise the
+  dates it saw rather than learn a season. An early development run with it
+  scored far better in sample than out of sample. The
+  `lean_regularised_season` candidate in model selection measures whether it
+  helps (EXP-03).
 * identity: port and region codes, so the pooled model can learn per-port behaviour.
 """
 
