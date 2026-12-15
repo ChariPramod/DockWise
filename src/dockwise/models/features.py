@@ -59,6 +59,7 @@ HORIZON_FEATURES = ("horizon", "same_weekday", "dow_target")
 SEASON_FEATURES = ("doy_sin", "doy_cos")  # computed for ablations, not in FEATURES
 FEATURES = (*ORIGIN_FEATURES, *HORIZON_FEATURES)
 CATEGORICAL = ("port_code", "region_code", "dow_target")
+WAIT_TOTALS = ("waits_ended", "wait_days_ended", "wait_days_sq_ended")  # waits that ended on the origin day
 
 
 def _roll(g, col: str, window: int, fn: str = "mean", min_periods: int | None = None) -> pd.Series:
@@ -92,6 +93,9 @@ def origin_features(panel: pd.DataFrame) -> pd.DataFrame:
         f[f"{name}_share7"] = _share(_roll(g, col, 7), w7)
     for name, col in (("arrivals_mean7", "berth_arrivals"), ("wait_hours_mean7", "wait_hours_mean")):
         f[name] = _roll(g, col, 7, min_periods=1) if col in p else np.nan
+    # not model features: the queue_balance baseline's decay rate is computed from them
+    for col in WAIT_TOTALS:
+        f[col] = p.get(col, np.nan)
     f["normal_p50"] = g["waiting_mean"].transform(
         lambda s: s.rolling(NORMAL_DAYS, min_periods=NORMAL_MIN_DAYS).quantile(0.5))
     f["normal_p90"] = g["waiting_mean"].transform(

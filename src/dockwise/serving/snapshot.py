@@ -115,9 +115,12 @@ def _read_optional(path: Path) -> pd.DataFrame:
 
 
 def _model_cards() -> dict:
+    """Every model card, with any NaN from cards written before they were made strict JSON removed."""
+    from dockwise.models.common import finite
+
     cards = {}
     for card in sorted(MODELS_DIR.glob("*/card.json")):
-        cards[card.parent.name] = json.loads(card.read_text())
+        cards[card.parent.name] = finite(json.loads(card.read_text()))
     return cards
 
 
@@ -191,7 +194,7 @@ def publish(as_of: date | None = None) -> Path:
     for name, frame in tables.items():
         frame.to_parquet(partial / f"{name}.parquet", index=False)
     cards = _model_cards()
-    (partial / "models.json").write_text(json.dumps(cards, indent=1, default=str))
+    (partial / "models.json").write_text(json.dumps(cards, indent=1, default=str, allow_nan=False))
 
     days = sorted(queue["date"].unique())
     manifest = {

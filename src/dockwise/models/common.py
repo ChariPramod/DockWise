@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -37,10 +38,25 @@ def model_dir(name: str) -> Path:
     return path
 
 
+def finite(value):
+    """The same structure with NaN and infinities replaced by None.
+
+    Cards are served by the API, whose JSON encoder rejects non-finite numbers,
+    so a single NaN in a card would make the whole endpoint fail.
+    """
+    if isinstance(value, dict):
+        return {k: finite(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [finite(v) for v in value]
+    if isinstance(value, float | np.floating) and not math.isfinite(value):
+        return None
+    return value
+
+
 def write_card(name: str, card: dict) -> Path:
     card = {"name": name, "trained_at": datetime.now(UTC).isoformat(timespec="seconds"), **card}
     path = model_dir(name) / "card.json"
-    path.write_text(json.dumps(card, indent=1, default=_json_default) + "\n")
+    path.write_text(json.dumps(finite(card), indent=1, default=_json_default, allow_nan=False) + "\n")
     logger.info("wrote %s", path)
     return path
 
@@ -56,7 +72,7 @@ def _json_default(value):
     if isinstance(value, np.integer):
         return int(value)
     if isinstance(value, np.floating):
-        return None if np.isnan(value) else round(float(value), 4)
+        return round(float(value), 4) if np.isfinite(value) else None
     if isinstance(value, np.bool_):
         return bool(value)
     raise TypeError(f"not JSON serialisable: {type(value).__name__}")

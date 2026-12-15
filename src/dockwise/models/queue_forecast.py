@@ -24,8 +24,11 @@ Baselines, the bar a model has to clear
     seasonal_naive   the most recent observed day with the same weekday
     mean7            the average of the last 7 days
     ar1              the queue decays towards its 28-day mean at a per-port
-                     rate fitted on the training days (a one-parameter
-                     queue-balance model)
+                     rate fitted on the training days
+    queue_balance    the same decay, at the rate implied by how long the
+                     ships in the queue still have to wait, worked out from
+                     the lengths of past waits (`fit_queue_balance`) instead
+                     of being fitted to the queue
     Each baseline gets an 80% interval from its own residuals on the same
     calibration window, so interval comparisons are fair too.
 
@@ -74,7 +77,9 @@ REFIT_EVERY_DAYS = 91
 TEST_START = date(2025, 7, 1)
 MIN_TRAIN_ORIGINS = 45
 GATE_MIN_PORTS = 10
-BASELINES = ("persistence", "seasonal_naive", "mean7", "ar1")
+BASELINES = ("persistence", "seasonal_naive", "mean7", "ar1", "queue_balance")
+DECAY_BASELINES = ("ar1", "queue_balance")  # today's gap to the 28-day mean shrinks by a factor phi a day
+MIN_WAITS = 20  # finished waits a port needs for its own queue_balance rate; fewer get the pooled rate
 GBM_PARAMS = {
     "max_iter": 400,
     "learning_rate": 0.05,
@@ -173,20 +178,66 @@ def fit_ar1(train: pd.DataFrame) -> pd.Series:
     return phi.fillna(pooled)
 
 
-def with_ar1(rows: pd.DataFrame, phi: pd.Series) -> pd.DataFrame:
+def wait_totals(train: pd.DataFrame) -> pd.DataFrame:
+    """Per port: the waits that ended on the training days, their total length and squared length (days)."""
+    cols = list(features.WAIT_TOTALS)
+    if not set(cols) <= set(train.columns):
+        return pd.DataFrame(columns=cols)
+    r = train[train["horizon"] == 1].dropna(subset=cols)
+    return r.groupby("port")[cols].sum()
+
+
+def fit_queue_balance(train: pd.DataFrame) -> pd.Series:
+    """Per-port daily decay rate implied by the lengths of past waits; nothing is fitted to the target.
+
+    If ships keep arriving at a steady rate and each waits independently, the
+    ships in the queue today leave as their remaining waits run out, and
+    newcomers replace them on average, so the forecast is the steady level plus
+    today's gap times the share of today's queue still waiting h days later.
+    That share is set by the remaining waits of the ships in the queue. Their
+    mean is not the mean wait W but E[W^2] / 2E[W]. A ship picked from the queue
+    at random is more likely to be a long waiter (the inspection paradox),
+    and waits are very uneven: most are a few hours, a few last weeks. The
+    rate is exp(-1 / that mean), the exponential with the same mean.
+    Empty when the panel has no wait totals.
+    """
+    totals = wait_totals(train)
+    if totals.empty or totals["wait_days_sq_ended"].sum() <= 0:
+        return pd.Series(dtype=float)
+    pooled = float(np.exp(-2 * totals["wait_days_ended"].sum() / totals["wait_days_sq_ended"].sum()))
+    own = (totals["waits_ended"] >= MIN_WAITS) & (totals["wait_days_sq_ended"] > 0)
+    return np.exp(-2 * totals["wait_days_ended"] / totals["wait_days_sq_ended"].where(own)).fillna(pooled)
+
+
+def fit_rates(train: pd.DataFrame) -> dict[str, pd.Series]:
+    """Daily decay rates for the two mean-reverting baselines, per port."""
+    ar1 = fit_ar1(train)
+    balance = fit_queue_balance(train)
+    if balance.empty:
+        logger.info("no waits_ended counts in the panel: queue_balance uses the ar1 rates")
+        balance = ar1
+    return {"ar1": ar1, "queue_balance": balance}
+
+
+def with_ar1(rows: pd.DataFrame, rates: dict[str, pd.Series]) -> pd.DataFrame:
     """Add the ar1 baseline's forecast as a column, for models anchored on it."""
-    return rows.assign(ar1_point=baseline_points(rows, phi)["ar1"].to_numpy())
+    return rows.assign(ar1_point=baseline_points(rows, rates)["ar1"].to_numpy())
 
 
-def baseline_points(rows: pd.DataFrame, phi: pd.Series) -> pd.DataFrame:
-    p = rows["port"].map(phi).fillna(phi.median() if len(phi) else 0.5).to_numpy()
+def baseline_points(rows: pd.DataFrame, rates: dict[str, pd.Series]) -> pd.DataFrame:
     m28 = rows["wait_mean28"].fillna(rows["wait_lag0"]).to_numpy()
-    return pd.DataFrame({
+    gap = rows["wait_lag0"].to_numpy() - m28
+    h = rows["horizon"].to_numpy()
+    out = {
         "persistence": rows["wait_lag0"].to_numpy(),
         "seasonal_naive": rows["same_weekday"].fillna(rows["wait_lag0"]).to_numpy(),
         "mean7": rows["wait_mean7"].fillna(rows["wait_lag0"]).to_numpy(),
-        "ar1": m28 + p ** rows["horizon"].to_numpy() * (rows["wait_lag0"].to_numpy() - m28),
-    }, index=rows.index).clip(lower=0.0)
+    }
+    for name in DECAY_BASELINES:
+        phi = rates[name]
+        p = rows["port"].map(phi).fillna(phi.median() if len(phi) else 0.5).to_numpy()
+        out[name] = m28 + p**h * gap
+    return pd.DataFrame(out, index=rows.index).clip(lower=0.0)
 
 
 def residual_bands(cal: pd.DataFrame, points: pd.DataFrame) -> dict[tuple[str, int], tuple[float, float]]:
@@ -260,8 +311,8 @@ def select(rows: pd.DataFrame, first_cutoff: date, cal_days: int) -> tuple[str, 
     if train["origin"].nunique() < MIN_TRAIN_ORIGINS // 2 or val.empty:
         logger.warning("model selection skipped: too little data before %s", val_start)
         return "no_identity_regularised", pd.DataFrame()
-    phi = fit_ar1(train)
-    train, val = with_ar1(train, phi), with_ar1(val, phi)
+    rates = fit_rates(train)
+    train, val = with_ar1(train, rates), with_ar1(val, rates)
     y = val["y"].to_numpy()
     out = []
     for name, (cols, params, anchor) in CANDIDATES.items():
@@ -307,13 +358,13 @@ def backtest(panel: pd.DataFrame, candidate: str | None = None) -> tuple[pd.Data
         if test.empty:
             continue
         logger.info("cutoff %s: train %d rows, calibrate %d, test %d", cutoff, len(train), len(cal), len(test))
-        phi = fit_ar1(train)
-        train, cal, test = with_ar1(train, phi), with_ar1(cal, phi), with_ar1(test, phi)
+        rates = fit_rates(train)
+        train, cal, test = with_ar1(train, rates), with_ar1(cal, rates), with_ar1(test, rates)
         model = QuantileForecaster.fit(train, params, columns=cols, anchor=anchor)
         model.calibrate(cal)
-        bands = residual_bands(cal, baseline_points(cal, phi))
+        bands = residual_bands(cal, baseline_points(cal, rates))
         pred = model.predict(test)
-        base = baseline_points(test, phi)
+        base = baseline_points(test, rates)
         frame = test[["port", "origin", "horizon", "target_date", "y", "normal_p50"]].copy()
         frame["cutoff"] = cutoff
         frame = frame.join(pred).join(base)
@@ -410,14 +461,14 @@ def forecast_latest(panel: pd.DataFrame, served: dict[int, str], candidate: str)
     as_of = days[-1]
     train, cal = _split(rows, as_of + timedelta(days=1), _calibration_days(days))
     cols, params, anchor = CANDIDATES[candidate]
-    phi = fit_ar1(train)
-    origin = with_ar1(rows[rows["origin"] == as_of], phi)
-    train, cal = with_ar1(train, phi), with_ar1(cal, phi)
+    rates = fit_rates(train)
+    origin = with_ar1(rows[rows["origin"] == as_of], rates)
+    train, cal = with_ar1(train, rates), with_ar1(cal, rates)
     model = QuantileForecaster.fit(train, params, columns=cols, anchor=anchor)
     model.calibrate(cal)
-    bands = residual_bands(cal, baseline_points(cal, phi))
+    bands = residual_bands(cal, baseline_points(cal, rates))
     pred = model.predict(origin)
-    base = baseline_points(origin, phi)
+    base = baseline_points(origin, rates)
     out = origin[["port", "origin", "horizon", "target_date"]].rename(columns={"target_date": "date"}).copy()
     out[["p10", "p50", "p90"]] = pred[["p10", "p50", "p90"]].to_numpy()
     out["model"] = VERSION
@@ -430,6 +481,66 @@ def forecast_latest(panel: pd.DataFrame, served: dict[int, str], candidate: str)
         out.loc[sel, "p10"], out.loc[sel, "p90"] = lo, hi
         out.loc[sel, "model"] = f"baseline:{choice}"
     return out.reset_index(drop=True)
+
+
+def _half_life(phi: pd.Series) -> pd.Series:
+    """Days for a gap to the 28-day mean to halve at daily decay rate phi (inf when it never decays)."""
+    with np.errstate(divide="ignore"):
+        return pd.Series(np.where(phi >= 1, np.inf, np.log(0.5) / np.log(phi.clip(1e-9, None))), index=phi.index)
+
+
+def decay_rates(panel: pd.DataFrame) -> pd.DataFrame:
+    """Per port, three daily decay rates of the gap to the 28-day mean, on the served model's training days.
+
+    phi_ar1            fitted to the queue itself
+    phi_queue_balance  implied by the remaining waits of ships in the queue (the baseline)
+    phi_turnover       implied by the mean wait alone, exp(-1 / W): what the
+                       decay would be if every wait were memoryless
+    `wait_days_vs_queue` is total wait length over total ship-days in the queue,
+    a check on the bookkeeping: by Little's law it is close to 1 when waits and
+    queue counts agree. Ports with less than one ship waiting on an average day
+    are left out: their gap to normal is too small for the rate to matter.
+    """
+    rows = build_rows(panel)
+    days = sorted(panel["date"].unique())
+    train, _ = _split(rows, days[-1] + timedelta(days=1), _calibration_days(days))
+    rates = fit_rates(train)
+    one = train[train["horizon"] == 1]
+    table = pd.DataFrame({"mean_waiting": one.groupby("port")["wait_lag0"].mean()})
+    totals = wait_totals(train)
+    if not totals.empty:
+        n, t1, t2 = (totals[c] for c in features.WAIT_TOTALS)
+        table["waits"] = n
+        table["mean_wait_days"] = t1 / n.where(n > 0)
+        table["mean_remaining_days"] = t2 / (2 * t1.where(t1 > 0))
+        table["phi_turnover"] = np.exp(-n / t1.where(t1 > 0))
+        queue_days = one.dropna(subset=list(features.WAIT_TOTALS)).groupby("port")["wait_lag0"].sum()
+        table["wait_days_vs_queue"] = t1 / queue_days.where(queue_days > 0)
+    table["phi_queue_balance"] = rates["queue_balance"]
+    table["phi_ar1"] = rates["ar1"]
+    table["half_life_balance_days"] = _half_life(table["phi_queue_balance"])
+    table["half_life_ar1_days"] = _half_life(table["phi_ar1"])
+    table = table[table["mean_waiting"] >= 1].sort_values("mean_waiting", ascending=False)
+    return table.rename_axis("port").reset_index()
+
+
+def _decay_summary(rates: pd.DataFrame) -> dict:
+    if rates.empty or "phi_turnover" not in rates:
+        return {"ports": int(len(rates)), "note": "no wait totals in the panel: queue_balance used the ar1 rates"}
+
+    def rank_corr(a: str, b: str) -> float | None:
+        return float(rates[a].corr(rates[b], method="spearman")) if len(rates) > 2 else None
+
+    return {
+        "ports": int(len(rates)),
+        "median_phi": {c: float(rates[c].median()) for c in ("phi_turnover", "phi_queue_balance", "phi_ar1")},
+        "median_half_life_days": {"queue_balance": float(rates["half_life_balance_days"].median()),
+                                  "ar1": float(rates["half_life_ar1_days"].median())},
+        "share_ar1_slower_than_queue_balance": float((rates["phi_ar1"] > rates["phi_queue_balance"]).mean()),
+        "spearman_ar1_vs_queue_balance": rank_corr("phi_ar1", "phi_queue_balance"),
+        "spearman_ar1_vs_turnover": rank_corr("phi_ar1", "phi_turnover"),
+        "median_wait_days_vs_queue": float(rates["wait_days_vs_queue"].median()),
+    }
 
 
 def _summary_sentence(table: pd.DataFrame, period: tuple[date, date]) -> str:
@@ -459,13 +570,21 @@ def run(panel: pd.DataFrame | None = None, n_boot: int = 500) -> Path:
     latest = forecast_latest(panel, served, candidate)
     latest.to_parquet(out_dir / "forecast_latest.parquet", index=False)
     period = (min(bt["origin"]), max(bt["target_date"]))
+    rates = decay_rates(panel)
     (out_dir / "report.md").write_text(
         f"# Queue forecast backtest\n\nOrigins {period[0]} to {max(bt['origin'])}, "
         f"{bt['port'].nunique()} ports, {len(bt):,} scored forecasts.\n\n"
         f"## Model selection (validation window before the test period)\n\n"
         f"{common.md_table(selection) if len(selection) else 'skipped'}\n\nUsed: `{candidate}`.\n\n"
         f"## By horizon\n\n{common.md_table(table)}\n\n## By port size, 7 days ahead\n\n"
-        f"{common.md_table(sizes)}\n"
+        f"{common.md_table(sizes)}\n\n"
+        f"## Decay rates: implied by wait lengths, and fitted to the queue\n\n"
+        f"Daily factor by which a gap to the 28-day mean shrinks, for ports with at least one ship "
+        f"waiting on an average day, on the served model's training days: `phi_turnover` from the mean "
+        f"wait alone, `phi_queue_balance` from the remaining waits of ships in the queue (the baseline), "
+        f"`phi_ar1` fitted to the queue. `wait_days_vs_queue` near 1 means the waits add up to the queue "
+        f"counts (Little's law).\n\n"
+        f"{common.md_table(rates)}\n"
     )
     days = sorted(panel["date"].unique())
     card = {
@@ -483,6 +602,7 @@ def run(panel: pd.DataFrame | None = None, n_boot: int = 500) -> Path:
                      "calibration_days": _calibration_days(days), "rows": len(bt)},
         "by_horizon": table.to_dict("records"),
         "by_port_size_7d": sizes.to_dict("records"),
+        "decay_rates": {"summary": _decay_summary(rates), "by_port": rates.to_dict("records")},
         "gate": {"rule": "serve the model at a horizon if skill vs the best baseline has a 95% CI above 0 and "
                          f"it wins on at least {GATE_MIN_PORTS} ports", "served": served},
         "serving_accuracy": {

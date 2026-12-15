@@ -87,17 +87,34 @@ def occupancy(vh: pd.DataFrame, container: pd.Index | None = None) -> pd.DataFra
 
 
 def flow(ep: pd.DataFrame) -> pd.DataFrame:
-    """Berth arrivals per port and day, and how long those ships had waited."""
+    """Berth arrivals per port and day, how long those ships had waited, and waits that ended.
+
+    `waits_ended` counts waiting spells whose last hour fell on that day, at the
+    port the waiting hours were counted at (so it matches `waiting_mean`),
+    whether the ship then berthed or left; `wait_days_ended` and
+    `wait_days_sq_ended` sum their lengths in days and the squares of those
+    lengths. Only spells whose whole length is known are counted: not those cut
+    off by the start or the end of the data.
+    """
     berths = ep[(ep["state"] == "berth") & ~ep["left_censored"] & ep["port"].notna()]
     berths = berths.assign(date=berths["start"].dt.date, waited=berths["wait_hours_before"] > 0)
     grouped = berths.groupby(["date", "port"])
-    return grouped.agg(
+    arrivals = grouped.agg(
         berth_arrivals=("mmsi", "size"),
         arrivals_that_waited=("waited", "sum"),
         wait_hours_mean=("wait_hours_before", "mean"),
         wait_hours_p90=("wait_hours_before", lambda s: s.quantile(0.9)),
         waits_left_censored=("wait_left_censored", "sum"),
     ).reset_index()
+    waits = ep[(ep["state"] == "waiting") & ~ep["left_censored"] & ~ep["right_censored"] & ep["port"].notna()]
+    days = waits["hours"] / 24.0
+    waits = waits.assign(date=(waits["end"] - pd.Timedelta(hours=1)).dt.date, wait_days=days, wait_days_sq=days**2)
+    ended = waits.groupby(["date", "port"]).agg(
+        waits_ended=("wait_days", "size"),
+        wait_days_ended=("wait_days", "sum"),
+        wait_days_sq_ended=("wait_days_sq", "sum"),
+    ).reset_index()
+    return arrivals.merge(ended, on=["date", "port"], how="outer")
 
 
 def build_range(first: date, last: date) -> Path:
@@ -142,7 +159,7 @@ def rebuild() -> Path:
         table = table.merge(flow(ep), on=["date", "port"], how="left")
         runs = ep[["run_start", "run_end"]].drop_duplicates().itertuples(index=False)
         run_days = {d.date() for a, b in runs for d in pd.date_range(a, b)}
-        counts = ["berth_arrivals", "arrivals_that_waited"]
+        counts = ["berth_arrivals", "arrivals_that_waited", "waits_ended", "wait_days_ended", "wait_days_sq_ended"]
         in_run = table["date"].isin(run_days)
         table.loc[in_run, counts] = table.loc[in_run, counts].fillna(0)
     PORT_DAY_FILE.parent.mkdir(parents=True, exist_ok=True)

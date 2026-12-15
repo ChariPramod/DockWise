@@ -9,9 +9,15 @@ import pytest
 from dockwise.models import anomaly, features, queue_forecast, wait_time
 
 
+def wait_totals(n: int, mean_days: float) -> dict:
+    """Panel wait totals for n memoryless waits: E[W^2] = 2 E[W]^2, so the remaining wait equals the mean."""
+    return {"waits_ended": float(n), "wait_days_ended": n * mean_days, "wait_days_sq_ended": n * 2 * mean_days**2}
+
+
 def synthetic_panel(n_ports: int = 6, n_days: int = 240, seed: int = 0) -> pd.DataFrame:
     """Mean-reverting queues with a weekly cycle, one row per port and day, no gaps."""
     rng = np.random.default_rng(seed)
+    turnover = np.random.default_rng(seed + 100)  # separate stream, so the queues are unchanged
     start = date(2024, 1, 1)
     rows = []
     for i in range(n_ports):
@@ -24,6 +30,7 @@ def synthetic_panel(n_ports: int = 6, n_days: int = 240, seed: int = 0) -> pd.Da
                 "waiting_cargo_mean": 0.7 * x, "waiting_large_cargo_mean": 0.3 * x, "waiting_tanker_mean": 0.3 * x,
                 "at_berth_mean": berth, "queue_share": x / (x + berth) if x + berth else 0.0,
                 "berth_arrivals": 4.0, "wait_hours_mean": 10.0, "region": "East Coast" if i % 2 else "Gulf Coast",
+                **wait_totals(turnover.poisson(0.22 * x), mean_days=4.5),
             })
     p = pd.DataFrame(rows)
     p["port_code"] = p["port"].astype("category").cat.codes.astype("int16")
@@ -70,6 +77,33 @@ def test_queue_backtest_scores_every_horizon_and_gates(small_gbm):
     latest = queue_forecast.forecast_latest(panel, served, "lean_regularised")
     assert len(latest) == panel["port"].nunique() * len(queue_forecast.HORIZONS)
     assert (latest["p10"] <= latest["p50"]).all() and (latest["p50"] <= latest["p90"]).all()
+
+
+def test_queue_balance_rate_comes_from_remaining_waits_and_falls_back_to_ar1():
+    # A: 30 waits of exactly 2 days. A ship found in the queue has 1 day left on average, so phi = exp(-1),
+    # not exp(-1/2) as the mean wait alone would say. B: one 3-day wait, under MIN_WAITS: pooled rate.
+    rows = pd.DataFrame({
+        "port": ["A", "A", "A", "A", "B", "B", "B"],
+        "horizon": [1, 1, 1, 2, 1, 1, 1],
+        "wait_lag0": [10.0, 10.0, 10.0, 99.0, 2.0, 2.0, 2.0],
+        "waits_ended": [10.0, 10.0, 10.0, 99.0, 0.0, 1.0, 0.0],
+        "wait_days_ended": [20.0, 20.0, 20.0, 99.0, 0.0, 3.0, 0.0],
+        "wait_days_sq_ended": [40.0, 40.0, 40.0, 99.0, 0.0, 9.0, 0.0],
+        "wait_mean28": [8.0, 8.0, 8.0, 8.0, 1.0, 1.0, 1.0],
+        "y": [9.0, 9.5, 9.0, 9.0, 1.5, 1.8, 1.5],
+    })
+    phi = queue_forecast.fit_queue_balance(rows)
+    assert phi["A"] == pytest.approx(np.exp(-1.0))
+    assert phi["B"] == pytest.approx(np.exp(-2 * 63 / 129))
+
+    rates = queue_forecast.fit_rates(rows)
+    ahead = rows.iloc[[0]].assign(horizon=3, same_weekday=10.0, wait_mean7=10.0)
+    points = queue_forecast.baseline_points(ahead, rates)
+    assert points["queue_balance"].iloc[0] == pytest.approx(8 + np.exp(-3.0) * 2)
+    assert points["ar1"].iloc[0] == pytest.approx(8 + rates["ar1"]["A"] ** 3 * 2)
+
+    no_totals = queue_forecast.fit_rates(rows.drop(columns="wait_days_sq_ended"))
+    pd.testing.assert_series_equal(no_totals["queue_balance"], no_totals["ar1"])
 
 
 def test_conformal_widening_reaches_nominal_coverage(small_gbm):

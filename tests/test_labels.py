@@ -140,6 +140,18 @@ def test_berth_without_a_preceding_wait_has_zero_wait(ref):
     assert episodes.build_episodes(vh).iloc[0].wait_hours_before == 0
 
 
+def test_flow_counts_finished_waits_with_their_lengths(ref):
+    one = vessel_track(ref, [(20, UNDER_WAY), (30, AT_ANCHOR), (2, UNDER_WAY), (40, ALONGSIDE), (20, UNDER_WAY)])
+    edge = vessel_track(ref, [(30, AT_ANCHOR), (20, UNDER_WAY), (30, ALONGSIDE)]).assign(mmsi=2)
+    ep = episodes.build_episodes(pd.concat([one, edge], ignore_index=True))
+    waits = port_day.flow(ep).dropna(subset=["waits_ended"]).set_index("date")
+    # the second ship's wait began before the data did, so its length is unknown and it is left out
+    assert list(waits.index) == [pd.Timestamp("2021-10-19").date()]  # last waiting hour 01:00 on the 19th
+    row = waits.iloc[0]
+    assert row.waits_ended == 1 and row.wait_days_ended == pytest.approx(1.25)
+    assert row.wait_days_sq_ended == pytest.approx(1.5625)
+
+
 def test_contiguous_runs():
     days = [pd.Timestamp(d).date() for d in ("2021-10-16", "2021-10-17", "2021-10-19", "2021-11-02")]
     assert [len(run) for run in episodes.contiguous_runs(days)] == [2, 1, 1]

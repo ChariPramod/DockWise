@@ -1,3 +1,6 @@
+import json
+
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -67,3 +70,25 @@ def test_api_without_snapshot(tmp_path, monkeypatch):
     client = TestClient(create_app())
     assert client.get("/api/v3/health").json() == {"status": "no_snapshot"}
     assert client.get("/api/v3/ports").status_code == 503
+
+
+def test_cards_are_strict_json_so_the_models_endpoint_cannot_fail(tmp_path, monkeypatch):
+    from dockwise.models import common
+    from dockwise.serving import snapshot
+
+    monkeypatch.setattr(common, "MODELS_DIR", tmp_path)
+    monkeypatch.setattr(snapshot, "MODELS_DIR", tmp_path)
+
+    def strict(text):
+        return json.loads(text, parse_constant=lambda c: pytest.fail(f"card contains {c}"))
+
+    path = common.write_card("fresh", {"a": float("nan"), "b": [np.float64("inf"), 1.5],
+                                       "c": {"d": np.float32("nan"), "e": 2}})
+    card = strict(path.read_text())
+    assert card["a"] is None and card["b"] == [None, 1.5] and card["c"] == {"d": None, "e": 2}
+
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old" / "card.json").write_text('{"version": "v0", "skill": NaN, "half_life": Infinity}')
+    cards = snapshot._model_cards()
+    assert cards["old"] == {"version": "v0", "skill": None, "half_life": None}
+    strict(json.dumps(cards, allow_nan=False))
