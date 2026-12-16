@@ -105,7 +105,8 @@ def build_calls(ep: pd.DataFrame) -> pd.DataFrame:
     ep["wait_part"] = np.where(before, ep["hours"], 0.0)
     g = ep.groupby("call")
     calls = g.agg(
-        mmsi=("mmsi", "first"), port=("call_port", "first"), arrival=("start", "min"),
+        mmsi=("mmsi", "first"), port=("call_port", "first"), arrival_port=("port", "first"),
+        arrival=("start", "min"),
         first_berth=("first_berth", "first"), wait_hours=("wait_part", "sum"),
         vessel_class=("vessel_class", "first"), length_m=("length_m", "max"), large=("large", "max"),
         left_censored=("left_censored", "first"), last_right_censored=("right_censored", "last"),
@@ -157,9 +158,12 @@ def _daily_port_context(panel: pd.DataFrame, calls: pd.DataFrame) -> pd.DataFram
     ctx["berth_mean7"] = g["at_berth_mean"].transform(lambda s: s.shift(1).rolling(7, min_periods=3).mean())
     normal = g["waiting_mean"].transform(lambda s: s.shift(1).rolling(365, min_periods=28).median())
     ctx["queue_vs_normal"] = ctx["queue_mean7"] - normal
-    # calls per day, and the recent share waiting / typical wait, from calls that had berthed
-    daily = calls.groupby(["port", "arrival_date"]).size().rename("n").reset_index()
-    daily = daily.rename(columns={"arrival_date": "date"})
+    # calls per day, each counted at the port it was attributed to on arrival: where a waiting ship
+    # will berth is not known on the day, so training must not use it either (EXP-04, EXP-08)
+    at = "arrival_port" if "arrival_port" in calls else "port"
+    daily = calls.groupby([at, "arrival_date"]).size().rename("n").reset_index()
+    daily = daily.rename(columns={at: "port", "arrival_date": "date"})
+    # the recent share waiting and typical wait, from calls that had berthed (their port is known)
     done = calls[calls["berthed"]].assign(date=lambda d: d["first_berth"].dt.date)
     agg = done.groupby(["port", "date"]).agg(
         n_done=("waited", "size"), n_wait=("waited", "sum"),
@@ -389,8 +393,8 @@ def prepare(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None) -
     run = (min(panel["date"]), max(panel["date"]))
     ep = ep[(ep["start"].dt.date >= run[0]) & (ep["start"].dt.date <= run[1])]
     calls = build_calls(ep)
+    ctx = _daily_port_context(panel, calls)  # every call, so arrivals count wherever they later berth
     calls = calls[calls["port"].isin(panel["port"].unique())]
-    ctx = _daily_port_context(panel, calls)
     return add_features(calls, ctx), ctx
 
 

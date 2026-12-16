@@ -145,6 +145,22 @@ def test_calls_merge_dock_shifts_and_measure_the_wait_before_the_first_berth():
     assert len(wait_time.usable(calls)) == 2
 
 
+
+def test_arrivals_are_counted_at_the_port_known_on_arrival():
+    days = [date(2024, 3, 1) + timedelta(days=i) for i in range(10)]
+    panel = pd.DataFrame([{"port": p, "date": d, "port_code": i, "region_code": 0, "waiting_mean": 1.0,
+                           "at_berth_mean": 1.0} for i, p in enumerate(("A", "B")) for d in days])
+    ep = pd.DataFrame([
+        episode(1, "waiting", "2024-03-02 00:00", 20, "A", port_final="B"),  # waited off A, berthed at B
+        episode(1, "berth", "2024-03-02 21:00", 30, "B"),
+    ])
+    calls = wait_time.build_calls(ep)
+    assert calls["port"].tolist() == ["B"] and calls["arrival_port"].tolist() == ["A"]
+    ctx = wait_time._daily_port_context(panel, calls).set_index(["port", "date"])
+    assert ctx.loc["A", "calls_per_day7"].sum() > 0
+    assert ctx.loc["B", "calls_per_day7"].fillna(0).sum() == 0
+
+
 def test_unconditional_quantiles_of_the_hurdle_mixture():
     cond = np.log1p(np.array([[2, 4, 8, 16, 32, 48]] * 3, dtype=float))  # levels .1 .25 .5 .75 .9 .95
     p = np.array([0.0, 0.3, 1.0])

@@ -1,8 +1,8 @@
 # EXP-04: How long will a ship arriving tomorrow wait?
 
-Status: done on the development build (January to May 2024). It is rerun on
-the full build with the same command, and the numbers below will then be
-replaced.
+Status: done on the full build (1 January 2024 to 30 September 2026; test
+calls from 1 July 2025). One comparison, which training calls to use, was
+run on the development build only and is labelled as such.
 
 ## What
 
@@ -43,8 +43,18 @@ trained on.
   berth spells of the same ship at the same port less than 24 hours apart
   (`CALL_GAP_HOURS`) belong to one call. The call's wait is the total time
   spent waiting before its first berth, and a wait under 2 hours counts as
-  no wait. Waiting spells are charged to the port where the ship then
-  berthed (`port_final`), not to the nearest port.
+  no wait.
+* **Which port a call belongs to.** The person asking names the port the ship
+  is going to, so the answer is the wait before berthing *there*: a waiting
+  spell is charged to the port where the ship then berthed (`port_final`),
+  not to the nearest port. The features must instead be what was known on the
+  day, before anyone knew where a waiting ship would berth. The queue and
+  berth counts come from the hourly states, which charge every ship to its
+  attributed port. Recent arrivals are counted at the port each call was
+  attributed to when it arrived (`arrival_port`). Until EXP-08 found the same
+  issue in the remaining-wait model, arrivals were counted at the berth port,
+  so training used information that is not available at serving time. The
+  effect of the change is measured below.
 * **Training examples.** Calls that berthed and whose start is known. Calls
   that never berthed (lightering, bunkering, waiting for orders, berthing
   elsewhere) are not training examples. This model answers for a ship that
@@ -75,8 +85,8 @@ trained on.
   * `littles_law`: mean wait = 24 × ships waiting ÷ calls per day, both
     over the previous 7 days.
 * **Split.**
-  * Test calls arrived from the test start: 2024-04-15 on the development
-    build, the same date as the other models.
+  * Test calls arrived from the test start, 1 July 2025, the same date as the
+    other models.
   * Training calls are *resolved* ones: they arrived at least 14 days before
     the test start and had berthed by it.
   * The last 14 days of data are not scored, for the same reason.
@@ -94,49 +104,50 @@ trained on.
 | | |
 |---|---|
 | Code | [`src/dockwise/models/wait_time.py`](../../src/dockwise/models/wait_time.py): calls, features, the hurdle model, the baselines and `resolved` |
-| Tests | [`tests/test_models.py`](../../tests/test_models.py): calls merge dock shifts and measure the wait before the first berth; the unconditional quantiles of the hurdle mixture |
+| Tests | [`tests/test_models.py`](../../tests/test_models.py): calls merge dock shifts and measure the wait before the first berth; arrivals are counted at the port known on arrival; the unconditional quantiles of the hurdle mixture |
 | Command | `dockwise models run wait`; supplement: `uv run python docs/experiments/scripts/exp04_calls.py` ([script](scripts/exp04_calls.py)) |
 | Reads | `data/processed/labels/episodes.parquet`, the port-day panel |
 | Writes | `data/processed/models/wait_time/`: `backtest.parquet` (every test call with both predictions), `grid_latest.parquet` (estimates for 120, 200, 280 and 360 m ships per port and class with at least 30 past calls), `report.md`, `card.json` |
 | Served | `/api/v3/ports/{port}/wait-time?length_m=…` picks the nearest length in the grid. The advisor's wait tool quotes it, with the ships already waiting from the remaining-wait model |
 
-## Results (development build)
+## Results
 
 ### What a call is
 
-The supplement script counts calls on 2024-01-01 to 2024-05-31 at the 75
-modelled ports, for different merge gaps:
+The supplement script counts calls from 1 January 2024 to 30 September 2026
+at the 77 modelled ports, for different merge gaps:
 
 | Merge gap | Calls | Berthed, whole wait known | Waited at least 2 h | Median wait of those that waited (h) |
 |---|---|---|---|---|
-| 0 h | 58,627 | 37,384 | 4.5% | 23 |
-| 6 h | 43,493 | 33,107 | 28.0% | 31 |
-| 12 h | 39,104 | 32,283 | 36.3% | 29 |
-| **24 h (used)** | **36,266** | **30,730** | **39.3%** | **29** |
-| 48 h | 34,707 | 29,478 | 40.7% | 29 |
+| 0 h | 389,612 | 256,076 | 4.6% | 20 |
+| 6 h | 288,935 | 228,124 | 27.7% | 29 |
+| 12 h | 259,312 | 222,230 | 35.5% | 28 |
+| **24 h (used)** | **239,421** | **210,949** | **38.8%** | **28** |
+| 48 h | 229,177 | 202,567 | 40.2% | 28 |
 
 With no merging, a wait and the berth that ends it become two calls, and the
-chance of waiting would be reported as 4.5%. The share that waited levels
-off between 24 and 48 hours (39.3% against 40.7%), and the median wait is
-stable from 12 hours on. 24 hours sits on that plateau.
+chance of waiting would be reported as 4.6%. The share that waited levels
+off between 24 and 48 hours (38.8% against 40.2%), and the median wait is
+stable from 12 hours on. 24 hours sits on that plateau, as it did on the
+development build (39.3% against 40.7%).
 
-How the 36,266 calls ended:
+How the 239,421 calls ended:
 
 | Outcome | Calls | Share |
 |---|---|---|
-| berthed, no wait (under 2 h) | 18,652 | 51.4% |
-| berthed after waiting at least 2 h | 12,078 | 33.3% |
-| never berthed: left | 4,295 | 11.8% |
-| never berthed: still there when the data ends | 305 | 0.8% |
-| began before the data (wait unknown) | 936 | 2.6% |
+| berthed, no wait (under 2 h) | 129,053 | 53.9% |
+| berthed after waiting at least 2 h | 81,896 | 34.2% |
+| never berthed: left | 27,253 | 11.4% |
+| never berthed: still there when the data ends | 281 | 0.1% |
+| began before the data (wait unknown) | 938 | 0.4% |
 
 The calls that left without a berth stayed a median of 20 hours (90th
-percentile 121).
+percentile 125).
 
-### Which calls to train on
+### Which calls to train on (development build)
 
-The same model and baselines were trained three ways and tested on the
-same 6,875 calls:
+The same model and baselines were trained three ways and tested on the same
+6,875 calls of the development build (test from 15 April 2024):
 
 | Training calls | Calls | Brier, model vs history | p90 pinball, model vs history | Waits below predicted p90 |
 |---|---|---|---|---|
@@ -153,63 +164,89 @@ same 6,875 calls:
   under it.
 * **Rule 3 is used.** It fixes both problems at the cost of the last two
   weeks before the cutoff. The served model's refit follows the same rule
-  (`resolved`).
+  (`resolved`). The comparison was not rerun on the full build. The two
+  problems follow from how the rules are defined, so the full build does not
+  need to show them again.
 
-### Scores with rule 3
+### Scores (full build, rule 3)
+
+Training: 110,566 resolved calls that arrived from 1 January 2024. Test:
+94,510 calls that arrived from 1 July 2025 to 16 September 2026, of which 38%
+waited. The last 14 days are not scored.
 
 | Metric | Model | History | Recent 90 days | Little's law |
 |---|---|---|---|---|
-| Brier score of p_wait | **0.165** | 0.178 | 0.190 | |
-| Log loss of p_wait | **0.504** | 0.531 | 0.560 | |
-| AUC | **0.822** | 0.794 | 0.762 | |
-| Pinball loss, p50 (hours) | **9.47** | 9.67 | | |
-| Pinball loss, p90 (hours) | **9.11** | 10.38 | | |
-| Waits below the predicted p90 | 89.8% | 90.9% | | |
-| MAE of the mean wait (hours) | **23.0** | 26.4 | | 33.1 |
+| Brier score of p_wait | **0.163** | 0.182 | 0.192 | |
+| Log loss of p_wait | **0.494** | 0.542 | 0.565 | |
+| AUC | **0.827** | 0.782 | 0.756 | |
+| Pinball loss, p50 (hours) | **9.14** | 9.48 | | |
+| Pinball loss, p90 (hours) | **8.50** | 9.92 | | |
+| Waits below the predicted p90 | 91.6% | 91.2% | | |
+| MAE of the mean wait (hours) | **23.3** | 25.7 | | 29.7 |
 
 The improvements over history, with 95% intervals:
 
-* Brier score: 5.6% to 8.3%;
-* p50 pinball: 1.2% to 3.1%;
-* p90 pinball: 10.6% to 13.9%.
+* Brier score: 9.9% to 10.7%;
+* p50 pinball: 3.3% to 3.8%;
+* p90 pinball: 13.7% to 14.9%.
 
-The gate passed, so the model is served.
+The gate passed, so the model is served. The gains are larger than on the
+development build (Brier 5.6-8.3%, p90 10.6-13.9%), and the test covers
+fourteen months and every season, against one month in spring 2024.
 
-p_wait is close to calibrated. In each tenth of predicted probability, the
-observed share is within 4 points of the predicted mean, and within 2 points
-from 0.2 to 0.7 (`report.md`). The top tenth is slightly overconfident: 0.93
-predicted against 0.90 observed.
+**Calibration.** In each tenth of predicted probability, the observed share
+is within 4 points of the predicted mean. Between 0.2 and 0.6 the model
+predicts 3-4 points too high (for example 0.248 against 0.208); in the top
+tenth it is slightly too low (0.915 against 0.937).
 
-The model's advantage holds whether the queue at arrival is above its normal
-level (1,587 calls, 46% waited: Brier 0.162 against 0.176) or not (5,288
-calls, 37% waited: 0.166 against 0.178).
+**When the queue is long.** The advantage holds whether the queue at arrival
+is above its normal level (24,269 calls, 43% waited: Brier 0.170 against
+0.188, p90 loss 10.5 against 12.2 hours) or not (70,241 calls, 37% waited:
+0.160 against 0.179, 7.8 against 9.1).
+
+### Counting arrivals at the port known on arrival
+
+Recent arrivals per day (`calls_per_day7`) were counted at the port where each
+call berthed, which is unknown for a ship still waiting. Counted at the port
+each call was attributed to on arrival, in training and serving alike:
+
+| | Brier | AUC | p50 pinball | p90 pinball | MAE of mean (h) | Little's law MAE (h) |
+|---|---|---|---|---|---|---|
+| arrivals at the berth port (before) | 0.1627 | 0.8277 | 9.137 | 8.501 | 23.43 | 31.8 |
+| **arrivals at the port known on arrival (served)** | **0.1629** | **0.8273** | **9.140** | **8.501** | **23.34** | **29.7** |
+
+The model gives up almost nothing (0.1% of Brier score), and the Little's-law
+baseline improves by 2 hours. Its two inputs, ships waiting and arrivals, are
+now charged to ports by the same rule.
 
 ## What it means
 
 * **The model is served.** It adds most where the decision is made: the
-  bad-case wait (p90 loss 11–14% lower than history) and the chance of
-  waiting at all (Brier 6–8% lower). The median wait improves only slightly
-  (1–3%). For most ships the median is "no wait", and history already gets
+  bad-case wait (p90 loss 14-15% lower than history) and the chance of
+  waiting at all (Brier 10-11% lower). The median wait improves least
+  (3-4%). For most ships the median is "no wait", and history already gets
   that right.
-* **Little's law is not a substitute.** Its mean wait is off by 33 hours on
+* **Little's law is not a substitute.** Its mean wait is off by 30 hours on
   average, against 23 for the model. It needs the arrivals that will join the
   queue, and a 7-day window of past arrivals is a poor stand-in for them.
-* **Two design decisions are now measured, not assumed.** The 24-hour call
-  gap sits on a plateau, and the training rule (resolved calls) is the only
-  one of the three that neither looks ahead nor biases the tail. The same
-  censoring logic is why the remaining-wait model uses a hazard
-  formulation, which needs no such gap.
+* **Three design decisions are now measured, not assumed.** The 24-hour call
+  gap sits on a plateau. The training rule (resolved calls) is the only one of
+  the three that neither looks ahead nor biases the tail. Features now use
+  only ports known on the day, at no cost to accuracy. The same censoring logic
+  is why the remaining-wait model uses a hazard formulation, which needs no
+  such gap.
 
 ## Caveats
 
-* **Development build only.** Three and a half months of training, a month of
-  test, spring 2024.
+* **One period.** Eighteen months of training and fourteen months of test.
+  The test covers a single run of 2025-26 conditions, with no repeated folds;
+  the bootstrap resamples arrival days within it.
 * **The 14-day gap is a choice.** About 1% of waits last longer than 14 days,
   and those can still be cut off. The gap equals the unscored tail
   (`UNSCORED_TAIL_DAYS`), so training and scoring follow one rule.
 * **"Will berth" is assumed.** The estimate is for a ship that is going to
   berth. A ship that ends up lightering offshore is outside it. Those are
-  12% of calls on the development build.
+  11% of calls.
 * **Visibility.** Waits beyond shore-receiver range are not seen, so at a port
   whose queue sits far offshore the wait is understated (see
   [EXP-01](EXP-01-label-validation.md) on LA–Long Beach in 2021).

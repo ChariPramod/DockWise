@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from dockwise.models import remaining_wait as rw
+from dockwise.models import wait_time
 
 T0 = pd.Timestamp("2024-03-01 00:00")
 
@@ -36,6 +37,35 @@ def test_a_wait_longer_than_the_follow_up_is_censored_there():
     rows = rw.intervals(wait_table([(hours, rw.BERTH)]))
     assert len(rows) == rw.MAX_STEPS
     assert (rows["y"] == rw.CONTINUE).all()
+
+
+
+def episode(mmsi, state, start, hours, port, port_final=None, wait_before=np.nan) -> dict:
+    start = pd.Timestamp(start)
+    return {"mmsi": mmsi, "state": state, "start": start, "end": start + pd.Timedelta(hours=hours),
+            "hours": float(hours), "port": port, "port_final": port_final or port,
+            "wait_hours_before": wait_before, "vessel_class": "cargo", "length_m": 250, "large": True,
+            "left_censored": False, "right_censored": False}
+
+
+def test_a_wait_and_the_berth_that_ends_it_are_charged_to_the_attributed_port():
+    ep = pd.DataFrame([
+        episode(1, "waiting", "2024-03-01 00:00", 20, "Long Beach", port_final="Los Angeles"),
+        episode(1, "berth", "2024-03-01 21:00", 30, "Los Angeles", wait_before=20.0),
+        episode(2, "waiting", "2024-03-01 00:00", 10, None, port_final="Savannah"),
+        episode(2, "berth", "2024-03-01 11:00", 30, "Savannah", wait_before=10.0),
+        episode(3, "berth", "2024-03-01 00:00", 30, "Houston", wait_before=0.0),
+    ])
+    by_berth = wait_time.build_calls(ep).set_index("mmsi")
+    by_attributed = wait_time.build_calls(rw.attributed(ep)).set_index("mmsi")
+    assert by_berth.loc[1, "port"] == "Los Angeles"
+    assert by_attributed.loc[1, "port"] == "Long Beach"
+    assert by_attributed.loc[1, "berthed"] and by_attributed.loc[1, "wait_hours"] == 20
+    assert rw.waits(by_attributed.reset_index()).set_index("mmsi").loc[1, "outcome"] == rw.BERTH
+    # a wait with no attributed port is not a wait at any port; the berth after it keeps its own
+    assert by_attributed.loc[2, "port"] == "Savannah" and by_attributed.loc[2, "raw_wait_hours"] == 0
+    assert by_attributed.loc[3, "port"] == "Houston"
+    assert ep.loc[1, "port"] == "Los Angeles" and ep.loc[2, "port_final"] == "Savannah"  # input left alone
 
 
 def test_queue_position_counts_open_waits_that_began_earlier():

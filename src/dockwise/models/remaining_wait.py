@@ -1,18 +1,27 @@
 """Remaining wait: for a ship already waiting, how much longer until it gets a berth.
 
 What
-    For each ship waiting at a port, the chance it reaches a berth there within
+    For each ship waiting at a port, the chance its wait ends at a berth within
     6, 12, 24 and 48 hours, given how long it has waited so far, and the number
     of hours after which that chance passes one half.
 
 Why a survival model
     `wait_time` answers the question for a ship arriving tomorrow, and learns
     only from calls that ended in a berth. Long waits are exactly the ones still
-    open when the data stops, and about one wait in four ends without a berth
-    at the port (lightering, waiting for orders, berthing elsewhere). A
-    discrete-time hazard model uses every interval of every wait, finished or
-    not, and treats leaving without a berth as a competing outcome instead of
-    dropping it.
+    open when the data stops, and about one wait in five ends without a berth
+    (lightering, bunkering, waiting for orders). A discrete-time hazard model
+    uses every interval of every wait, finished or not, and treats leaving
+    without a berth as a competing outcome instead of dropping it.
+
+Which port a wait belongs to
+    A ship still waiting has not berthed, so all that is known of its port is
+    what the attribution rule made of its anchorage. Training uses the same:
+    each wait is charged to its attributed port, and the berth that ends it is
+    counted there too, even when the ship berths at a neighbouring port (a
+    quarter of the waits that end in a berth). Charging finished waits to the
+    port of the berth instead, as the episode table does, chooses the port with
+    the outcome and moves the queue-position counts with it; EXP-08 measures
+    what that costs at serving time.
 
 How
     Each wait is cut into STEP_HOURS intervals from the hour the ship began
@@ -349,10 +358,34 @@ def reliability(observed: np.ndarray, p: np.ndarray, bins: int = 10) -> pd.DataF
 # ── pipeline ──────────────────────────────────────────────────────────────────
 
 
-def prepare(panel: pd.DataFrame, ep: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Waits, their intervals with features, and the per-port daily context."""
+def attributed(ep: pd.DataFrame) -> pd.DataFrame:
+    """Episodes with each wait charged to its attributed port, and the berth that ends it to the same port.
+
+    The episode table charges a finished wait to the port where the ship then
+    berthed (`port_final`). A wait with no attributed port keeps none, and the
+    berth after it keeps its own.
+    """
+    ep = ep.sort_values(["mmsi", "start"]).reset_index(drop=True)
+    wait_port = ep.groupby("mmsi")["port"].shift(1)
+    ends_wait = (ep["state"] == "berth") & (ep["wait_hours_before"] > 0) & wait_port.notna()
+    ep.loc[ends_wait, "port"] = wait_port[ends_wait]
+    ep["port_final"] = ep["port"].where(ep["state"] == "waiting", ep["port_final"])
+    return ep
+
+
+def prepare(panel: pd.DataFrame, ep: pd.DataFrame | None = None, ports: str = "attributed",
+            ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Waits, their intervals with features, and the per-port daily context.
+
+    `ports`: "attributed" (served) charges each wait to the port known while the
+    ship waited; "berth" to the port where it then berthed (EXP-08 only).
+    """
     if ep is None:
         ep = pd.read_parquet(episodes_mod.EPISODES_FILE)
+    if ports == "attributed":
+        ep = attributed(ep)
+    elif ports != "berth":
+        raise ValueError(f"ports must be 'attributed' or 'berth', not {ports!r}")
     run = (min(panel["date"]), max(panel["date"]))
     ep = ep[(ep["start"].dt.date >= run[0]) & (ep["start"].dt.date <= run[1])]
     calls = wait_time.build_calls(ep)
@@ -456,11 +489,13 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
     )
     summary = (
         f"Test waits from {start}: interval log loss {lm_m:.3f} against {lm_l:.3f} for the life table "
-        f"(improvement {ci[0]:.0%} to {ci[1]:.0%}). Served: {'the model' if gate else 'the life table'}."
+        f"(improvement {ci[0]:.1%} to {ci[1]:.1%}). Served: {'the model' if gate else 'the life table'}."
     )
     card = {
         "version": VERSION,
-        "target": f"for a ship already waiting, P(berth at the port within {', '.join(map(str, HORIZONS_H))} h)",
+        "target": f"for a ship already waiting, P(its wait ends at a berth within {', '.join(map(str, HORIZONS_H))} h)",
+        "port_of_a_wait": "the port its anchorage was attributed to while it waited, in training and serving; "
+                          "the berth that ends the wait is counted there even if it is at a neighbouring port",
         "method": f"discrete-time competing-risks hazard on {STEP_HOURS}-hour intervals (berth, leave, continue): "
                   "HistGradientBoosting multinomial classifier; cumulative incidence for the forecast",
         "features": list(FEATURES),
@@ -478,6 +513,8 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
             "The queue is held at its value at the time of the forecast; it changes as ships arrive and leave.",
             "A ship waiting beyond shore-receiver range is not seen, so its wait is not counted.",
             "Waits are followed for 14 days at most.",
+            "A wait counts as ending at a berth wherever the ship berths next; the port it is listed under is "
+            "the attribution estimate, which for a quarter of finished waits differs from the berth port.",
         ],
     }
     common.write_card(NAME, card)
