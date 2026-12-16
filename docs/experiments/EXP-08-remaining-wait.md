@@ -137,16 +137,16 @@ four on the same test waits, described as they would be at prediction time
 
 | Trained on | Interval log loss (lower is better) |
 |---|---|
-| berth ports: the model (as first served) | 0.388 |
+| berth ports: the model (as first served) | 0.389 |
 | berth ports: life table | 0.396 |
 | **attributed ports: the model (served)** | **0.354** |
 | attributed ports: life table | 0.373 |
 
-* The served model against the attributed life table: 5.0% to 5.3% better
+* The served model against the attributed life table: 5.0% to 5.2% better
   (95% CI).
-* The model as first served against the attributed life table: 3.7% to 4.2%
+* The model as first served against the attributed life table: 3.9% to 4.5%
   **worse**.
-* Training on attributed ports against training on berth ports: 8.5% to 9.0%
+* Training on attributed ports against training on berth ports: 8.7% to 9.1%
   better.
 
 Training on berth ports used something unknown at prediction time, the port
@@ -164,10 +164,10 @@ because training and test data were built the same wrong way.
 | Model | Log loss | Improvement over the life table, 95% CI |
 |---|---|---|
 | Life table (port × class × hours waited) | 0.3729 | |
-| Model without queue position | 0.3600 | |
-| **Model** | **0.3538** | **5.0% to 5.3%** |
+| Model without queue position | 0.3602 | |
+| **Model** | **0.3539** | **5.0% to 5.2%** |
 
-Queue position improves on the model without it by 1.6% to 1.8% (95% CI).
+Queue position improves on the model without it by 1.7% to 1.8% (95% CI).
 The gate passed, so the model is served.
 
 **P(berth within 24 h) at landmarks.** The "constant" column is the Brier
@@ -185,16 +185,16 @@ advance, so this is a generous comparator.
 
 | Predicted | Waits | Mean predicted | Observed |
 |---|---|---|---|
-| 0.0-0.1 | 5,622 | 0.070 | 0.065 |
-| 0.1-0.2 | 20,169 | 0.156 | 0.168 |
-| 0.2-0.3 | 37,881 | 0.252 | 0.275 |
-| 0.3-0.4 | 34,061 | 0.347 | 0.368 |
-| 0.4-0.5 | 21,367 | 0.444 | 0.481 |
-| 0.5-0.6 | 8,246 | 0.542 | 0.592 |
-| 0.6-0.7 | 3,631 | 0.644 | 0.676 |
-| 0.7-0.8 | 1,792 | 0.742 | 0.776 |
-| 0.8-0.9 | 890 | 0.853 | 0.837 |
-| 0.9-1.0 | 579 | 0.946 | 0.957 |
+| 0.0-0.1 | 5,750 | 0.070 | 0.066 |
+| 0.1-0.2 | 19,498 | 0.156 | 0.165 |
+| 0.2-0.3 | 37,751 | 0.253 | 0.273 |
+| 0.3-0.4 | 34,472 | 0.348 | 0.369 |
+| 0.4-0.5 | 21,900 | 0.444 | 0.480 |
+| 0.5-0.6 | 8,200 | 0.543 | 0.591 |
+| 0.6-0.7 | 3,583 | 0.644 | 0.682 |
+| 0.7-0.8 | 1,659 | 0.742 | 0.779 |
+| 0.8-0.9 | 849 | 0.857 | 0.848 |
+| 0.9-1.0 | 576 | 0.946 | 0.957 |
 
 ### Development build, for comparison
 
@@ -213,18 +213,18 @@ of log loss and left the conclusion unchanged.
   already knows the test-period rate.
 * **Describe training data as the server will see it.** The largest change in
   this experiment came from the definition of a label, not from the model:
-  8.5-9% in log loss, more than the model's whole margin over the life table.
+  8.7-9.1% in log loss, more than the model's whole margin over the life table.
   The wait-time model had a smaller version of the same problem, in one
   feature, and it was fixed the same way ([EXP-04](EXP-04-wait-time.md)).
 * **Queue position is real information.** Knowing how many ships of the same
   class are waiting, and how many arrived first, accounts for about a third
-  of the gain over the life table (0.0062 of 0.0191 in log loss). It is the
+  of the gain over the life table (0.0063 of 0.0190 in log loss). It is the
   one feature set that a live AIS feed provides and port history cannot.
 * **Elapsed time is not a countdown.** The chance of a berth in the next day
   is 35% on arrival, 38% after 12 hours and still 29% after 48 hours. It
   rises, then falls slowly. "Typical wait minus time waited" would give the
   long waiters a confident and wrong answer.
-* **The probabilities run low by 2-5 points between 0.1 and 0.8.** For
+* **The probabilities run low by 1-5 points between 0.1 and 0.8.** For
   example, 0.54 predicted against 0.59 observed: waits in the test period
   ended faster than the model expected. On the development build the error
   ran the other way above 0.6. A recalibration step (isotonic regression on
@@ -267,3 +267,8 @@ of log loss and left the conclusion unchanged.
   which scores both rules on the test waits. The case for the change does not
   rest on that score: the berth port is unknown while a ship waits, so a
   model trained on it cannot be served as it was trained.
+* **Feed gaps.** The numbers are from the run after the feed-gap fix of
+  [EXP-01](EXP-01-label-validation.md), which changed the day-before queue
+  and berth features on the 16 days the NOAA file is incomplete. The waits
+  themselves come from the episodes and did not change. The served model's
+  log loss moved from 0.3538 to 0.3539.

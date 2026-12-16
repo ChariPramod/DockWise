@@ -210,13 +210,25 @@ port per built day, with explicit zeros where nothing was waiting (missing means
 | `waiting_container_mean` | ships tagged as container ships (see above); the like-for-like comparison with BTS. NaN until the register is built |
 | `at_berth_mean` | ships at berth, mean of the hourly counts |
 | `queue_share` | waiting / (waiting + at berth) |
-| `hours_observed` | hours of the day with any position, a coverage check |
+| `hours_observed` | hours of the day the feed covered (below), a coverage check |
 | `berth_arrivals`, `arrivals_that_waited` | flows: ships that started a berth that day, and how many of them had waited |
 | `wait_hours_mean`, `wait_hours_p90`, `waits_left_censored` | how long those ships had waited |
 | `waits_ended`, `wait_days_ended`, `wait_days_sq_ended` | waits whose last hour fell that day, at the port where the waiting hours were counted: number, total length in days, and total squared length. Only waits whose whole length is known |
 
 Occupancy columns are valid for any single built day; flow columns need
 consecutive days (they come from episodes).
+
+**Feed gaps** (`hour_coverage`). NOAA's daily file is sometimes incomplete for
+part of a day (on 2026-06-04 it holds about ten ships an hour after 14:00
+UTC, against some 1,650 before). Averaged over 24 hours that would read as a
+sudden drop at every port. An hour counts only if it carries at least
+`THIN_HOUR_SHARE` = 0.5 of the median hour's vessel-hours in the block of
+`CHUNK_DAYS` = 31 built days being processed (when the median hour has at
+least `MIN_FEED_VESSELS` = 100 ships; with fewer the feed cannot be judged and
+every hour counts). Means divide by the hours that count, and
+`hours_observed` is their number. On the full build the rule drops 53 hours
+on 16 days, none of them a run longer than the 12 hours a spell survives
+(EXP-01).
 
 ### Validation
 
@@ -332,7 +344,7 @@ and the hours after which that chance passes one half.
   or is still open when the data stops (censored).
 * **Port**: the port the wait's anchorage was attributed to, in training as at
   serving (`attributed`). The berth that ends the wait counts there even if
-  it is at a neighbouring port. Training on berth ports scored 8.5-9% worse at
+  it is at a neighbouring port. Training on berth ports scored 8.7-9.1% worse at
   serving time (EXP-08).
 * **Model**: a discrete-time competing-risks hazard on 6-hour intervals. A
   gradient-boosted multinomial classifier (continue, berth, leave) is applied

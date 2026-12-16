@@ -14,6 +14,13 @@ and is empty (NaN) until the register has been built.
 A day with no waiting ships at a port has no vessel-hours there, so the table
 is completed with explicit zeros for every port on every built day. Missing
 must mean "not built", never "zero".
+
+Daily means are taken over the hours the feed actually covers. The NOAA files
+sometimes thin out part-way through a day: 2026-06-04 stops at 14:00 UTC,
+with about ten ships an hour after that, against some 1,650 before. Counted
+over 24 hours, such a day shows a false drop at every port. An hour counts
+only if it carries at least THIN_HOUR_SHARE of the median hour's vessel-hours,
+and `hours_observed` is the number of hours that count.
 """
 
 from __future__ import annotations
@@ -34,6 +41,9 @@ logger = logging.getLogger(__name__)
 
 PORT_DAY_FILE = config.PROCESSED / "labels" / "port_day.parquet"
 
+THIN_HOUR_SHARE = 0.5  # an hour with less than this share of the median hour's vessel-hours is a feed gap
+MIN_FEED_VESSELS = 100  # with fewer vessels in the median hour the feed cannot be judged: every hour counts
+
 OCCUPANCY_COLUMNS = (
     "waiting_mean",
     "waiting_max",
@@ -45,20 +55,38 @@ OCCUPANCY_COLUMNS = (
 )
 
 
+def hour_coverage(vh: pd.DataFrame) -> tuple[pd.Index, pd.Series, pd.Series]:
+    """The hours to count, the hours to average over per day, and `hours_observed` per day.
+
+    `vh` must hold every vessel-hour of the days (all states, all ports), so
+    that each hour's row count measures the feed.
+    """
+    per_hour = vh.groupby("hour").size()
+    days = pd.Series(per_hour.index.date, index=per_hour.index)
+    if per_hour.median() < MIN_FEED_VESSELS:
+        present = days.value_counts().astype(float)
+        return per_hour.index, pd.Series(24.0, index=present.index), present
+    good = per_hour.index[per_hour >= THIN_HOUR_SHARE * per_hour.median()]
+    counted = days[good].value_counts().astype(float)
+    return good, counted, counted
+
+
 def occupancy(vh: pd.DataFrame, container: pd.Index | None = None) -> pd.DataFrame:
     """Mean and peak number of ships waiting and at berth, per port and UTC day.
 
     `container` is the MMSIs tagged as container ships; without it the container
     count is left empty rather than reported as zero.
     """
-    vh = vh[vh["port"].notna()].assign(date=lambda d: d["hour"].dt.date)
+    good, hours, observed = hour_coverage(vh)
+    vh = vh[vh["port"].notna() & vh["hour"].isin(good)].assign(date=lambda d: d["hour"].dt.date)
     waiting = vh[vh["state"] == "waiting"]
     cargo = waiting["vessel_class"] == "cargo"
     keys = ["date", "port"]
 
     def per_day(frame: pd.DataFrame, name: str) -> pd.Series:
-        # a vessel-hour is one row, so rows / 24 is the average number of ships present
-        return (frame.groupby(keys).size() / 24.0).rename(name)
+        # a vessel-hour is one row, so rows / hours counted is the average number of ships present
+        n = frame.groupby(keys).size()
+        return (n / hours.reindex(n.index.get_level_values("date")).to_numpy()).rename(name)
 
     peak = waiting.groupby([*keys, "hour"]).size().groupby(keys).max().rename("waiting_max")
     out = pd.concat(
@@ -75,14 +103,14 @@ def occupancy(vh: pd.DataFrame, container: pd.Index | None = None) -> pd.DataFra
         axis=1,
     )
     # every port on every built day, zeros included
-    days = sorted(vh["date"].unique())
+    days = sorted(hours.index)
     full = pd.MultiIndex.from_product([days, registry.load()["name"]], names=keys)
     out = out.reindex(full).fillna(0.0).reset_index()
     if container is None:
         out["waiting_container_mean"] = np.nan
     busy = out["waiting_mean"] + out["at_berth_mean"]
     out["queue_share"] = np.where(busy > 0, out["waiting_mean"] / busy.where(busy > 0, 1), 0.0)
-    coverage = vh.groupby("date")["hour"].nunique().rename("hours_observed")
+    coverage = observed.rename("hours_observed").rename_axis("date").reset_index()
     return out.merge(coverage, on="date", how="left")
 
 

@@ -129,18 +129,18 @@ measured per horizon on the calibration window.
 
 ### Model selection
 
-On the validation window, every candidate is within 0.008 of pinball loss of
+On the validation window, every candidate is within 0.007 of pinball loss of
 the best:
 
 | Candidate | Features | Pinball loss | MAE of p50 |
 |---|---|---|---|
-| full | 28 | 0.398 | 1.225 |
-| **no_identity** | **26** | **0.397** | **1.218** |
-| no_identity_regularised | 26 | 0.399 | 1.240 |
+| full | 28 | 0.398 | 1.224 |
+| **no_identity** | **26** | **0.397** | **1.224** |
+| no_identity_regularised | 26 | 0.398 | 1.237 |
 | lean_regularised | 13 | 0.399 | 1.238 |
-| lean_regularised_ar1_anchor | 13 | 0.405 | 1.259 |
-| lean_regularised_season | 15 | 0.401 | 1.241 |
-| persistence (reference) | 1 | | 1.415 |
+| lean_regularised_ar1_anchor | 13 | 0.404 | 1.258 |
+| lean_regularised_season | 15 | 0.402 | 1.243 |
+| persistence (reference) | 1 | | 1.414 |
 
 `no_identity` (every feature except the port and region codes) is used. The
 season candidate adds day-of-year terms to `lean_regularised` and scores
@@ -155,19 +155,19 @@ that horizon, which is AR(1) at every horizon.
 
 | h | Model | Persistence | Seasonal | Mean 7 | AR(1) | Queue balance | Skill vs best, 95% CI |
 |---|---|---|---|---|---|---|---|
-| 1 | 0.710 | 0.692 | 1.283 | 0.903 | **0.671** | 0.678 | −5.8% (−6.7 to −5.0) |
-| 2 | 0.890 | 0.948 | 1.283 | 0.998 | **0.878** | 0.885 | −1.3% (−2.0 to −0.6) |
-| 3 | 0.975 | 1.073 | 1.283 | 1.061 | **0.969** | 0.976 | −0.7% (−1.4 to 0.0) |
-| 5 | 1.067 | 1.216 | 1.284 | 1.148 | **1.062** | 1.068 | −0.5% (−1.3 to 0.4) |
-| 7 | 1.112 | 1.285 | 1.285 | 1.204 | **1.111** | 1.118 | −0.1% (−1.0 to 0.8) |
-| 10 | 1.164 | 1.375 | 1.427 | 1.264 | **1.160** | 1.164 | −0.3% (−1.2 to 0.6) |
-| 14 | 1.197 | 1.429 | 1.429 | 1.301 | **1.197** | 1.199 | 0.0% (−0.8 to 0.9) |
+| 1 | 0.705 | 0.687 | 1.280 | 0.901 | **0.667** | 0.674 | −5.7% (−6.6 to −4.8) |
+| 2 | 0.884 | 0.944 | 1.280 | 0.995 | **0.875** | 0.883 | −1.0% (−1.6 to −0.3) |
+| 3 | 0.971 | 1.070 | 1.280 | 1.058 | **0.966** | 0.974 | −0.6% (−1.3 to 0.1) |
+| 5 | 1.065 | 1.214 | 1.281 | 1.145 | **1.060** | 1.067 | −0.5% (−1.2 to 0.2) |
+| 7 | 1.110 | 1.282 | 1.282 | 1.201 | **1.108** | 1.117 | −0.1% (−1.1 to 0.7) |
+| 10 | 1.162 | 1.371 | 1.424 | 1.262 | **1.158** | 1.163 | −0.3% (−1.2 to 0.7) |
+| 14 | 1.194 | 1.426 | 1.426 | 1.300 | **1.195** | 1.198 | +0.1% (−0.7 to 1.0) |
 
 Pooled over all ports, the model ties AR(1) from 3 days on and loses at 1
 and 2 days. Its intervals are better: at 7 days its 80% interval held the
-truth 81.8% of the time at a mean width of 3.39 ships, against 80.2% at 4.14
+truth 81.5% of the time at a mean width of 3.40 ships, against 80.3% at 4.14
 for AR(1). It has the lower pinball loss at all 14 horizons (0.351 against
-0.368 at 7 days). The full table, with every horizon, RMSE, per-port wins and
+0.367 at 7 days). The full table, with every horizon, RMSE, per-port wins and
 interval statistics, is in the run's `report.md`.
 
 ### By port size
@@ -176,8 +176,8 @@ At 7 days:
 
 | Group | Ports | Model | Persistence | Mean 7 | AR(1) | Queue balance |
 |---|---|---|---|---|---|---|
-| normal queue under 3 ships | 55 | **0.522** | 0.627 | 0.581 | 0.543 | 0.546 |
-| normal queue of 3 or more | 27 | 2.437 | 2.763 | 2.604 | **2.388** | 2.402 |
+| normal queue under 3 ships | 55 | **0.522** | 0.626 | 0.580 | 0.542 | 0.546 |
+| normal queue of 3 or more | 27 | 2.428 | 2.751 | 2.593 | **2.376** | 2.395 |
 
 The pooled tie hides two opposite results. (55 + 27 is more than 77 because a
 port's group is set at each origin, so five ports moved between groups.)
@@ -189,11 +189,11 @@ every cell.
 
 | | Normal queue under 3 ships (55 ports) | Normal queue of 3 or more (27 ports) |
 |---|---|---|
-| Median skill, 1 day | +0.9% (0.2 to 1.6), better at 32 ports | −9.5% (−10.6 to −8.2), better at 1 |
-| Median skill, 7 days | +3.8% (3.1 to 4.6), better at 42 | −2.0% (−3.4 to −0.9), better at 13 |
-| Median skill, 14 days | +4.1% (3.3 to 4.9), better at 45 | −2.1% (−3.4 to −0.9), better at 14 |
+| Median skill, 1 day | +0.9% (0.1 to 1.5), better at 34 ports | −9.2% (−10.5 to −7.9), better at 2 |
+| Median skill, 7 days | +3.8% (3.1 to 4.6), better at 43 | −2.2% (−3.5 to −1.0), better at 14 |
+| Median skill, 14 days | +4.1% (3.3 to 4.8), better at 45 | −1.9% (−3.1 to −0.6), better at 14 |
 | Median served | **the model**, days 1-14 | **AR(1)**, days 1-14 |
-| Hybrid interval against AR(1)'s, interval loss | (not needed) | 12.1% better at 1 day, 9.3% at 7, 7.4% at 14; every 95% interval above 5.5% |
+| Hybrid interval against AR(1)'s, interval loss | (not needed) | 12.3% better at 1 day, 9.4% at 7, 7.3% at 14; every 95% interval above 5.4% |
 | Interval served | **the model's** | **the model's, stretched to contain AR(1)'s median** |
 
 At small ports the model's median wins at every horizon. At large ports it
@@ -207,14 +207,14 @@ two, against AR(1):
 
 | h | Served MAE | AR(1) MAE | Skill, 95% CI | Served: coverage, width | AR(1): coverage, width | Interval loss gain, 95% CI |
 |---|---|---|---|---|---|---|
-| 1 | 0.668 | 0.670 | +0.2% (−0.2 to 0.7) | 83.5%, 2.28 | 79.7%, 2.70 | 13.3% (12.2 to 14.6) |
-| 2 | 0.871 | 0.880 | +1.0% (0.7 to 1.4) | 82.2%, 2.83 | 79.7%, 3.54 | 14.6% (13.5 to 15.8) |
-| 3 | 0.970 | 0.980 | +1.0% (0.7 to 1.4) | 81.7%, 3.06 | 79.6%, 3.85 | 14.5% (13.2 to 15.6) |
-| 7 | 1.121 | 1.134 | +1.2% (0.7 to 1.6) | 82.1%, 3.42 | 80.1%, 4.38 | 13.7% (12.5 to 14.9) |
-| 10 | 1.169 | 1.182 | +1.1% (0.8 to 1.6) | 81.7%, 3.52 | 80.5%, 4.61 | 14.2% (13.0 to 15.4) |
-| 11 | 1.181 | 1.194 | +1.1% (0.6 to 1.5) | 83.6%, 4.69 | 80.9%, 4.65 | 3.4% (3.0 to 3.8) |
-| 12 | 1.193 | 1.205 | +1.0% (0.5 to 1.4) | 81.3%, 3.54 | 80.9%, 4.68 | 13.9% (12.6 to 15.1) |
-| 14 | 1.212 | 1.222 | +0.8% (0.3 to 1.3) | 83.5%, 4.77 | 80.8%, 4.75 | 3.4% (3.0 to 3.8) |
+| 1 | 0.657 | 0.659 | +0.2% (−0.2 to 0.7) | 83.6%, 2.32 | 79.8%, 2.68 | 13.0% (12.1 to 14.0) |
+| 2 | 0.864 | 0.873 | +1.1% (0.8 to 1.5) | 82.2%, 2.84 | 79.7%, 3.53 | 14.7% (13.7 to 15.7) |
+| 3 | 0.961 | 0.972 | +1.1% (0.7 to 1.4) | 81.8%, 3.07 | 79.5%, 3.84 | 14.7% (13.7 to 15.7) |
+| 7 | 1.113 | 1.126 | +1.2% (0.7 to 1.6) | 81.9%, 3.42 | 80.2%, 4.39 | 14.1% (12.8 to 15.3) |
+| 10 | 1.163 | 1.176 | +1.1% (0.7 to 1.6) | 81.7%, 3.51 | 80.6%, 4.61 | 14.5% (13.2 to 15.7) |
+| 11 | 1.175 | 1.187 | +1.0% (0.6 to 1.4) | 83.9%, 4.70 | 81.0%, 4.66 | 3.3% (2.9 to 3.7) |
+| 12 | 1.188 | 1.199 | +0.9% (0.4 to 1.3) | 81.3%, 3.53 | 80.9%, 4.68 | 14.1% (12.7 to 15.2) |
+| 14 | 1.207 | 1.216 | +0.8% (0.3 to 1.3) | 83.8%, 4.78 | 80.9%, 4.75 | 3.4% (3.0 to 3.8) |
 
 * **The advantage survives a decision made in advance.** From 2 days on, the
   served forecast beats AR(1) by 0.8-1.2% in MAE, with 95% intervals above
@@ -222,9 +222,9 @@ two, against AR(1):
   about 20% narrower, and they cover 81-84% for a nominal 80%.
 * **Decided on less data, the gate is more cautious.** At 11, 13 and 14 days,
   the large-queue hybrid's gain on the first three windows had a 95% interval
-  just touching zero (lower ends −0.6%, −0.1% and −0.4%). The gate therefore
-  kept AR(1)'s interval for those three cells, and the gain there falls to
-  3.4%, all from small ports. On the whole backtest the hybrid passes at all
+  just below zero (lower ends −0.7%, −0.4% and −0.8%; at 10 and 12 days they
+  were +0.4% and +0.1%). The gate therefore kept AR(1)'s interval for those
+  three cells, and the gain there falls to 3.3-3.4%, all from small ports. On the whole backtest the hybrid passes at all
   14 horizons. A rule that pools neighbouring horizons would be steadier. It
   is not adopted, because choosing it now would spend these two windows. The
   next refit, on new data, is the place to try it.
@@ -237,16 +237,16 @@ ports with the longest queues.
 
 | Port | Ships waiting (mean) | Mean wait (days) | Mean remaining wait (days) | φ turnover | φ queue balance | φ AR(1), fitted | Waits ÷ queue (Little's law) |
 |---|---|---|---|---|---|---|---|
-| Houston | 47.9 | 2.16 | 3.60 | 0.630 | 0.758 | 0.802 | 1.00 |
-| New Orleans | 26.5 | 1.44 | 3.61 | 0.500 | 0.758 | 0.840 | 1.00 |
-| Port of Virginia | 18.4 | 3.01 | 7.04 | 0.718 | 0.868 | 0.843 | 1.01 |
-| LA-Long Beach | 15.5 | 2.20 | 4.39 | 0.634 | 0.796 | 0.705 | 1.04 |
-| **Median, 42 ports** | | | | **0.599** | **0.759** | **0.791** | **1.02** |
+| Houston | 48.0 | 2.16 | 3.60 | 0.630 | 0.758 | 0.822 | 0.99 |
+| New Orleans | 26.6 | 1.44 | 3.61 | 0.500 | 0.758 | 0.870 | 1.00 |
+| Port of Virginia | 18.4 | 3.01 | 7.04 | 0.718 | 0.868 | 0.846 | 1.01 |
+| LA-Long Beach | 15.5 | 2.20 | 4.39 | 0.634 | 0.796 | 0.711 | 1.03 |
+| **Median, 42 ports** | | | | **0.599** | **0.759** | **0.796** | **1.02** |
 
 * **The bookkeeping adds up.** By Little's law, the total length of finished
   waits should equal the ship-days counted in the queue. The ratio has a
   median of 1.02, and 0.99 to 1.06 at 15 of the 16 largest ports. The
-  exception is Fourchon (1.12), a service base where most stops are short.
+  exception is Fourchon (1.11), a service base where most stops are short.
   The episode table and the hourly occupancy counts are built separately, so
   this is a check on both.
 * **Waits are very uneven** (from the supplement script, on 200,071 finished
@@ -263,36 +263,37 @@ ports with the longest queues.
   turnover rate gives a median half-life of 1.4 days. The remaining-wait rate
   gives 2.5 days, and the rate fitted to the queue gives 3.0 days.
 * **They do not explain the differences between ports.** The fitted rate's
-  Spearman correlation is 0.35 with the remaining-wait rate and 0.50 with the
+  Spearman correlation is 0.37 with the remaining-wait rate and 0.50 with the
   naive rate. So the remaining-wait rate gets the typical level right but
-  ranks the ports worse. It is sensitive to a few very long waits: capping
-  waits at 30 days raises its correlation with the fitted rate to 0.47, and
-  at 14 days to 0.57 (supplement).
+  ranks the ports worse. It is sensitive to a few very long waits. The
+  supplement, which takes the waits of all 33 months rather than the training
+  days, puts the correlation at 0.39 without a cap, 0.45 with waits capped at
+  30 days, and 0.55 capped at 14 days.
 * **The rest is lasting spells, at most ports.** The fitted rate is slower
-  than the remaining-wait rate at 60% of ports. A day later, Houston's queue
-  keeps 80% of its gap to normal. The remaining waits of the ships in it allow
+  than the remaining-wait rate at 64% of ports. A day later, Houston's queue
+  keeps 82% of its gap to normal. The remaining waits of the ships in it allow
   only 66%. So part of each day's gap is renewed: arrivals bunch for several
   days, or service slows for several days (fog, wind, a berth out of use).
   LA-Long Beach goes the other way: its queue clears faster than its
-  remaining waits suggest (35% of the gap left after 3 days, against 41%).
+  remaining waits suggest (36% of the gap left after 3 days, against 41%).
 
   | Share of today's gap left after | 1 day | 3 days | 7 days | 14 days |
   |---|---|---|---|---|
   | Houston: remaining waits, exact | 0.66 | 0.33 | 0.11 | 0.04 |
   | Houston: queue balance (its exponential approximation) | 0.75 | 0.43 | 0.14 | 0.02 |
-  | Houston: AR(1), fitted | 0.80 | 0.51 | 0.21 | 0.05 |
+  | Houston: AR(1), fitted | 0.82 | 0.55 | 0.25 | 0.06 |
   | LA-Long Beach: remaining waits, exact | 0.68 | 0.41 | 0.18 | 0.07 |
-  | LA-Long Beach: AR(1), fitted | 0.71 | 0.35 | 0.09 | 0.01 |
+  | LA-Long Beach: AR(1), fitted | 0.71 | 0.36 | 0.09 | 0.01 |
 
 * **As a forecast, queue balance nearly matches AR(1).** It has no parameter
-  fitted to the queue, yet it is within 1.0% of AR(1)'s MAE at every horizon
-  (1.118 against 1.111 at 7 days). It beats persistence by 13% at 7 days.
+  fitted to the queue, yet it is within 1.1% of AR(1)'s MAE at every horizon
+  (1.117 against 1.108 at 7 days). It beats persistence by 13% at 7 days.
 
 ## What it means
 
 * **Each kind of port gets what earned its place.** At ports whose normal
   queue is under 3 ships, the model is served at every horizon. Its median is
-  1-4% better than AR(1) and it wins at 32-45 of 55 ports. At ports with longer
+  1-4% better than AR(1) and it wins at 34-45 of 55 ports. At ports with longer
   queues, AR(1)'s median is served, inside the model's interval, which is
   7-13% better than AR(1)'s own. The pooled comparison, a tie, would have
   served AR(1) everywhere and thrown away both gains.
@@ -340,3 +341,11 @@ ports with the longest queues.
 * **Hindcast, not forecast.** Each backtest forecast uses data up to its
   origin. NOAA publishes its archive months late, so in production a forecast
   needs the live AIS feed.
+* **Feed gaps were fixed after the first full-build run.** On 16 days the
+  NOAA file is missing part of the day ([EXP-01](EXP-01-label-validation.md));
+  counted over 24 hours, such a day shows a false drop at every port. Leaving
+  those hours out moved every MAE in this write-up by 0.012 ships or less and
+  left every gate decision as it was. It did raise the fitted AR(1) rate at
+  the largest ports (Houston from 0.802 to 0.822, New Orleans from 0.840 to
+  0.870), because a false one-day drop looks like a queue that clears fast.
+  The numbers above are from the corrected run.

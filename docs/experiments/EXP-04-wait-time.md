@@ -180,15 +180,15 @@ waited. The last 14 days are not scored.
 | Log loss of p_wait | **0.494** | 0.542 | 0.565 | |
 | AUC | **0.827** | 0.782 | 0.756 | |
 | Pinball loss, p50 (hours) | **9.14** | 9.48 | | |
-| Pinball loss, p90 (hours) | **8.50** | 9.92 | | |
-| Waits below the predicted p90 | 91.6% | 91.2% | | |
-| MAE of the mean wait (hours) | **23.3** | 25.7 | | 29.7 |
+| Pinball loss, p90 (hours) | **8.49** | 9.92 | | |
+| Waits below the predicted p90 | 91.5% | 91.2% | | |
+| MAE of the mean wait (hours) | **23.4** | 25.7 | | 29.7 |
 
 The improvements over history, with 95% intervals:
 
 * Brier score: 9.9% to 10.7%;
-* p50 pinball: 3.3% to 3.8%;
-* p90 pinball: 13.7% to 14.9%.
+* p50 pinball: 3.4% to 3.8%;
+* p90 pinball: 13.8% to 15.0%.
 
 The gate passed, so the model is served. The gains are larger than on the
 development build (Brier 5.6-8.3%, p90 10.6-13.9%), and the test covers
@@ -196,12 +196,12 @@ fourteen months and every season, against one month in spring 2024.
 
 **Calibration.** In each tenth of predicted probability, the observed share
 is within 4 points of the predicted mean. Between 0.2 and 0.6 the model
-predicts 3-4 points too high (for example 0.248 against 0.208); in the top
-tenth it is slightly too low (0.915 against 0.937).
+predicts up to 3 points too high (0.248 against 0.217 in the 0.2-0.3 tenth);
+in the top tenth it is slightly too low (0.913 against 0.927).
 
 **When the queue is long.** The advantage holds whether the queue at arrival
-is above its normal level (24,269 calls, 43% waited: Brier 0.170 against
-0.188, p90 loss 10.5 against 12.2 hours) or not (70,241 calls, 37% waited:
+is above its normal level (24,320 calls, 43% waited: Brier 0.170 against
+0.188, p90 loss 10.5 against 12.1 hours) or not (70,190 calls, 37% waited:
 0.160 against 0.179, 7.8 against 9.1).
 
 ### Counting arrivals at the port known on arrival
@@ -217,13 +217,15 @@ each call was attributed to on arrival, in training and serving alike:
 
 The model gives up almost nothing (0.1% of Brier score), and the Little's-law
 baseline improves by 2 hours. Its two inputs, ships waiting and arrivals, are
-now charged to ports by the same rule.
+now charged to ports by the same rule. Both rows are from before the feed-gap
+fix of [EXP-01](EXP-01-label-validation.md); the scores above are from the
+corrected run, which moved each of them by less than 0.5%.
 
 ## What it means
 
 * **The model is served.** It adds most where the decision is made: the
   bad-case wait (p90 loss 14-15% lower than history) and the chance of
-  waiting at all (Brier 10-11% lower). The median wait improves least
+  waiting at all (Brier about 10% lower). The median wait improves least
   (3-4%). For most ships the median is "no wait", and history already gets
   that right.
 * **Little's law is not a substitute.** Its mean wait is off by 30 hours on

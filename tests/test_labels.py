@@ -170,6 +170,22 @@ def test_port_day_counts_average_ships_and_fills_zeros(ref, monkeypatch):
     assert table.loc["P", "queue_share"] == pytest.approx(1.0)
 
 
+def test_port_day_counts_skip_hours_the_feed_missed(monkeypatch):
+    monkeypatch.setattr(port_day.registry, "load", lambda: pd.DataFrame({"name": ["P"]}))
+    rows = []
+    for day, cut in ((pd.Timestamp("2026-06-03"), 24), (pd.Timestamp("2026-06-04"), 14)):
+        for h in range(24):
+            hour, complete = day + pd.Timedelta(hours=h), h < cut
+            rows += [{"mmsi": m, "hour": hour, "port": None, "state": "moving", "vessel_class": "cargo",
+                      "large": False} for m in range(200 if complete else 2)]
+            if complete:  # three ships wait at P whenever the feed is complete
+                rows += [{"mmsi": 1000 + k, "hour": hour, "port": "P", "state": "waiting",
+                          "vessel_class": "cargo", "large": True} for k in range(3)]
+    table = port_day.occupancy(pd.DataFrame(rows)).set_index("date")
+    assert table["waiting_mean"].tolist() == pytest.approx([3.0, 3.0])  # not 3 x 14 / 24 on the short day
+    assert table["hours_observed"].tolist() == [24, 14]
+
+
 def test_port_day_counts_only_tagged_container_ships(ref, monkeypatch):
     monkeypatch.setattr(port_day.registry, "load", lambda: pd.DataFrame({"name": ["P", "Oil Terminal"]}))
     day = [(24, AT_ANCHOR)]

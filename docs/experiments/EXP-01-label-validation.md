@@ -37,6 +37,21 @@ waiting ship is charged to the port it is most plausibly waiting for (calls by
 its class over distance squared). The port-day count is the mean of the hourly
 counts.
 
+**Hours the feed missed.** NOAA's daily file is sometimes incomplete: on
+4 June 2026 it holds about 1,650 ships an hour until 14:00 UTC and about ten an
+hour after that. Averaged over 24 hours, such a day shows a false drop at every
+port (that day's counts were about 57% of normal). So an hour counts only if it
+holds at least half as many ships as the median hour of the 31 built days it
+is processed with (`port_day.hour_coverage`), and each day's means divide by
+the hours that count; `hours_observed` records them. The rule leaves out 53
+hours on 16 of the 1,065 days. Most are one to three hours; the long ones are
+14 January 2024 (9 hours), 17 November 2024 (12) and 4 June 2026 (10). Every
+run of missing hours is shorter than the 12-hour gap that a waiting or berth
+spell survives, so no episode is split by them. The rule was added after the
+first full-build run. It changed no held-out number in this write-up and moved
+the tuning-period container counts by 0.2 ships or less (the all-cargo counts
+by up to 0.6); the numbers below are from the corrected build.
+
 **Which ships.** BTS counts container ships only, and AIS cannot say which
 cargo ships carry containers. Three AIS counts are compared, from loosest to
 strictest:
@@ -148,48 +163,48 @@ Mean ships, bias in brackets, and correlation with the official count:
 
 | Series | Dates | Official | Cargo 200 m+ | **Container ships** | within 2 ships |
 |---|---|---|---|---|---|
-| LA-LB, queue near shore (to 15 Nov 2021) | 20 | 57.7 | 47.9 (-9.8), r 0.94 | **46.5 (-11.2), r 0.94** | 15% |
+| LA-LB, queue near shore (to 15 Nov 2021) | 20 | 57.7 | 48.0 (-9.7), r 0.94 | **46.7 (-11.0), r 0.94** | 20% |
 | LA-LB, queue held offshore (from 16 Nov 2021) | 36 | 30.8 | 8.3 (-22.4), r 0.58 | **6.3 (-24.5), r 0.58** | 28% |
-| Savannah | 56 | 17.0 | 16.2 (-0.8), r 0.99 | **16.7 (-0.3), r 0.99** | 80% |
-| Other ports | 56 | 29.2 | 74.3 (+45.1), r 0.76 | **29.2 (0.0), r 0.97** | 50% |
-| All U.S. ports | 56 | 86.9 | 112.9 (+26.0), r 0.79 | **66.5 (-20.4), r 0.76** | 7% |
-| East Coast anchored | 53 | 32.8 | 42.7 (+10.0), r 0.94 | **31.5 (-1.3), r 0.99** | 53% |
-| Gulf Coast anchored | 53 | 9.6 | 29.2 (+19.6), r 0.66 | **9.3 (-0.3), r 0.97** | 79% |
-| West Coast anchored | 53 | 18.7 | 36.5 (+17.8), r 0.91 | **23.2 (+4.5), r 0.96** | 55% |
+| Savannah | 56 | 17.0 | 16.2 (-0.8), r 0.99 | **16.7 (-0.3), r 0.99** | 82% |
+| Other ports | 56 | 29.2 | 74.5 (+45.3), r 0.76 | **29.3 (+0.1), r 0.97** | 48% |
+| All U.S. ports | 56 | 86.9 | 113.2 (+26.3), r 0.78 | **66.6 (-20.2), r 0.76** | 7% |
+| East Coast anchored | 53 | 32.8 | 42.8 (+10.1), r 0.94 | **31.6 (-1.2), r 0.99** | 53% |
+| Gulf Coast anchored | 53 | 9.6 | 29.3 (+19.8), r 0.66 | **9.3 (-0.3), r 0.97** | 79% |
+| West Coast anchored | 53 | 18.7 | 36.6 (+17.9), r 0.91 | **23.3 (+4.6), r 0.96** | 57% |
 
-**Why LA-LB is short in 2021.** On the 20 near-shore dates, 61.0 cargo ships a
+**Why LA-LB is short in 2021.** On the 20 near-shore dates, 61.1 cargo ships a
 day are counted as waiting at LA-LB. By register status:
 
 | Cargo ships waiting at LA-LB, mean per day | Ships |
 |---|---|
-| tagged as container ships | 46.5 |
-| seen at a berth, not tagged | 11.2 (9.2 of them under 200 m) |
+| tagged as container ships | 46.7 |
+| seen at a berth, not tagged | 11.2 (9.3 of them under 200 m) |
 | never seen at a berth in the built days, so never taggable | 3.2 |
-| of all 61.0: 200 m and over (the large-cargo count) | 47.9 |
+| of all 61.1: 200 m and over (the large-cargo count) | 48.0 |
 | of those: not tagged | 3.8 |
 
 The tag removes only 3.8 large ships, and the large-cargo count was already
-9.8 short. The shortfall therefore comes from ships the AIS rules never count
+9.7 short. The shortfall therefore comes from ships the AIS rules never count
 as waiting at all, most likely in the drift and holding areas BTS includes, and
 not from the tag. From 16 November 2021 the queue moved beyond shore-receiver
 range and the gap opens to 24.5 ships. That also explains the national
-shortfall (-20.4) in the tuning period.
+shortfall (-20.2) in the tuning period.
 
 ### The register on the full build: what changed, and why
 
 The development build used dock share 0.2 and ship share 0.5, picked from the
 same grid on the name-based check, but with no written rule. Rebuilt on the full build with those shares, the register
-tagged 2,512 ships, and the LA-LB near-shore count fell from 46.7 to 38.3.
+tagged 2,512 ships, and the LA-LB near-shore count fell from 46.9 to 38.5.
 **That BTS outcome is what prompted the recheck**, so it is disclosed here. The
 supplement script splits the fall into its two possible causes, more berth
 hours per ship or a different set of container docks:
 
 | Register (dock share 0.2) | LA-LB near shore, 2021 |
 |---|---|
-| development-build hours, development-build docks | 46.7 (-11.0) |
-| development-build hours, full-build docks | 38.2 (-19.5) |
-| full-build hours, development-build docks | 46.6 (-11.1) |
-| full-build hours, full-build docks | 38.3 (-19.4) |
+| development-build hours, development-build docks | 46.9 (-10.8) |
+| development-build hours, full-build docks | 38.3 (-19.4) |
+| full-build hours, development-build docks | 46.7 (-11.0) |
+| full-build hours, full-build docks | 38.5 (-19.2) |
 
 The dock set accounts for the whole fall. At 0.2, nine docks lost their
 container class (and 13 gained it). Several of the nine ended just under the
@@ -221,9 +236,9 @@ count; bias in brackets):
 
 | Register | Ships | LA-LB near shore, 2021 | All U.S., held out | East Coast, held out | Other ports, held out |
 |---|---|---|---|---|---|
-| shares 0.2 and 0.5 (development setting) | 2,512 | 38.3 (-19.4) | 15.5 (+1.3) | 10.7 (+0.4) | 10.4 (+1.2) |
-| **shares 0.15 and 0.5 (the rule's choice)** | **2,708** | **46.5 (-11.2)** | **16.1 (+1.9)** | **11.1 (+0.8)** | **10.9 (+1.7)** |
-| fuller list, 0.2 and 0.5 | 2,829 | 43.9 (-13.8) | 16.4 (+2.2) | 11.4 (+1.1) | 11.2 (+2.0) |
+| shares 0.2 and 0.5 (development setting) | 2,512 | 38.5 (-19.2) | 15.5 (+1.3) | 10.7 (+0.4) | 10.4 (+1.2) |
+| **shares 0.15 and 0.5 (the rule's choice)** | **2,708** | **46.7 (-11.0)** | **16.1 (+1.9)** | **11.1 (+0.8)** | **10.9 (+1.7)** |
+| fuller list, 0.2 and 0.5 | 2,829 | 44.0 (-13.7) | 16.4 (+2.2) | 11.4 (+1.1) | 11.2 (+2.0) |
 
 The rule's choice restores the 2021 count. On the held-out dates it moves the
 national bias from +1.3 to +1.9 ships, so it is not the setting a BTS-tuned

@@ -97,7 +97,7 @@ def main() -> None:
     for label, hours, docks in (("development hours, development docks", h_dev, d_dev),
                                 ("development hours, full-build docks", h_dev, d_all),
                                 ("full-build hours, development docks", h_all, d_dev),
-                                ("full-build hours, full-build docks (served)", h_all, d_all)):
+                                ("full-build hours, full-build docks", h_all, d_all)):
         a = agreement(bts_states, official, shares(hours, docks))
         rows.append({"register": label, "LA-LB near shore, 2021": a[SEGMENTS[0]]})
     print(md_table(pd.DataFrame(rows)), "\n")
@@ -143,23 +143,32 @@ def main() -> None:
     # 5. LA-LB near shore in 2021: the cargo ships counted as waiting, by register status
     register = vessels.load().set_index("mmsi")["container"]
     la_lb = official.loc[official["series"] == "LA-LB awaiting berth", "date"]
-    near = {d for d in la_lb if d < validate.OFFSHORE_QUEUE_START} & set(bts_days)
-    w = bts_states[(bts_states["hour"].dt.date.isin(near)) & (bts_states["state"] == "waiting")
-                   & (bts_states["vessel_class"] == "cargo") & (bts_states["port"] == validate.LA_LB)]
+    near = sorted({d for d in la_lb if d < validate.OFFSHORE_QUEUE_START} & set(bts_days))
+    # the hours the panel counts (feed gaps left out), as in agreement() above
+    good, hours, _ = port_day.hour_coverage(bts_states)
+    w = bts_states[(bts_states["hour"].dt.date.isin(near)) & bts_states["hour"].isin(good)
+                   & (bts_states["state"] == "waiting") & (bts_states["vessel_class"] == "cargo")
+                   & (bts_states["port"] == validate.LA_LB)]
+    day = w["hour"].dt.date
     tagged, untagged = w["mmsi"].map(register).eq(True), w["mmsi"].map(register).eq(False)
     large = w["large"].eq(True)
-    per_day = 24 * len(near)
     parts = {
-        "cargo ships waiting": len(w),
-        "tagged as container ships": int(tagged.sum()),
-        "seen at a berth, not tagged": int(untagged.sum()),
-        "... of them under 200 m": int((untagged & ~large).sum()),
-        "never seen at a berth in the built days": int((~tagged & ~untagged).sum()),
-        "200 m and over (the large-cargo count)": int(large.sum()),
-        "200 m and over, not tagged": int((large & ~tagged).sum()),
+        "cargo ships waiting": pd.Series(True, index=w.index),
+        "tagged as container ships": tagged,
+        "seen at a berth, not tagged": untagged,
+        "... of them under 200 m": untagged & ~large,
+        "never seen at a berth in the built days": ~tagged & ~untagged,
+        "200 m and over (the large-cargo count)": large,
+        "200 m and over, not tagged": large & ~tagged,
     }
+
+    def mean_per_day(mask: pd.Series) -> float:
+        # vessel-hours per day / hours counted that day, averaged over the dates, as the panel does
+        n = mask.groupby(day).sum().reindex(near, fill_value=0)
+        return float((n / hours.reindex(near).to_numpy()).mean())
+
     print(f"LA-LB, {len(near)} near-shore dates in 2021, mean ships per day:\n")
-    print(md_table(pd.DataFrame([{"ships": k, "mean": round(v / per_day, 1)} for k, v in parts.items()])))
+    print(md_table(pd.DataFrame([{"ships": k, "mean": round(mean_per_day(v), 1)} for k, v in parts.items()])))
 
 
 if __name__ == "__main__":
