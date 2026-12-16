@@ -195,8 +195,9 @@ closure after a capsizing (July 2025), Winter Storm Enzo on the Lower
 Mississippi and at Savannah and Charleston (January 2025), and the December
 2025 fog closures at Houston and the Sabine-Neches waterway. The detectors
 missed, at every port, the summer 2026 storms (Tropical Storms Arthur, Bertha,
-Lala and Edouard and Hurricane Lowell, 2-4 days each), the ILWU walkout and
-the Delaware River ice restrictions. The threshold caught Bertha and Edouard at
+Lala and Edouard and Hurricane Lowell, each listed over 2-4 days; Arthur closed
+Houston and Galveston for under a day), the ILWU walkout and the Delaware River
+ice restrictions. The threshold caught Bertha and Edouard at
 some of their ports and the walkout at one. During the tariff dip at Los
 Angeles-Long Beach (not scored) no detector fired.
 
