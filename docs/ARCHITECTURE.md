@@ -154,9 +154,14 @@ for others. Instead the docks are scored from the ships that use them:
    EVER, ONE and others in `LINER_NAME`) are weak labels.
 3. A dock's score is the liner-named share of its berth hours, with
    `PRIOR_HOURS` = 24 added to the denominator so a dock seen once cannot score
-   1.0. Docks scoring at least `DOCK_LINER_SHARE` = 0.2 are container docks.
-4. A ship is a container ship when at least `SHIP_CONTAINER_SHARE` = 0.5 of its
-   berth hours near a dock are at container docks.
+   1.0. Docks scoring at least a dock share are container docks.
+4. A ship is a container ship when at least a ship share of its berth hours
+   near a dock are at container docks.
+5. The two shares are chosen at every build from `THRESHOLD_GRID`: the setting
+   that finds the most held-out liner-named ships (below) while tagging at most
+   `MAX_OTHER_TAGGED` = 1% of ships named as car carriers or bulkers. On the
+   full build that is a dock share of 0.15 and a ship share of 0.5. BTS data
+   never enter the choice.
 
 `vessels.check()` grades the rule without using a ship's own label: docks are
 scored with a fifth of the liner-named ships held out, and those ships are then
@@ -175,7 +180,12 @@ links each wait to the berth that follows it. It writes
   reception), but not a jump of more than 5 nm at berth or 20 nm while waiting.
 * A wait is linked to a berth that starts within `LINK_HOURS` = 24 after it ends.
   The berth's port becomes the wait's `port_final`: the port the ship was really
-  waiting for.
+  waiting for. A quarter of finished waits berth at a port other than the one
+  their anchorage was attributed to, mostly gateway anchorages (Port Aransas
+  for Corpus Christi, Sabine Pass for Beaumont, Galveston for Houston). The
+  wait-time model uses `port_final`, because the asker names the destination.
+  The remaining-wait model does not, because a ship still waiting has no
+  berth port yet (EXP-08).
 * Spells touching the edge of the built data are flagged `left_censored` or
   `right_censored`, because their true length is unknown. Treating them as
   complete would make waits look shortest exactly when queues are longest.
@@ -262,10 +272,20 @@ against its baselines, and whether it passed its gate). Run with
   training exists), refit every 91 days on data that would have been available,
   with candidates (feature sets, regularisation, anchors) chosen on a validation
   window before the first test origin.
-* **Gate, per horizon**: skill against the best baseline at that horizon must be
-  positive with a 95% interval above zero (bootstrap over origins), and the
-  model must win on at least `GATE_MIN_PORTS` = 10 ports. Horizons that fail are
-  served by the best baseline, labelled as such.
+* **Gate, per horizon and port size** (`decide`): forecasts are split by the
+  port's normal queue at the origin (under `LARGE_QUEUE_SHIPS` = 3 ships, or
+  more). In each cell the model's median is served if its MAE skill against
+  the best baseline has a 95% interval above zero (bootstrap over origins) and
+  it wins at `GATE_MIN_PORTS` = 10 ports or more. Otherwise the baseline's
+  median is served, inside the model's interval stretched to contain it, if
+  that interval's pinball loss at 0.1 and 0.9 beats the baseline's own with a
+  95% interval above zero, and inside the baseline's interval if not. Each
+  horizon of a served forecast is labelled with its method, for example
+  `baseline:ar1 with gbm_quantile_cqr_v1 interval`.
+* **Out-of-sample check** (`served_score`): the gate is also decided on the
+  first `DECIDE_ON_REFITS` = 3 refit windows only and scored on the later ones.
+  The card's `served_out_of_sample` is the accuracy to expect. Its
+  `serving_accuracy` per size group is what the forecast API shows.
 
 Results: [EXP-03](experiments/EXP-03-queue-forecast.md).
 
@@ -278,7 +298,12 @@ percentile of its wait.
 * **Unit**: a call, one visit of one ship to one port. Episodes less than 24
   hours apart at the same port are one call, so a ship shifting between docks on
   a river is not a new arrival that "did not wait". Calls that never reach a
-  berth, or began before the data, are not training examples.
+  berth, or began before the data, are not training examples. A call's wait is
+  charged to the port where the ship then berthed (`port_final`).
+* **Features known on the day**: the queue and berth counts charge ships to
+  their attributed ports, and recent arrivals are counted at the port each call
+  was attributed to on arrival (`arrival_port`), never at a berth port that
+  was still in the future.
 * **Model**: a hurdle. A gradient-boosted classifier gives `p_wait`; quantile
   regressions of `log1p(hours)` on the ships that waited give the conditional
   distribution; the mixture gives unconditional quantiles. A Poisson regression
@@ -298,13 +323,17 @@ Results: [EXP-04](experiments/EXP-04-wait-time.md).
 
 ### Remaining wait
 
-`models/remaining_wait.py`. For a ship already waiting: the chance it reaches a
-berth at the port within 6, 12, 24 and 48 hours, given how long it has waited,
+`models/remaining_wait.py`. For a ship already waiting: the chance its wait
+ends at a berth within 6, 12, 24 and 48 hours, given how long it has waited,
 and the hours after which that chance passes one half.
 
 * **Unit**: a wait, meaning a call that begins with time at anchor before its
-  first berth. It ends in a berth, in leaving without one (a quarter of waits),
+  first berth. It ends in a berth, in leaving without one (a fifth of waits),
   or is still open when the data stops (censored).
+* **Port**: the port the wait's anchorage was attributed to, in training as at
+  serving (`attributed`). The berth that ends the wait counts there even if
+  it is at a neighbouring port. Training on berth ports scored 8.5-9% worse at
+  serving time (EXP-08).
 * **Model**: a discrete-time competing-risks hazard on 6-hour intervals. A
   gradient-boosted multinomial classifier (continue, berth, leave) is applied
   to each interval of each wait, followed for 14 days at most. Censored waits
@@ -339,7 +368,8 @@ port-day:
 Each run of flagged days is matched to known events (a curated list of six, and
 PortWatch's disruption database) to measure recall, and the flags on quiet days
 give the false-alarm burden. The baseline is "the queue is above its own 95th
-percentile". Results: EXP-05 (runs on the full build, against an independent event table).
+percentile". Results: EXP-05, frozen on 2024 and tested on 2025-26 against an
+independent event table, which is being compiled.
 
 ### Label card
 
@@ -379,9 +409,11 @@ Ports with less than one ship present on average are listed but not monitored.
 
 ### Freshness
 
-Every service response carries `freshness`: the data date (`data_through`), its
-age in days, whether a live feed is connected, and a sentence saying that the
-figures describe that date, not today. The advisor's templates repeat the data
+Every service response that reports data carries `freshness`: the data date
+(`data_through`), its age in days, whether a live feed is connected, and a
+sentence saying that the figures describe that date, not today. The two that
+do not are the model cards, which carry their own training date and data range,
+and the glossary, which holds no data. The advisor's templates repeat the data
 date in every answer that shows data.
 
 `serving/service.py` holds every read the API and the advisor make (port status,
