@@ -64,11 +64,15 @@ function ForecastBody({ forecast, observed }: { forecast: ForecastAvailable; obs
       <ForecastChart forecast={forecast} observed={observed} />
       <ForecastTable forecast={forecast} />
       <p className="fine-print">
-        Model: {forecast.model}. Target: {forecast.target}. Forecasts start from the data date, not from today.
+        Method by forecast day: {forecast.model}. Target: {forecast.target}. Forecasts start from the data date, not
+        from today.
       </p>
       {forecast.accuracy && Object.keys(forecast.accuracy).length > 0 ? (
         <details className="table-disclosure">
-          <summary>Backtest accuracy of this model</summary>
+          <summary>
+            Backtest accuracy of the served method
+            {forecast.size_group ? ` at ports with a ${forecast.size_group}` : ''}
+          </summary>
           <ValueView value={forecast.accuracy} />
         </details>
       ) : null}

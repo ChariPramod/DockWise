@@ -71,12 +71,38 @@ def test_queue_backtest_scores_every_horizon_and_gates(small_gbm):
     table = queue_forecast.score(bt, n_boot=50)
     assert list(table["horizon"]) == list(queue_forecast.HORIZONS)
     assert table["coverage"].between(0.6, 1.0).all()
-    for r in table.itertuples():
-        assert r.served == ("model" if r.gate_passed else r.best_baseline)
-    served = {int(r.horizon): r.served for r in table.itertuples()}
-    latest = queue_forecast.forecast_latest(panel, served, "lean_regularised")
+    decisions = queue_forecast.decide(bt, n_boot=50)
+    assert set(decisions["horizon"]) == set(queue_forecast.HORIZONS)
+    for r in decisions.itertuples():
+        assert r.median in ("model", r.best_baseline)
+        assert r.interval == "model" or r.median != "model"  # the model's median always comes with its interval
+        assert r.label == queue_forecast.label(r.median, r.interval)
+    latest = queue_forecast.forecast_latest(panel, decisions, "lean_regularised")
     assert len(latest) == panel["port"].nunique() * len(queue_forecast.HORIZONS)
     assert (latest["p10"] <= latest["p50"]).all() and (latest["p50"] <= latest["p90"]).all()
+    assert set(latest["model"]) <= set(decisions["label"])
+
+
+def test_served_mix_takes_each_part_from_the_gate_decision():
+    frame = pd.DataFrame({"horizon": [1, 1, 2], "normal_p50": [0.5, 5.0, 5.0],
+                          "p10": [1.0, 4.0, 4.0], "p50": [2.0, 6.0, 6.0], "p90": [3.0, 8.0, 8.0],
+                          "ar1": [2.5, 9.0, 7.0], "ar1_lo": [2.0, 5.0, 3.0], "ar1_hi": [3.5, 12.0, 11.0]})
+    for name in queue_forecast.BASELINES:
+        if name != "ar1":
+            frame[[name, f"{name}_lo", f"{name}_hi"]] = np.nan
+    small, large = queue_forecast.SIZE_GROUPS
+    decisions = pd.DataFrame([
+        {"horizon": 1, "group": small, "median": "model", "interval": "model"},
+        {"horizon": 1, "group": large, "median": "ar1", "interval": "model"},
+        {"horizon": 2, "group": large, "median": "ar1", "interval": "baseline"},
+    ])
+    decisions["label"] = [queue_forecast.label(m, i)
+                          for m, i in zip(decisions["median"], decisions["interval"], strict=True)]
+    out = queue_forecast.served_columns(frame, decisions)
+    assert out["served_p50"].tolist() == [2.0, 9.0, 7.0]
+    # the model's interval, stretched to contain the baseline's median (8 -> 9); then the baseline's own
+    assert out["served_p10"].tolist() == [1.0, 4.0, 3.0] and out["served_p90"].tolist() == [3.0, 9.0, 11.0]
+    assert out["served_label"].iloc[1] == f"baseline:ar1 with {queue_forecast.VERSION} interval"
 
 
 def test_queue_balance_rate_comes_from_remaining_waits_and_falls_back_to_ar1():

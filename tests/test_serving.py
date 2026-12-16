@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -34,10 +35,19 @@ def test_forecast_summary_and_wait_lookup(snapshot_env):
     fc = service.forecast("savannah")
     assert fc["available"] and len(fc["horizons"]) == 14
     assert fc["summary"]["horizon_days"] == 7 and fc["summary"]["direction"] == "rising"
+    assert fc["model"] == "gbm_quantile_v1" and fc["horizons"][0]["model"] == "gbm_quantile_v1"
     assert service.forecast("charleston")["available"] is False
     wait = service.wait_estimate("savannah", length_m=330)
     assert wait["length_m"] == 350.0 and wait["probability_of_waiting"] == 0.62
     assert service.wait_estimate("charleston")["available"] is False
+
+
+def test_forecast_label_names_the_method_of_each_run_of_horizons():
+    f = pd.DataFrame({"horizon": range(1, 15),
+                      "model": ["baseline:persistence"] + ["baseline:ar1"] * 12 + ["gbm_quantile_v1"]})
+    assert service._model_spans(f) == ("baseline:persistence (day 1); baseline:ar1 (days 2-13); "
+                                       "gbm_quantile_v1 (day 14)")
+    assert service._model_spans(f.assign(model="baseline:ar1")) == "baseline:ar1"
 
 
 def test_compare_and_rank(snapshot_env):

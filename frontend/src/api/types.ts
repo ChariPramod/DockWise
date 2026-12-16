@@ -136,6 +136,8 @@ export interface ForecastHorizon {
   p10: number | null;
   p50: number | null;
   p90: number | null;
+  /** The method the gate chose at this horizon: the model's version or "baseline:<rule>". */
+  model?: string;
 }
 
 export interface ForecastSummary {
@@ -158,7 +160,10 @@ interface ForecastBase {
 
 export interface ForecastAvailable extends ForecastBase {
   available: true;
+  /** The method per run of horizons, e.g. "baseline:ar1 with gbm_quantile_cqr_v1 interval (days 1-14)". */
   model: string;
+  /** The port-size group the gate decided this port's forecast in. */
+  size_group?: string;
   target: string;
   summary?: ForecastSummary;
   accuracy?: Record<string, unknown>;

@@ -81,31 +81,52 @@ ENTRIES: tuple[Entry, ...] = (
           "the squared distance, among ports within 60 nautical miles. Waters on the Canadian side of the "
           "Salish Sea are excluded.",
           "docs/ARCHITECTURE.md#labels"),
-    Entry("forecast_method", "How forecasts are made", "forecast method model predict interval quantile gradient",
-          "Forecasts of ships waiting, 1 to 14 days ahead, come from gradient-boosted trees trained on the "
-          "port's recent queue, berth activity, arrivals and calendar, with intervals calibrated on past "
-          "errors (split conformal). A model is published for a horizon only if its backtest beats the "
-          "best simple baseline; otherwise the baseline is served.",
+    Entry("forecast_method", "How forecasts are made", "forecast method model predict interval quantile gradient "
+          "baseline ar1",
+          "Forecasts of ships waiting, 1 to 14 days ahead, come from whichever method won the backtest at that "
+          "horizon: a gradient-boosted quantile model trained on the port's recent queue, berth activity, "
+          "arrivals and calendar, or a simple rule such as AR(1), which shrinks today's gap to the 28-day "
+          "average by a fixed factor each day. The model is used at a horizon only if its backtest beats the "
+          "best simple rule with 95% confidence, and every forecast says which method produced each day. "
+          "Intervals are calibrated on past errors.",
           "docs/experiments/EXP-03-queue-forecast.md"),
     Entry("wait_method", "How waiting-time estimates are made", "wait estimate model probability quantile",
           "Waiting-time estimates combine the probability that a ship has to wait at all with quantiles of "
           "the wait, learned from past berth calls at the port given the queue at arrival, the ship's class "
           "and length, and the season. They are estimates for a ship arriving on the data date.",
           "docs/experiments/EXP-04-wait-time.md"),
-    Entry("anomaly_method", "How unusual events are flagged", "anomaly surge alert unusual detection flag",
-          "A port-day is flagged when ships waiting rise far above the port's recent robust baseline (median "
-          "and median absolute deviation of the previous 28 days), or when berth arrivals collapse, for at "
-          "least two days. Flags are checked against documented events such as strikes and hurricanes.",
+    Entry("remaining_wait", "How long a ship already waiting may still wait", "remaining wait already waiting "
+          "still how much longer berth soon queue position survival hazard",
+          "For a ship already waiting, a survival model estimates the chance of reaching a berth, or of "
+          "leaving without one, in each 6-hour step. It uses how long the ship has waited, how many ships of "
+          "its class were waiting before it, the port's recent queue and berth activity, the ship's class and "
+          "length, and the time of day and week. It is checked against each port's own record of past waits. "
+          "A ship is listed under the port its anchorage belongs to; its wait ends when it berths, at that "
+          "port or a neighbouring one.",
+          "docs/experiments/EXP-08-remaining-wait.md"),
+    Entry("anomaly_method", "How unusual events are flagged", "anomaly surge alert unusual detection flag "
+          "strike closure disruption",
+          "Each day is judged only against the days before it. A queue surge is flagged when ships waiting "
+          "are at least 4 robust standard deviations (median and median absolute deviation of the previous "
+          "56 days) and at least 2 ships above the median. A berth-activity drop is flagged when ships at "
+          "berth fall below half the previous 28-day median for at least 2 days, at ports that normally have "
+          "at least 5 at berth. Two slower detectors (CUSUM) catch a queue that builds over several days and "
+          "berth activity that declines over weeks. Flags are checked against documented events such as "
+          "strikes, hurricanes and channel closures.",
           "docs/experiments/EXP-05-anomalies.md"),
     Entry("validation", "How well the counts match official data", "accuracy validation correlation trust error",
-          "Daily AIS-derived counts of large cargo ships waiting track the BTS awaiting-berth series closely "
-          "at Savannah and at Los Angeles-Long Beach while its queue was near shore, and undercount when "
-          "ships were held far offshore, beyond terrestrial AIS range.",
+          "The AIS count of ships tagged as container ships is compared with the BTS series. On dates after "
+          "the rules were fixed (from 2024), it agrees with the official counts for Savannah, Los "
+          "Angeles-Long Beach, each coast and the national total to within a ship or two on average. In "
+          "2021-22 the Los Angeles-Long Beach queue was held far offshore, beyond the shore receivers, and "
+          "the AIS count falls well short there. The count of all cargo ships, which includes bulk carriers "
+          "and car carriers, is far above the official container count at most ports.",
           "docs/experiments/EXP-01-label-validation.md"),
     Entry("limitations", "Known limitations", "limitation weakness blind spot undercount bias caveat",
-          "Ships waiting beyond terrestrial AIS range (roughly 40-60 nautical miles) are missed; AIS ship "
-          "type 70-79 covers all cargo ships, not only containerships; small ports have too few ships for "
-          "stable statistics; and the archive is months old.",
+          "Ships waiting beyond terrestrial AIS range (roughly 40-60 nautical miles) are missed; the "
+          "headline count covers all cargo ships, of which container ships are only a part; the "
+          "container-ship tag misses ships that have never berthed in the data; small ports have too few "
+          "ships for stable statistics; and the archive is months old.",
           "docs/PLAN.md#5-new-approach"),
     Entry("monitored", "Monitored ports", "monitored coverage which ports covered list",
           "A port is monitored when, over the last year, at least one ship was at berth or waiting there on "
@@ -115,11 +136,15 @@ ENTRIES: tuple[Entry, ...] = (
           "Anchorages are areas charted by NOAA where ships may anchor while waiting. Stationary ships inside "
           "them, and not at a berth, are counted as waiting.",
           "docs/ARCHITECTURE.md#labels"),
-    Entry("vessel_class", "Cargo ships and tankers", "cargo tanker class container bulk vessel type",
-          "Ships are split by their AIS type: 70-79 cargo (container, bulk, general cargo, car carriers) and "
-          "80-89 tankers. 'Large cargo' means cargo ships at least 200 metres long, the closest AIS proxy for "
-          "containerships.",
-          "docs/ARCHITECTURE.md#labels"),
+    Entry("vessel_class", "Cargo ships, container ships and tankers", "cargo tanker class container bulk vessel "
+          "type tag register",
+          "Ships are split by their AIS type: 70-79 cargo (container ships, bulk carriers, general cargo, car "
+          "carriers) and 80-89 tankers. AIS does not say which cargo ships carry containers, so a register "
+          "tags them from where they berth: a dock is a container dock when ships named for container lines "
+          "spend at least 20% of its cargo berth hours there, and a ship is a container ship when at least "
+          "half of its berth hours next to a dock are at container docks. 'Large cargo' (at least 200 "
+          "metres) is the older, cruder proxy.",
+          "docs/experiments/EXP-01-label-validation.md"),
 )
 
 

@@ -204,6 +204,22 @@ def queue_history(port: str, start: date | None = None, end: date | None = None,
             "stats": stats, "series": series, "freshness": _freshness(s)}
 
 
+def _model_spans(f: pd.DataFrame) -> str:
+    """The method behind each run of horizons, e.g. "baseline:persistence (day 1); baseline:ar1 (days 2-14)".
+
+    The gate chooses per horizon, so one name for the whole forecast would mislabel the rest.
+    """
+    runs: list[list] = []
+    for h, m in zip(f["horizon"].astype(int), f["model"].astype(str), strict=True):
+        if runs and runs[-1][0] == m and runs[-1][2] == h - 1:
+            runs[-1][2] = h
+        else:
+            runs.append([m, h, h])
+    if len(runs) == 1:
+        return runs[0][0]
+    return "; ".join(f"{m} (day {a})" if a == b else f"{m} (days {a}-{b})" for m, a, b in runs)
+
+
 def forecast(port: str) -> dict:
     s = _current()
     row = _port_row(s, port)
@@ -217,11 +233,13 @@ def forecast(port: str) -> dict:
     if f.empty:
         out["reason"] = "no forecast is published for this port"
         return out
-    out.update(available=True, model=str(f["model"].iloc[0]), target="ships waiting (daily mean)",
+    out.update(available=True, model=_model_spans(f), target="ships waiting (daily mean)",
                interval={"coverage_pct": INTERVAL_COVERAGE_PCT, "lower": "p10", "upper": "p90"})
     out["horizons"] = [
-        {"date": d.isoformat(), "horizon_days": int(h), "p10": _num(lo), "p50": _num(mid), "p90": _num(hi)}
-        for d, h, lo, mid, hi in zip(f["date"], f["horizon"], f["p10"], f["p50"], f["p90"], strict=True)
+        {"date": d.isoformat(), "horizon_days": int(h), "p10": _num(lo), "p50": _num(mid), "p90": _num(hi),
+         "model": str(m)}
+        for d, h, lo, mid, hi, m in zip(f["date"], f["horizon"], f["p10"], f["p50"], f["p90"], f["model"],
+                                        strict=True)
     ]
     today = row.get("waiting_now")
     week = f[f["horizon"] == min(7, int(f["horizon"].max()))]
@@ -234,7 +252,12 @@ def forecast(port: str) -> dict:
                           "direction": direction}
     card = s.models.get("queue_forecast", {})
     if card:
-        out["accuracy"] = card.get("serving_accuracy", {})
+        # the gate decides per port-size group; show the backtest of the group this port is in
+        accuracy = card.get("serving_accuracy", {})
+        group = str(f["size_group"].iloc[0]) if "size_group" in f.columns else None
+        out["accuracy"] = accuracy.get(group, accuracy) if group else accuracy
+        if group:
+            out["size_group"] = group
     return out
 
 
@@ -324,7 +347,7 @@ def anomalies(port: str | None = None, since: date | None = None, limit: int = 5
     s = _current()
     a = s.anomalies
     if a.empty:
-        return {"count": 0, "items": [], "available": False}
+        return {"count": 0, "items": [], "available": False, "freshness": _freshness(s)}
     if port:
         a = a[a["port"] == _port_row(s, port)["name"]]
     if since:
@@ -336,7 +359,7 @@ def anomalies(port: str | None = None, since: date | None = None, limit: int = 5
          "explanation": r.explanation, "event": r.event if isinstance(r.event, str) else None}
         for r in a.itertuples()
     ]
-    return {"count": len(items), "items": items, "available": True}
+    return {"count": len(items), "items": items, "available": True, "freshness": _freshness(s)}
 
 
 def compare(ports: list[str]) -> dict:
@@ -369,9 +392,11 @@ def rank(region: str | None = None, metric: str = "waiting", n: int = 10, ascend
         metric = "waiting"
     usable = [p for p in listed if p.get(metric) is not None]
     usable.sort(key=lambda p: p[metric], reverse=not ascending)
-    return {"metric": metric, "region": region, "as_of": _current().as_of.isoformat(),
+    s = _current()
+    return {"metric": metric, "region": region, "as_of": s.as_of.isoformat(),
             "ports": [{"port": p["port"], metric: p[metric], "waiting": p["waiting"], "status": p["status"]}
-                      for p in usable[: max(1, min(n, 50))]]}
+                      for p in usable[: max(1, min(n, 50))]],
+            "freshness": _freshness(s)}
 
 
 def models() -> dict:
@@ -382,14 +407,15 @@ def validation() -> dict:
     s = _current()
     v = s.validation
     if v.empty:
-        return {"available": False, "series": []}
+        return {"available": False, "series": [], "freshness": _freshness(s)}
     cols = [c for c in v.columns if c in {"date", "port", "segment", "bts_awaiting_berth", "waiting_cargo_mean",
                                           "waiting_large_cargo_mean", "waiting_container_mean"}]
     out = v[cols].sort_values(["port", "date"])
     series = [{k: (val.isoformat() if isinstance(val, date) else _num(val) if isinstance(val, float) else val)
                for k, val in rec.items()} for rec in out.to_dict("records")]
     card = s.models.get("labels", {})
-    return {"available": True, "series": series, "agreement": card.get("agreement", [])}
+    return {"available": True, "series": series, "agreement": card.get("agreement", []),
+            "freshness": _freshness(s)}
 
 
 def explain(topic: str) -> dict:

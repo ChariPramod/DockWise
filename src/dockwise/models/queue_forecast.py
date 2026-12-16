@@ -74,9 +74,13 @@ HORIZONS = tuple(range(1, 15))
 ALPHA = 0.2  # 80% intervals
 CALIBRATION_DAYS = 91
 REFIT_EVERY_DAYS = 91
+MIN_TEST_DAYS = 28  # a last refit window shorter than this is folded into the one before
 TEST_START = date(2025, 7, 1)
 MIN_TRAIN_ORIGINS = 45
 GATE_MIN_PORTS = 10
+LARGE_QUEUE_SHIPS = 3.0  # a port whose normal queue (trailing-year median) is at least this is gated apart
+SIZE_GROUPS = ("normal queue under 3 ships", "normal queue of 3 or more")
+DECIDE_ON_REFITS = 3  # the served mix is also scored on refit windows after the ones it was decided on
 BASELINES = ("persistence", "seasonal_naive", "mean7", "ar1", "queue_balance")
 DECAY_BASELINES = ("ar1", "queue_balance")  # today's gap to the 28-day mean shrinks by a factor phi a day
 MIN_WAITS = 20  # finished waits a port needs for its own queue_balance rate; fewer get the pooled rate
@@ -344,11 +348,9 @@ def backtest(panel: pd.DataFrame, candidate: str | None = None) -> tuple[pd.Data
     else:
         selection = pd.DataFrame()
     cols, params, anchor = CANDIDATES[candidate]
-    cutoffs = []
-    c = start
-    while c <= last:
-        cutoffs.append(c)
-        c += timedelta(days=REFIT_EVERY_DAYS)
+    cutoffs = [start]
+    while cutoffs[-1] + timedelta(days=REFIT_EVERY_DAYS + MIN_TEST_DAYS) <= last:
+        cutoffs.append(cutoffs[-1] + timedelta(days=REFIT_EVERY_DAYS))
     out = []
     for i, cutoff in enumerate(cutoffs):
         end = cutoffs[i + 1] if i + 1 < len(cutoffs) else last + timedelta(days=1)
@@ -406,7 +408,6 @@ def score(bt: pd.DataFrame, n_boot: int = 500) -> pd.DataFrame:
         per_port = d.assign(e_m=err_model, e_b=err_best).groupby("port")[["e_m", "e_b"]].mean()
         won = int((per_port["e_m"] < per_port["e_b"]).sum())
         skill_best = 1.0 - err_model.mean() / max(err_best.mean(), 1e-9)
-        gate = bool(lo_b > 0 and won >= min(GATE_MIN_PORTS, len(per_port)))
         rows.append({
             "horizon": int(h),
             "n": len(d),
@@ -431,16 +432,159 @@ def score(bt: pd.DataFrame, n_boot: int = 500) -> pd.DataFrame:
             "width_best": float((d[f"{best}_hi"] - d[f"{best}_lo"]).mean()),
             "pinball_model": _pinball3(y, d["p10"], d["p50"], d["p90"]),
             "pinball_best": _pinball3(y, d[f"{best}_lo"], d[best], d[f"{best}_hi"]),
-            "gate_passed": gate,
-            "served": "model" if gate else best,
         })
     return pd.DataFrame(rows)
+
+
+# ── the gate ──────────────────────────────────────────────────────────────────
+
+
+def size_group(normal_p50: pd.Series) -> np.ndarray:
+    big = pd.Series(normal_p50).fillna(0).to_numpy(dtype=float) >= LARGE_QUEUE_SHIPS
+    return np.where(big, SIZE_GROUPS[1], SIZE_GROUPS[0])
+
+
+def _interval_loss(y, lo, hi) -> np.ndarray:
+    """Per forecast, the pinball loss of the 10th and the 90th percentile (lower is better)."""
+    y, lo, hi = (np.asarray(v, dtype=float) for v in (y, lo, hi))
+    d_lo, d_hi = y - lo, y - hi
+    return np.maximum(0.1 * d_lo, -0.9 * d_lo) + np.maximum(0.9 * d_hi, -0.1 * d_hi)
+
+
+def _skill(v: np.ndarray) -> float:
+    return 1.0 - v[:, 0].mean() / max(v[:, 1].mean(), 1e-9)
+
+
+def label(median: str, interval: str) -> str:
+    """How a served forecast is named: the model, a baseline, or a baseline with the model's interval."""
+    if median == "model":
+        return VERSION
+    return f"baseline:{median}" + (f" with {VERSION} interval" if interval == "model" else "")
+
+
+def decide(bt: pd.DataFrame, n_boot: int = 500) -> pd.DataFrame:
+    """The gate, per horizon and port-size group: which median and which interval are served.
+
+    Median: the model's when its MAE skill against the group's best baseline has a
+    95% CI above zero and it beats that baseline at GATE_MIN_PORTS of the group's
+    ports (all of them, if fewer); otherwise the baseline's. Interval: with the
+    model's median, the model's own. With a baseline's median, the model's interval
+    stretched to contain that median, when its interval loss (pinball at p10 and p90)
+    beats the baseline's own interval with a 95% CI above zero; otherwise the
+    baseline's interval. Every CI resamples whole forecast origins.
+    """
+    rows = []
+    framed = bt.assign(group=size_group(bt["normal_p50"]))
+    for (h, g), d in framed.groupby(["horizon", "group"]):
+        y = d["y"].to_numpy()
+        clusters = pd.to_datetime(d["origin"]).to_numpy()
+        maes = {name: metrics.mae(y, d[name].to_numpy()) for name in BASELINES}
+        best = min(maes, key=maes.get)
+        errs = np.column_stack([np.abs(y - d["p50"].to_numpy()), np.abs(y - d[best].to_numpy())])
+        lo, hi = metrics.cluster_bootstrap_ci(errs, clusters, _skill, n_boot=n_boot)
+        per_port = pd.DataFrame(errs, columns=["m", "b"], index=d.index).groupby(d["port"]).mean()
+        won = int((per_port["m"] < per_port["b"]).sum())
+        model_median = bool(lo > 0 and won >= min(GATE_MIN_PORTS, len(per_port)))
+        row = {"horizon": int(h), "group": g, "ports": len(per_port), "n": len(d), "best_baseline": best,
+               "mae_model": errs[:, 0].mean(), "mae_best": errs[:, 1].mean(), "skill": _skill(errs),
+               "skill_lo": lo, "skill_hi": hi, "ports_won": won, "median": "model" if model_median else best,
+               "interval": "model", "interval_gain": np.nan, "interval_gain_lo": np.nan, "interval_gain_hi": np.nan}
+        if not model_median:
+            mid = d[best].to_numpy()
+            losses = np.column_stack([
+                _interval_loss(y, np.minimum(d["p10"].to_numpy(), mid), np.maximum(d["p90"].to_numpy(), mid)),
+                _interval_loss(y, d[f"{best}_lo"], d[f"{best}_hi"]),
+            ])
+            ilo, ihi = metrics.cluster_bootstrap_ci(losses, clusters, _skill, n_boot=n_boot)
+            row.update(interval="model" if ilo > 0 else "baseline", interval_gain=_skill(losses),
+                       interval_gain_lo=ilo, interval_gain_hi=ihi)
+        row["label"] = label(row["median"], row["interval"])
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def served_columns(frame: pd.DataFrame, decisions: pd.DataFrame, base: pd.DataFrame | None = None,
+                   bands: dict | None = None) -> pd.DataFrame:
+    """The p10, p50 and p90 served for each forecast under `decisions`, and the label.
+
+    `frame` holds the model's p10/p50/p90, `horizon` and `normal_p50`. Baseline
+    medians and intervals come from `frame` itself (a backtest, which carries them)
+    or, for live forecasts, from `base` (baseline points) and `bands`.
+    """
+    key = pd.MultiIndex.from_arrays([frame["horizon"].astype(int), size_group(frame["normal_p50"])])
+    cols = ["median", "interval", "label"]
+    dec = decisions.set_index(["horizon", "group"])[cols].reindex(key).to_numpy(dtype=object)
+    missing = pd.isna(dec[:, 0])
+    if missing.any():  # a group the backtest never saw at this horizon: use the horizon's other group
+        other = decisions.drop_duplicates("horizon").set_index("horizon")[cols]
+        dec[missing] = other.reindex(frame["horizon"].astype(int).to_numpy()).to_numpy(dtype=object)[missing]
+    if pd.isna(dec[:, 0]).any():
+        raise ValueError("no gate decision for some horizons")
+    med, itv = dec[:, 0], dec[:, 1]
+    p50 = frame["p50"].to_numpy(dtype=float).copy()
+    lo, hi = frame["p10"].to_numpy(dtype=float).copy(), frame["p90"].to_numpy(dtype=float).copy()
+    for name in BASELINES:
+        sel = med == name
+        if not sel.any():
+            continue
+        if base is None:
+            mid, b_lo, b_hi = (frame[c].to_numpy(dtype=float) for c in (name, f"{name}_lo", f"{name}_hi"))
+        else:
+            mid = base[name].to_numpy(dtype=float)
+            b_lo, b_hi = baseline_interval(base[name], frame["horizon"], bands, name)
+        p50[sel] = mid[sel]
+        own = sel & (itv == "baseline")
+        lo[own], hi[own] = np.asarray(b_lo)[own], np.asarray(b_hi)[own]
+        stretched = sel & (itv == "model")
+        lo[stretched] = np.minimum(lo[stretched], p50[stretched])
+        hi[stretched] = np.maximum(hi[stretched], p50[stretched])
+    return pd.DataFrame({"served_p10": lo, "served_p50": p50, "served_p90": hi,
+                         "served_label": dec[:, 2], "size_group": key.get_level_values(1)},
+                        index=frame.index)
+
+
+def served_score(bt: pd.DataFrame, n_boot: int = 500) -> tuple[pd.DataFrame, dict]:
+    """The served mix, scored on refit windows it was not decided on.
+
+    The gate is decided on the first DECIDE_ON_REFITS refit windows, and what it
+    would then have served is scored on the later windows against their single
+    best baseline. (What is actually served is decided on the whole backtest.)
+    """
+    cutoffs = sorted(bt["cutoff"].unique())
+    if len(cutoffs) <= DECIDE_ON_REFITS:
+        return pd.DataFrame(), {}
+    early = bt[bt["cutoff"].isin(cutoffs[:DECIDE_ON_REFITS])]
+    late = bt[bt["cutoff"].isin(cutoffs[DECIDE_ON_REFITS:])]
+    late = late.join(served_columns(late, decide(early, n_boot=n_boot)))
+    rows = []
+    for h, d in late.groupby("horizon"):
+        y = d["y"].to_numpy()
+        clusters = pd.to_datetime(d["origin"]).to_numpy()
+        maes = {name: metrics.mae(y, d[name].to_numpy()) for name in BASELINES}
+        best = min(maes, key=maes.get)
+        errs = np.column_stack([np.abs(y - d["served_p50"].to_numpy()), np.abs(y - d[best].to_numpy())])
+        losses = np.column_stack([_interval_loss(y, d["served_p10"], d["served_p90"]),
+                                  _interval_loss(y, d[f"{best}_lo"], d[f"{best}_hi"])])
+        lo, hi = metrics.cluster_bootstrap_ci(errs, clusters, _skill, n_boot=n_boot)
+        ilo, ihi = metrics.cluster_bootstrap_ci(losses, clusters, _skill, n_boot=n_boot)
+        rows.append({
+            "horizon": int(h), "n": len(d), "best_baseline": best, "mae_served": errs[:, 0].mean(),
+            "mae_best": errs[:, 1].mean(), "skill": _skill(errs), "skill_lo": lo, "skill_hi": hi,
+            "coverage_served": metrics.coverage(y, d["served_p10"].to_numpy(), d["served_p90"].to_numpy()),
+            "width_served": float((d["served_p90"] - d["served_p10"]).mean()),
+            "coverage_best": metrics.coverage(y, d[f"{best}_lo"].to_numpy(), d[f"{best}_hi"].to_numpy()),
+            "width_best": float((d[f"{best}_hi"] - d[f"{best}_lo"]).mean()),
+            "interval_gain": _skill(losses), "interval_gain_lo": ilo, "interval_gain_hi": ihi,
+        })
+    period = {"decided_on_origins": [min(early["origin"]).isoformat(), max(early["origin"]).isoformat()],
+              "scored_on_origins": [min(late["origin"]).isoformat(), max(late["origin"]).isoformat()]}
+    return pd.DataFrame(rows), period
 
 
 def by_port_size(bt: pd.DataFrame, horizon: int = 7) -> pd.DataFrame:
     """MAE at one horizon for ports that normally have a queue and ports that normally do not."""
     d = bt[bt["horizon"] == horizon].copy()
-    d["group"] = np.where(d["normal_p50"].fillna(0) >= 3, "normal queue >= 3 ships", "normal queue < 3 ships")
+    d["group"] = size_group(d["normal_p50"])
     out = []
     for g, part in d.groupby("group"):
         y = part["y"].to_numpy()
@@ -456,8 +600,8 @@ def by_port_size(bt: pd.DataFrame, horizon: int = 7) -> pd.DataFrame:
 # ── serving ───────────────────────────────────────────────────────────────────
 
 
-def forecast_latest(panel: pd.DataFrame, served: dict[int, str], candidate: str) -> pd.DataFrame:
-    """Forecasts issued at the last day of the panel, using per horizon what the gate chose."""
+def forecast_latest(panel: pd.DataFrame, decisions: pd.DataFrame, candidate: str) -> pd.DataFrame:
+    """Forecasts issued at the last day of the panel, served per horizon and port-size group as the gate chose."""
     rows = build_rows(panel)
     days = sorted(panel["date"].unique())
     as_of = days[-1]
@@ -471,17 +615,12 @@ def forecast_latest(panel: pd.DataFrame, served: dict[int, str], candidate: str)
     bands = residual_bands(cal, baseline_points(cal, rates))
     pred = model.predict(origin)
     base = baseline_points(origin, rates)
+    frame = origin[["horizon", "normal_p50"]].copy()
+    frame[["p10", "p50", "p90"]] = pred[["p10", "p50", "p90"]].to_numpy()
+    chosen = served_columns(frame, decisions, base=base, bands=bands)
     out = origin[["port", "origin", "horizon", "target_date"]].rename(columns={"target_date": "date"}).copy()
-    out[["p10", "p50", "p90"]] = pred[["p10", "p50", "p90"]].to_numpy()
-    out["model"] = VERSION
-    for h, choice in served.items():
-        if choice == "model":
-            continue
-        sel = out["horizon"] == h
-        lo, hi = baseline_interval(base.loc[sel, choice], origin.loc[sel, "horizon"], bands, choice)
-        out.loc[sel, "p50"] = base.loc[sel, choice].to_numpy()
-        out.loc[sel, "p10"], out.loc[sel, "p90"] = lo, hi
-        out.loc[sel, "model"] = f"baseline:{choice}"
+    out["p10"], out["p50"], out["p90"] = chosen["served_p10"], chosen["served_p50"], chosen["served_p90"]
+    out["model"], out["size_group"] = chosen["served_label"], chosen["size_group"]
     return out.reset_index(drop=True)
 
 
@@ -545,19 +684,38 @@ def _decay_summary(rates: pd.DataFrame) -> dict:
     }
 
 
-def _summary_sentence(table: pd.DataFrame, period: tuple[date, date]) -> str:
+def _served_spans(decisions: pd.DataFrame, group: str) -> str:
+    part = decisions[decisions["group"] == group].sort_values("horizon")
+    runs: list[list] = []
+    for h, lab in zip(part["horizon"], part["label"], strict=True):
+        if runs and runs[-1][0] == lab and runs[-1][2] == h - 1:
+            runs[-1][2] = int(h)
+        else:
+            runs.append([lab, int(h), int(h)])
+    return "; ".join(f"{lab} (day {a})" if a == b else f"{lab} (days {a}-{b})" for lab, a, b in runs)
+
+
+def _summary_sentence(table: pd.DataFrame, decisions: pd.DataFrame, honest: pd.DataFrame,
+                      period: tuple[date, date]) -> str:
     at = table.set_index("horizon")
     h = 7 if 7 in at.index else int(at.index.max())
     r = at.loc[h]
-    served = sorted(int(x) for x in at.index[at["served"] == "model"])
-    span = f"{served[0]}-{served[-1]} days" if served else "no horizon"
-    return (
-        f"Backtest {period[0]} to {period[1]}: at {h} days the median forecast is off by {r['mae_model']:.2f} "
+    text = (
+        f"Backtest {period[0]} to {period[1]}: at {h} days the model's median is off by {r['mae_model']:.2f} "
         f"ships on average against {r[f'mae_{r.best_baseline}']:.2f} for the best simple rule "
-        f"({r.best_baseline}), skill {100 * r.skill_vs_best:.0f}% (95% CI {100 * r.skill_vs_best_lo:.0f} to "
-        f"{100 * r.skill_vs_best_hi:.0f}%); 80% intervals held the actual value {100 * r.coverage:.0f}% of the "
-        f"time. The model is served at {span}; other horizons use the best simple rule."
+        f"({r.best_baseline}), skill {100 * r.skill_vs_best:.1f}% (95% CI {100 * r.skill_vs_best_lo:.1f} to "
+        f"{100 * r.skill_vs_best_hi:.1f}%). Served: "
+        + "; ".join(f"{g}: {_served_spans(decisions, g)}" for g in SIZE_GROUPS
+                    if (decisions["group"] == g).any()) + "."
     )
+    if len(honest) and h in set(honest["horizon"]):
+        o = honest.set_index("horizon").loc[h]
+        text += (f" Scored on later refit windows than it was decided on, the served forecast's {h}-day MAE is "
+                 f"{o['mae_served']:.2f} against {o['mae_best']:.2f} for {o['best_baseline']}, and its 80% "
+                 f"intervals held {100 * o['coverage_served']:.0f}% of actual values at a mean width of "
+                 f"{o['width_served']:.1f} ships ({o['best_baseline']}: {100 * o['coverage_best']:.0f}%, "
+                 f"{o['width_best']:.1f}).")
+    return text
 
 
 def run(panel: pd.DataFrame | None = None, n_boot: int = 500) -> Path:
@@ -568,8 +726,9 @@ def run(panel: pd.DataFrame | None = None, n_boot: int = 500) -> Path:
     bt.to_parquet(out_dir / "backtest.parquet", index=False)
     table = score(bt, n_boot=n_boot)
     sizes = by_port_size(bt)
-    served = {int(r.horizon): r.served for r in table.itertuples()}
-    latest = forecast_latest(panel, served, candidate)
+    decisions = decide(bt, n_boot=n_boot)
+    honest, honest_period = served_score(bt, n_boot=n_boot)
+    latest = forecast_latest(panel, decisions, candidate)
     latest.to_parquet(out_dir / "forecast_latest.parquet", index=False)
     period = (min(bt["origin"]), max(bt["target_date"]))
     rates = decay_rates(panel)
@@ -579,7 +738,11 @@ def run(panel: pd.DataFrame | None = None, n_boot: int = 500) -> Path:
         f"## Model selection (validation window before the test period)\n\n"
         f"{common.md_table(selection) if len(selection) else 'skipped'}\n\nUsed: `{candidate}`.\n\n"
         f"## By horizon\n\n{common.md_table(table)}\n\n## By port size, 7 days ahead\n\n"
-        f"{common.md_table(sizes)}\n\n"
+        f"{common.md_table(sizes)}\n\n## The gate, per horizon and port-size group\n\n"
+        f"{common.md_table(decisions)}\n\n## What the gate serves, scored on later refit windows\n\n"
+        f"Decided on origins {' to '.join(honest_period.get('decided_on_origins', []))}, scored on "
+        f"{' to '.join(honest_period.get('scored_on_origins', []))}.\n\n"
+        f"{common.md_table(honest) if len(honest) else 'too few refit windows'}\n\n"
         f"## Decay rates: implied by wait lengths, and fitted to the queue\n\n"
         f"Daily factor by which a gap to the 28-day mean shrinks, for ports with at least one ship "
         f"waiting on an average day, on the served model's training days: `phi_turnover` from the mean "
@@ -605,15 +768,24 @@ def run(panel: pd.DataFrame | None = None, n_boot: int = 500) -> Path:
         "by_horizon": table.to_dict("records"),
         "by_port_size_7d": sizes.to_dict("records"),
         "decay_rates": {"summary": _decay_summary(rates), "by_port": rates.to_dict("records")},
-        "gate": {"rule": "serve the model at a horizon if skill vs the best baseline has a 95% CI above 0 and "
-                         f"it wins on at least {GATE_MIN_PORTS} ports", "served": served},
-        "serving_accuracy": {
-            str(int(r.horizon)): {"mae": r.mae_model, "baseline": r.best_baseline,
-                                  "baseline_mae": getattr(r, f"mae_{r.best_baseline}"),
-                                  "skill": r.skill_vs_best, "coverage_80": r.coverage, "served": r.served}
-            for r in table.itertuples()
+        "gate": {
+            "rule": (f"per horizon and port-size group (normal queue under or at least {LARGE_QUEUE_SHIPS:g} "
+                     f"ships): serve the model's median if its MAE skill against the group's best baseline has "
+                     f"a 95% CI above 0 and it wins at {GATE_MIN_PORTS} of the group's ports; with a baseline's "
+                     f"median, serve the model's interval if its p10/p90 pinball loss beats the baseline's "
+                     f"interval with a 95% CI above 0"),
+            "served": {g: {str(int(r.horizon)): r.label for r in part.itertuples()}
+                       for g, part in decisions.groupby("group")},
+            "decisions": decisions.to_dict("records"),
         },
-        "summary": _summary_sentence(table, period),
+        "served_out_of_sample": {**honest_period, "by_horizon": honest.to_dict("records")},
+        "serving_accuracy": {
+            g: {str(int(r.horizon)): {"served": r.label, "baseline": r.best_baseline, "mae_model": r.mae_model,
+                                      "mae_baseline": r.mae_best, "skill": r.skill, "ports": r.ports}
+                for r in part.itertuples()}
+            for g, part in decisions.groupby("group")
+        },
+        "summary": _summary_sentence(table, decisions, honest, period),
         "caveats": [
             "Forecasts are issued from data up to the origin day; in production that requires the live AIS feed.",
             "Labels are AIS-derived counts of all cargo ships and tankers waiting, not container ships only.",
