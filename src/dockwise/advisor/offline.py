@@ -74,7 +74,7 @@ def status(port: str) -> Drafted:
     ]
     if r.get("status"):
         parts.append(
-            f"That is {r['status']} for this port: over the previous year the median was "
+            f"That is {r['status']} for this port: over the past year the median was "
             f"{_fmt(n['waiting_median'])} waiting and the 90th percentile {_fmt(n['waiting_p90'])}."
         )
     if r.get("change_vs_prior_7d") is not None:

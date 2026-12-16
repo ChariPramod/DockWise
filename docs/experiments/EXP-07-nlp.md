@@ -171,8 +171,9 @@ will show whether the difference is real.
 
 Full output: [results/EXP-07-run3-v2-blind.md](results/EXP-07-run3-v2-blind.md).
 The second test set was run once, on the final snapshot. No code, alias or
-training example was changed with it in view, and nothing has been changed
-since. **These are the numbers to quote for questions nobody tuned on.**
+training example was changed with it in view. Since then only the wording of
+one template sentence has changed ("previous year" to "past year"), which no
+check scores. **These are the numbers to quote for questions nobody tuned on.**
 
 | | Run 1 (v1, blind) | Run 3 (v2, blind) |
 |---|---|---|

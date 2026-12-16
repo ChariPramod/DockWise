@@ -179,7 +179,7 @@ function OverviewBody({ data, region, onRegionChange }: { data: PortsResponse; r
       <Panel
         title="Map"
         dataDate={data.as_of}
-        description="Shape and colour show each port's status against its own previous year; size shows ships waiting. Select a marker for figures."
+        description="Shape and colour show each port's status against its own past year; size shows ships waiting. Select a marker for figures."
       >
         <PortMap key={selected || 'all'} ports={shown} fitToPorts={selected !== ''} tableId="ports-table" />
       </Panel>
@@ -209,7 +209,7 @@ export default function OverviewPage() {
         <h1>Ships waiting at US ports</h1>
         <p className="lede">
           Cargo ships and tankers waiting at anchor for a berth, and ships at berth, at each monitored US seaport on the data date.
-          Status compares each port with its own previous year.
+          Status compares each port with its own past year.
         </p>
       </header>
       <QueryView query={ports} loadingLabel="Loading monitored ports" errorTitle="Port figures could not be loaded">

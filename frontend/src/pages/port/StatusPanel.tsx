@@ -29,7 +29,7 @@ export function StatusPanel({ port }: { port: PortStatusResponse }) {
           <span className="stat-value">
             <StatusBadge status={port.status} monitored={port.monitored} large />
           </span>
-          <span className="stat-sub">against this port's previous year</span>
+          <span className="stat-sub">against this port's past year</span>
         </li>
       </ul>
       <p className="status-explainer">{meta.description}</p>

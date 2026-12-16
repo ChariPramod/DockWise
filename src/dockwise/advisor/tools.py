@@ -29,7 +29,7 @@ SPECS: list[dict[str, Any]] = [
     {
         "name": "get_port_status",
         "description": "Latest daily figures for one port: ships waiting and at berth on the data date, "
-                       "status against the port's previous year, 7-day average and change, recent anomalies.",
+                       "status against the port's past year, 7-day average and change, recent anomalies.",
         "input_schema": {"type": "object", "properties": {"port": PORT_ARG}, "required": ["port"],
                          "additionalProperties": False},
     },
