@@ -38,7 +38,7 @@ const STATUS: Record<StatusKey, StatusMeta> = {
   normal: {
     key: 'normal',
     label: 'Normal',
-    description: "Ships waiting are below this port's 75th percentile for the previous 365 days (or under 1 ship).",
+    description: "Ships waiting are below this port's 75th percentile for the last 365 days (or under 1 ship).",
     color: '#1757ac',
     shape: 'circle',
     rank: 0,
@@ -46,7 +46,7 @@ const STATUS: Record<StatusKey, StatusMeta> = {
   elevated: {
     key: 'elevated',
     label: 'Elevated',
-    description: "Ships waiting are at or above this port's 75th percentile for the previous 365 days (and at least 1 ship).",
+    description: "Ships waiting are at or above this port's 75th percentile for the last 365 days (and at least 1 ship).",
     color: '#f2a600',
     shape: 'triangle',
     rank: 1,
@@ -54,7 +54,7 @@ const STATUS: Record<StatusKey, StatusMeta> = {
   high: {
     key: 'high',
     label: 'High',
-    description: "Ships waiting are at or above this port's 90th percentile for the previous 365 days (and at least 2 ships).",
+    description: "Ships waiting are at or above this port's 90th percentile for the last 365 days (and at least 2 ships).",
     color: '#dc3c3d',
     shape: 'diamond',
     rank: 2,

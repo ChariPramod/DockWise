@@ -1,12 +1,21 @@
 # DockWise v3: audit, evidence and plan
 
-Written 10 December 2026 on branch `v3-foundation` of the fork. Nothing on this
-branch has been committed or pushed yet.
+Written 10 December 2026 and brought up to date on 15 December 2026. The work is
+on the `v3` branch of a local repository with no remote. It is committed, but
+nothing has been pushed, deployed or made public, and nothing will be until
+the owner approves it (section 12).
 
-Every number below marked *measured* was produced by code in this branch and can
-be reproduced with the commands in [Appendix A](#appendix-a-reproduce-everything).
-Hosting prices and third-party terms were researched this week and should be
-re-checked before money is committed.
+Sections 2 to 4 are the audit of v2 as written on 10 December. Sections 5 to 11
+describe v3 as it is now. Where a measurement changed the plan, the section
+says what changed and why. The design in detail is in
+[ARCHITECTURE.md](ARCHITECTURE.md), the measurements in
+[experiments/](experiments/README.md), and what was taken from the six
+research notes in [RESEARCH.md](RESEARCH.md).
+
+Every number below marked *measured* was produced by code in this repository and
+can be reproduced with the commands in [Appendix A](#appendix-a-reproduce-everything).
+Hosting prices and third-party terms were researched in December 2026 and should
+be re-checked before money is committed.
 
 ---
 
@@ -26,20 +35,41 @@ re-checked before money is committed.
    at the error that pure chance would leave. There is no daily signal left to
    find, at any port.
 5. **Real congestion can be measured, for free.** From NOAA's public AIS archive
-   I built a pipeline that counts ships waiting at each US port. It tracks the
-   official US DOT queue count with a correlation of **0.95 at Los Angeles-Long
-   Beach** (while that queue was visible from shore) and **0.985 at Savannah**
-   over 20 months, and **0.97 at Savannah on 2024-2025 days held back** until
-   every threshold was fixed (*measured*).
-6. **The live vessel feed is about to disappear.** aisstream.io, which powers
-   the live map, has announced it shuts down on **31 December 2026** and has
-   stopped issuing keys. A replacement must be wired in this month.
+   v3 counts the ships waiting at each US port, hour by hour. On 131 dates from
+   January 2024 to September 2026 that played no part in setting any rule, its
+   count of container ships awaiting a berth tracks the official US DOT
+   national count with a correlation of **0.94**, and Savannah's with **0.95**
+   (*measured*, [EXP-01](experiments/EXP-01-label-validation.md)).
+6. **The live vessel feed is about to disappear.** aisstream.io, which feeds
+   v2's live map, has stopped issuing keys, and Open Waters, the likeliest
+   replacement, reports that it closes on **31 December 2026** (aisstream's own
+   site shows no date). The replacement needs an account in the owner's name,
+   and its US coverage after that date leans on AISHub, whose new terms forbid
+   passing raw positions on (section 6).
 7. **Recommendation.** Change the target from "arrivals vs forecast" to "ships
-   waiting and hours waited", keep PortWatch as demand context, serve
-   precomputed results from Postgres with history in Parquet, and run it on the
-   Google Cloud footprint the project already has for roughly $0-5 a month.
+   waiting and hours waited", keep PortWatch for the port list and its
+   disruption records, serve precomputed results from one Parquet snapshot (no
+   database is needed at this size), and run it on the Google Cloud footprint
+   the project already has for roughly $0-5 a month.
 
-What is already built on this branch is listed in [section 11](#11-roadmap).
+**Where v3 stands on 15 December** (details in [section 11](#11-roadmap)):
+
+* **Labels:** every day from 1 January 2024 to 30 September 2026 is built, for
+  77 monitored ports, plus 61 sampled days from 2021-2023 for the comparison
+  with the official counts. About 260 GB of NOAA files were downloaded and
+  reduced to about 10 MB a day.
+* **Models**, each served only where it beats a simple rule, and each with an
+  experiment write-up: the queue 1 to 14 days ahead
+  ([EXP-03](experiments/EXP-03-queue-forecast.md)), the wait of a ship arriving
+  tomorrow ([EXP-04](experiments/EXP-04-wait-time.md)), the remaining wait of a
+  ship already waiting ([EXP-08](experiments/EXP-08-remaining-wait.md)) and
+  unusual-day flags (EXP-05, waiting for an independent event list).
+* **Serving:** one frozen snapshot, a read-only API, a React frontend, and an
+  advisor that answers from tool calls and checks every number it writes
+  ([EXP-07](experiments/EXP-07-nlp.md)). It runs on a laptop; no language
+  model is called unless one is configured.
+* **Waiting on the owner:** the live-feed account, the cloud, approval to push
+  and publish, and whether to pay for a language model (section 12).
 
 ---
 
@@ -201,11 +231,16 @@ For each port and day:
 
 | Metric | Meaning |
 |---|---|
-| `waiting_mean`, `waiting_max` | average and peak number of cargo ships and tankers waiting |
-| `waiting_cargo_mean`, `waiting_large_cargo_mean`, `waiting_tanker_mean` | the same by class (large = 200 m and over, the nearest free proxy for container ships) |
+| `waiting_mean`, `waiting_max` | average and peak number of cargo ships and tankers waiting: the headline number |
+| `waiting_cargo_mean`, `waiting_large_cargo_mean`, `waiting_tanker_mean` | the same by class (large = 200 m and over) |
+| `waiting_container_mean` | ships tagged as container ships by the docks they use: the like-for-like count for the official series |
 | `at_berth_mean` | ships alongside |
 | `queue_share` | waiting / (waiting + at berth) |
 | `berth_arrivals`, `wait_hours_mean`, `wait_hours_p90` | ships that got a berth that day and how long they had waited |
+| `hours_observed` | hours of the day the feed covered, a coverage check |
+
+The full list of columns is in
+[ARCHITECTURE.md](ARCHITECTURE.md#port-day-panel).
 
 ### 5.2 How it is measured
 
@@ -226,108 +261,244 @@ distance squared. "Nearest port" is wrong in exactly the important case: the
 container ships drifting off Los Angeles in 2021 were nearer to the El Segundo
 oil terminal.
 
+Three rules were added once the first results were in:
+
+* **Container ships are tagged by the docks they use.** AIS types 70-79 lump
+  all cargo ships together, and the dock list's own purpose text is stale.
+  A dock is a container dock when ships named for container lines (MSC,
+  MAERSK, COSCO and so on) make up enough of its berth hours; a ship is a
+  container ship when enough of its berth hours are at such docks. The two
+  thresholds are chosen at every build by a written rule: the most named
+  liners found in cross-fitting, with at most 1% of named car carriers and
+  bulkers tagged. On the full build that finds 94% of held-out liner ships,
+  tags 0.4% of the others, and tags 2,708 ships, 1,091 of them with no brand
+  in their name.
+* **Hours the feed missed do not count as empty.** On 16 days NOAA's file is
+  missing part of the day (on 4 June 2026 only the first 14 hours are
+  complete, and the port counts were about 57% of normal). An hour counts only
+  if it holds at least half as many ships as the median hour of the block of
+  31 built days it is processed with, and the daily means divide by the hours
+  that count.
+* **Waits are charged to the port that is known when the question is asked.**
+  A quarter of the waits that end at a berth end at a different port from
+  the one their anchorage was charged to (Port Aransas for Corpus Christi,
+  Sabine Pass for Beaumont, Galveston for Houston). The wait of a ship
+  arriving tomorrow is charged to the port where it then berthed, because
+  the asker names the destination. The remaining wait of a ship already at
+  anchor is charged to its anchorage's port, because its berth is not known
+  yet ([EXP-08](experiments/EXP-08-remaining-wait.md)).
+
 ### 5.3 Does it measure the right thing?
 
-The US DOT Bureau of Transportation Statistics publishes "containerships
-awaiting berth" for LA-LB and Savannah, counted by the local marine exchanges.
-It is the only independent measurement of this quantity.
+The US DOT Bureau of Transportation Statistics publishes weekly counts of
+container ships awaiting a berth (at LA-LB, at Savannah, at other ports and in
+total) and of container ships anchored off each coast. They are the only
+independent measurement of this quantity. All seven series are compared with
+the AIS count of container ships
+([EXP-01](experiments/EXP-01-label-validation.md)).
 
 ![AIS-derived queue against the official count](img/queue_validation.png)
 
-| Port and period | Days compared | Official mean | This pipeline | Correlation | Mean gap |
-|---|---|---|---|---|---|
-| LA-LB, July to mid-November 2021 | 20 | 57.7 | 61.0 | **0.953** | 5.5 ships |
-| Savannah, July 2021 to March 2023 | 56 | 17.0 | 18.6 | **0.985** | 2.2 ships |
-| LA-LB after 16 November 2021 | 36 | 30.8 | 15.9 | 0.651 | 18.9 ships |
-| **Held out:** Savannah, October 2024 to March 2025 | 11 | 9.5 | 11.7 | **0.969** | 2.3 ships |
-| **Held out:** LA-LB, October 2024 to March 2025 (no queue) | 11 | 0.7 | 3.8 | not meaningful | 3.2 ships |
+**Held out: 131 dates, 2 January 2024 to 22 September 2026.** No rule or
+threshold was set on these dates.
 
-The last two rows are days from 2024-2025 that were downloaded only after every
-threshold was fixed. Savannah's February 2025 spike (official 20) is reproduced
-at 20 large cargo ships. At LA-LB, where the official count was 0-2 throughout,
-the pipeline reads 1-7: a background of bulk carriers and other non-container
-cargo ships at anchor, which the official container-only series does not count.
+| Series | Official mean | AIS container count (bias) | Correlation | Within 2 ships |
+|---|---|---|---|---|
+| All U.S. ports awaiting berth | 14.3 | 16.1 (+1.9) | **0.94** | 47% |
+| LA-LB awaiting berth | 0.9 | 0.9 (0.0) | 0.81 | 100% |
+| Savannah awaiting berth | 4.2 | 4.4 (+0.2) | **0.95** | 97% |
+| Other ports awaiting berth | 9.2 | 10.9 (+1.7) | 0.92 | 52% |
+| East Coast anchored | 10.3 | 11.1 (+0.8) | 0.94 | 67% |
+| Gulf Coast anchored | 2.2 | 2.7 (+0.5) | 0.88 | 94% |
+| West Coast anchored | 1.8 | 2.3 (+0.5) | 0.84 | 93% |
+
+**Tuning period: sampled dates from 27 July 2021 to 31 December 2023**, when
+queues were long. The rules were set while looking at some of these dates.
+
+| Series | Dates | Official mean | AIS container count (bias) | Correlation |
+|---|---|---|---|---|
+| LA-LB, queue near shore (to 15 November 2021) | 20 | 57.7 | 46.7 (−11.0) | 0.94 |
+| LA-LB, queue held offshore (from 16 November 2021) | 36 | 30.8 | 6.3 (−24.5) | 0.58 |
+| Savannah | 56 | 17.0 | 16.7 (−0.3) | **0.99** |
+| East Coast anchored | 53 | 32.8 | 31.6 (−1.2) | 0.99 |
+
+Counting all cargo ships instead of container ships, as the plan first did,
+gives a national correlation of 0.60 on the held-out dates and over-counts by
+about 140 ships, because bulkers and car carriers waiting do not appear in the
+container series. They are still real congestion for the ports they use, so
+the headline queue stays all cargo ships and tankers. The container count is
+the validated measurement and the like-for-like series; both are served.
 
 What should be said plainly about these numbers:
 
 * The rules were first set by inspecting a single day (19 October 2021). The
   60 nm radius was then widened from 40 nm after seeing that Savannah's 2022
-  queue anchored further out than the rule allowed. That one parameter was
-  therefore tuned on the Savannah series; the LA-LB result did not move.
+  queue anchored further out than the rule allowed, so that one parameter was
+  tuned on the Savannah series. Halving or doubling each of the other
+  thresholds moves no series' bias by more than 0.4 ships, except the
+  loitering area ([EXP-06](experiments/EXP-06-label-sensitivity.md)).
 * From 16 November 2021 LA-LB ships were told to wait far offshore. Shore
   receivers cannot see them, so NOAA-based counts fall while the official count
   keeps rising. This is a limit of the source, visible in the figure, and the
-  reason a satellite-capable live feed matters for that one port.
-* The pipeline counts all cargo ships; the official series counts container
-  ships. Levels agree only because at these two ports the queue was almost all
-  container ships.
-* Flow metrics (arrivals, hours waited) are implemented but only checked on
-  nine consecutive days. Berth arrivals are over-counted where ships shift
-  between docks on a river. They need the merge rule in Phase 1 before use.
-* In nine consecutive days, 78% of waits that ended in a berth berthed at the
-  port the attribution rule chose. Most of the rest are shared anchorages
-  (Galveston Bay serving Houston, Texas City and Galveston).
+  reason a satellite-capable feed matters for that kind of queue. Even before
+  that date LA-LB is 11 ships short, most likely because ships in the drift
+  and holding areas that BTS includes are not counted as waiting by the AIS
+  rules (EXP-01 rules out the container tag as the cause).
+* The rule that picks the container-tag thresholds was written down after the
+  full build's LA-LB 2021 count had been seen. EXP-01 says so and shows that
+  it makes the held-out national agreement slightly worse, not better.
+* The over-count at other ports on held-out dates (+1.7 ships) has not been
+  traced.
+* BTS counts at one moment on each date; the AIS counts are daily means.
 
 ### 5.4 Products and scope
 
-| Product | Ports | Source | Status of the evidence |
+| Product | Ports | Source | State on 15 December |
 |---|---|---|---|
-| **Queue monitor**: ships waiting, at berth, hours waited, now and historically | the 25-30 ports and port complexes where queues occur | NOAA AIS for history, a live AIS stream for today, same classifier | Validated against the official series |
-| **Queue outlook**, 1 to 14 days | same | queue history, berth occupancy, inbound ships, weather | To be proven in Phase 2. Ships only if it beats "tomorrow equals today" |
-| **Demand context**: is traffic above or below normal | the 18 ports with at least 3 calls a day | PortWatch | Weekly level only. No daily "forecast" |
-| **Advisor** | all of the above | the tables, not free text | Rebuilt on tool calls, section 5.7 |
+| **Queue monitor**: ships waiting, at berth, hours waited, day by day | the 77 monitored ports: at least one ship waiting or at berth on an average day | NOAA AIS | Built for 2024 to September 2026 and validated (5.3). Today's queue needs a live feed (section 6) |
+| **Queue outlook**, 1 to 14 days, with an 80% interval | monitored ports | queue history, berth occupancy, recent waits | Built. Per horizon and port size, the model or the best simple rule is served, whichever the gate in 5.6 picks |
+| **Waiting time** of a ship arriving tomorrow, by class and length | monitored ports with at least 30 past calls of the class | calls built from the episodes | Built; beats each port's history ([EXP-04](experiments/EXP-04-wait-time.md)) |
+| **Remaining wait** of each ship at anchor | ships waiting in the last observed hour | waits built from the episodes | Built; beats a life table ([EXP-08](experiments/EXP-08-remaining-wait.md)) |
+| **Unusual days** | monitored ports | the port-day panel | Built; the test against an independent list of events (EXP-05) is pending |
+| **Demand context**: traffic above or below normal | the 18 ports with at least 3 calls a day | PortWatch | Not built. PortWatch supplies the port list and its disruption records |
+| **Advisor** | all of the above | the snapshot, through tool calls | Built (5.7) |
 
-The other 90 ports are shown with their data and the label "too little traffic
-to forecast". Saying so is more useful than a score.
+The other 41 ports in the registry are listed with their figures and the
+words "not monitored": no status, forecast or wait estimate. Saying so is more
+useful than a score.
 
-Shared anchorages are reported as a complex (Galveston Bay, Lower Mississippi,
-Puget Sound, Sabine-Neches, Columbia River, Delaware River), because the data
-cannot say which berth a waiting ship is for until it moves.
+**Port complexes are not built yet.** The plan was to report shared
+anchorages as complexes (Galveston Bay, Lower Mississippi, Puget Sound,
+Sabine-Neches, Columbia River, Delaware River). What exists instead: each
+model charges a wait to the port that is known when its question is asked
+(5.2), and the advisor understands area names such as "Puget Sound" or
+"Hampton Roads" as the group of ports they contain. A complex still needs a
+definition in the registry and a rule for charging waits to it.
 
-### 5.5 Modelling plan
+### 5.5 Models
 
-1. **Baselines first.** For a queue, "tomorrow equals today" is strong. Also a
-   7-day mean and a weekday profile. These are the bar.
-2. **A queue-balance model.** Queue tomorrow = queue today + arrivals − ships
-   taken to berth. Arrivals from the weekday profile, service from recent berth
-   throughput. A few parameters per port, easy to explain.
-3. **One pooled gradient-boosted model** across ports with quantile loss, so
-   small ports borrow strength from large ones. Features: queue level and
-   change, berth occupancy, recent arrivals, PortWatch calls, wind and wave
-   forecasts (pilotage stops above thresholds), holidays, and from the live
-   feed, ships inbound with a declared destination.
-4. **Chokepoint features only if an ablation shows a gain.**
-5. **Tiers from the port's own history**: HIGH is above the 80th percentile of
-   that port's queue over the trailing two years. No model in the definition.
+Every model writes a card with its backtest, its baselines and its gate
+decision, and the API serves only what passed (details in
+[ARCHITECTURE.md](ARCHITECTURE.md#models)).
+
+1. **Baselines first.** For the queue: tomorrow equals today, the same weekday
+   last week, the 7-day mean, AR(1) towards the 28-day mean, and a
+   queue-balance rule. The last is the plan's queue-balance model in its
+   simplest form: today's gap to the 28-day mean shrinks each day by
+   φ = exp(−1/R), where R is the mean remaining wait of a ship found in the
+   queue, taken from the lengths of finished waits. Nothing is fitted to the
+   queue itself.
+2. **One pooled gradient-boosted model** across all ports and horizons, with
+   quantile loss and conformal calibration of its 80% interval. Features: the
+   queue's level, change and spread, berth occupancy, recent arrivals and
+   waits, the class mix, the port's normal level and the target weekday.
+   Port and region codes are a candidate that model selection dropped on the
+   full build. Not yet in it: weather, PortWatch calls and ships inbound with
+   a declared destination. The first two need sources that are not ingested;
+   the third needs the live feed.
+3. **Chokepoint features: not used.** No ablation was run, so the rule in the
+   plan (use them only if an ablation shows a gain) keeps them out.
+4. **Waiting time**: a hurdle model. A classifier gives the chance of waiting
+   at least 2 hours; quantile regressions give the length of the waits; the
+   mixture gives the median and the 90th percentile. One call is one visit:
+   episodes less than 24 hours apart at the same port are merged, so a ship
+   shifting between docks is not a new arrival.
+5. **Remaining wait**: a discrete-time competing-risks model on 6-hour
+   intervals (berth, leave without a berth, or keep waiting), with the ship's
+   place in the queue as a feature.
+6. **Unusual days**: causal rules per port (a robust z-score surge, berth
+   activity dropping or declining, a CUSUM build-up), each run of flagged days
+   matched to known events.
+7. **Status from the port's own history**: `high` when today's queue is at or
+   above the 90th percentile of the port's 365 days up to the data date (and
+   at least 2 ships), `elevated` at or above the 75th percentile (and at least
+   1 ship), otherwise `normal`. No model is involved, and the floors make a
+   `high` day a real queue, not 0.4 ships. The plan said the 80th percentile
+   over two years; the two windows have not been compared.
 
 ### 5.6 Evaluation protocol
 
-Implemented in `src/dockwise/evaluation` and used for every number in section 4.
+Implemented in `src/dockwise/evaluation` (section 4) and in each model's
+backtest.
 
-* Rolling origins on every weekday, with the real publication lag hidden.
+* Rolling origins, refits every 91 days on data that would have been
+  available, with the real publication lag hidden in section 4.
 * Every model and baseline sees identical history; comparisons are paired.
-* Metrics: MAE, RMSE, WAPE, MASE, pinball loss and interval coverage. No MAPE,
-  which is undefined on zero days.
-* Skill is reported against the best trivial baseline with a 95% interval from
-  resampling whole origins.
-* Tiers: accuracy next to "always the most common tier", plus weighted kappa.
+* Metrics: MAE, RMSE, WAPE, MASE, pinball loss and interval coverage for
+  quantities; Brier score, log loss and AUC for chances. No MAPE, which is
+  undefined on zero days.
+* Skill is reported against the best baseline with a 95% interval from
+  resampling whole origins (or arrival days, for the wait models).
 
-**Release gate.** A model is deployed only if its skill against the best
-baseline is positive with an interval that excludes zero, at horizons of 3 days
-or more, on at least 10 ports. Otherwise the product shows the measured queue
-and no forecast, and says so.
+**The gate, as built.** The plan's rule was one decision for the whole
+forecast: skill above zero with an interval that excludes zero, at horizons of
+3 days or more, on at least 10 ports. Applied to the full build, it would have
+served nothing, and that would have hidden the structure in the results. The
+pooled model loses to AR(1) by 5.7% at 1 day ahead and is level with it from 3
+days on, because it wins at ports with small queues and loses at large ones.
+So the gate decides per horizon and per port-size group (normal queue under 3
+ships, or 3 and more):
+
+* the model's median is served where its MAE skill has a 95% interval above
+  zero and it wins at 10 ports or more; that holds at every horizon for the
+  small-queue ports (+0.9% to +4.1%);
+* otherwise the best baseline's median is served. It goes inside the model's
+  interval, stretched to contain it, when that interval's pinball loss beats
+  the baseline's own with a 95% interval above zero, as it does at every
+  horizon for the large-queue ports (7% to 13% better); otherwise inside the
+  baseline's own interval;
+* to see what this choice is worth on data it did not see, the gate is also
+  decided on the first three refit windows only and scored on the last two.
+  There the served forecast is 0.8% to 1.2% better than AR(1) on MAE from 2
+  days ahead, and its interval 13% to 15% better on most horizons
+  ([EXP-03](experiments/EXP-03-queue-forecast.md)).
+
+Each served horizon carries its method in the API, for example
+`baseline:ar1 with gbm_quantile_cqr_v1 interval`, and the frontend shows it.
+
+The wait models have a gate of the same kind: lower loss than the baseline
+with a 95% interval above zero on every scored quantity. Both pass on the full
+build.
 
 ### 5.7 The advisor
 
-* Replace the hand-built context string and keyword router with tool calls
-  against the same tables the dashboard reads (`get_port_queue`,
-  `get_port_history`, `compare_ports`, `get_weather`). Every number in an answer
-  then has a source row.
-* The three "agents" are deterministic functions with fixed weights. Call them
-  what they are: one risk calculation plus one LLM summary. If weights are
-  wanted, fit them against observed queue changes.
-* Per-session memory (done), a rate limit per IP, and a daily spend cap.
-* Keep Groq: the weakness was grounding, not the model.
+Built as planned, and measured on question sets that its code was never tuned
+on ([EXP-07](experiments/EXP-07-nlp.md)):
+
+* **Tool calls, not a context string.** Ten typed, read-only tools over the
+  same service the API uses (`get_port_status`, `get_queue_history`,
+  `get_forecast`, `get_wait_estimate`, `compare_ports`, `rank_ports`,
+  `get_anomalies`, `list_ports`, `explain_method`, `get_model_quality`), so
+  every number in an answer has a source row.
+* **A port resolver and an intent model** in front of them. The resolver reads
+  UN/LOCODEs, aliases and typos, and asks when a name is ambiguous
+  ("Portland"). The intent model is TF-IDF with logistic regression on 295
+  examples, with keyword rules as a fallback.
+* **Template answers by default.** With no language model configured, which is
+  the default, a template writes the answer from the tool results. A model is
+  used only when `DOCKWISE_LLM_PROVIDER` is set: Anthropic (Claude Opus 5.5 by
+  default), Groq (`openai/gpt-oss-120b`, since Groq retired Llama 3.3 70B in
+  August 2026) or a local Ollama.
+* **A number check on every answer.** Each number written must match a tool
+  result in value and unit. A model answer that fails gets one retry, then the
+  template answer is used.
+* **Per-session memory** (done). The v2 "agents" are not carried over: they
+  were fixed-weight functions, and the tools replace them.
+* **Measured on the second blind question set** (EXP-07 run 3, template
+  route): port names found with F1 0.98, the intent right for 85% of 165
+  questions, and 36 of 40 advisor questions passing every check. The four
+  failures are intent errors, three of them on two-part questions. The number
+  check flagged no correct answer and caught every changed number that did not
+  equal another number in the evidence.
+* **Not built yet: a rate limit per IP and a daily spend cap.** They are not
+  needed while the API runs on a laptop with no model configured, and they
+  must exist before either changes.
+
+The plan said "keep Groq". With the number check in place, grounding no longer
+depends on the provider, so the choice is about cost, terms and quality.
+No provider has been called live in this work; the provider loops are tested
+against recorded responses. A live run against the gates in research note 04
+needs a key and a spending limit from the owner.
 
 ---
 
@@ -337,17 +508,17 @@ and no forecast, and says so.
 
 | Source | Gives | Cadence | Cost / licence | State |
 |---|---|---|---|---|
-| NOAA MarineCadastre AIS | ground-truth queue labels, 2015 on, US waters except Alaska | quarterly, 3-5 months behind | free, public domain | ingested and validated |
+| NOAA MarineCadastre AIS | ground-truth queue labels, 2015 on, US waters except Alaska | quarterly, 3-5 months behind | free, public domain | every day from 1 January 2024 to 30 September 2026, plus 61 sampled days from 2021-2023; validated (5.3) |
 | NOAA anchorage areas | 679 polygons | static | free | ingested |
 | USACE docks | 9,491 berth points (of 20,573 facilities) | static | free | ingested |
-| BTS Supply Chain and Freight Indicators | official queue counts for LA-LB and Savannah, anchored ships by coast, monthly TEU for 9 ports | weekly | free | ingested |
-| IMF PortWatch | daily calls and tonnage, chokepoint transits, 132 disruption events | weekly, about 6 days behind | free | ingested with revision history |
+| BTS Supply Chain and Freight Indicators | official counts of container ships awaiting berth (LA-LB, Savannah, other ports, total) and anchored by coast; monthly TEU for 9 ports | weekly | free | ingested; all seven queue series are used for validation |
+| IMF PortWatch | daily calls and tonnage, chokepoint transits, 132 disruption events | weekly, about 6 days behind | free | ingested with revision history; v3 uses the port list and the disruption records |
 
 **Add next**
 
 | Source | Gives | Notes |
 |---|---|---|
-| Open Waters AIS | live positions, destination and ETA; replaces aisstream.io | free personal tier: 2 streams, 400 square degrees each, 50 messages a second. I have confirmed the documented endpoints and limits, not a live connection: that needs a token (section 12) |
+| Open Waters AIS | live positions, destination and ETA; replaces aisstream.io | free personal tier, for non-commercial use: 2 streams, 400 square degrees each, 50 messages a second. The documented endpoints and limits are confirmed, not a live connection: that needs a token in the owner's name (section 12). After 31 December its US coverage rests mostly on AISHub, whose terms from 1 January 2027 forbid passing raw positions on, so a public product should serve counts, not positions ([research note 05](research/05-scope-expansion.md)) |
 | Open-Meteo | wind, waves, visibility; history and forecast | free for non-commercial use, 10,000 calls a day |
 | NOAA CO-OPS, NDBC, NWS alerts, NHC | water levels, buoys, port closures, storms | free |
 | Global Fishing Watch port visits | an independent set of port-visit events to cross-check berth detection | free, non-commercial, 72-hour delay |
@@ -362,10 +533,13 @@ and no forecast, and says so.
 | BTS dwell-time datasets | national only, end in 2023 |
 | Census port-level trade | monthly, two months late; useful for a report, not for operations |
 
-**One thing to start immediately.** NOAA's archive has no destination or ETA.
-Those exist only in the live stream, and a stream that is not stored cannot be
-backfilled. Archiving the live feed from the first day is what makes
-"ships inbound to this port" a usable feature six months from now.
+**One thing to start as soon as there is a token.** NOAA's archive has no
+destination or ETA. Those exist only in the live stream, and a stream that is
+not stored cannot be backfilled. Archiving the live feed from the first day is
+what makes "ships inbound to this port" a usable feature six months later. The
+collector also needs a period of running beside NOAA, so that live counts are
+checked against NOAA labels for the same days before any live number is
+shown.
 
 ---
 
@@ -381,8 +555,8 @@ goal is AWS experience.
 | AIS collector and live stream to browsers | one e2-micro VM (always-free tier) | It needs a socket open 24 hours a day. Cloud Run and Lambda bill for that or drop it |
 | REST API | Cloud Run, scale to zero | already in use; serves precomputed rows, so cold starts are short |
 | Batch jobs | Cloud Run Jobs triggered by Cloud Scheduler | replaces GitHub Actions calling `/admin/*` over HTTP |
-| Serving database | Supabase Postgres, free tier (500 MB) | already in use; PostGIS available |
-| History and model files | Cloudflare R2 (10 GB free, no egress fees) | Parquet, read with DuckDB |
+| Serving snapshot | the snapshot folder in R2, or copied into the API image | a few MB of Parquet that the API loads into memory; no database (section 8) |
+| History and model files | Cloudflare R2 (10 GB free, no egress fees) | Parquet: 14 GB for 2024 to September 2026 today, so the reduced positions would go past the free tier; the hourly states (1.6 GB) and everything after them fit |
 | Frontend | Cloudflare Pages | free static hosting and CDN |
 
 **If AWS is wanted**
@@ -403,47 +577,49 @@ environment, secrets in the platform's secret manager and not in `.env` files.
 
 ## 8. Storage design
 
-Two stores, each doing what it is good at.
-
-**Object storage (Parquet): everything historical and everything large**
+**Parquet files, and no database.** The plan put the served tables in Postgres.
+What was built serves one immutable snapshot folder of Parquet files instead,
+and that is enough at this size: the API loads it into memory and never writes.
 
 ```
-raw/        portwatch/daily_ports/vintage=<UTC stamp>.parquet    every pull kept
-            bts/, geofences/
-interim/    ais_positions/date=YYYY-MM-DD.parquet                11 MB a day
-            vessel_hours/date=YYYY-MM-DD.parquet                 1.5 MB a day
-processed/  labels/port_day.parquet, labels/episodes.parquet
-            backtests/<tag>/, forecasts/run=<stamp>/, models/<name>/<version>/
+data/raw/        portwatch/ (every pull kept, stamped with its time), bts/, geofences/
+                 noaa_ais/ (each day's file is deleted once reduced)
+data/interim/    ais_positions/date=YYYY-MM-DD.parquet     cargo and tanker positions, about 11 MB a day
+                 vessel_hours/date=YYYY-MM-DD.parquet      one row per ship per hour, about 1.5 MB a day
+data/processed/  labels/       port_day, episodes, vessels (the container register), validation_bts
+                 models/<name>/ backtest, latest outputs, report.md, card.json
+                 backtests/, eval/
+                 serving/snapshots/<as_of>_<built>/        what the API reads (ARCHITECTURE.md, Serving)
+                 serving/current.json                      points at the snapshot in use
 ```
 
-* A year of filtered positions is about 4 GB; a year of hourly states is 0.55 GB.
+* Measured on the full build: 12 GB of reduced positions, 1.6 GB of hourly
+  states, 18 MB of labels and 53 MB of model outputs. The snapshot itself is
+  a few MB.
 * **Pulls are never overwritten.** v2 inserted new rows and ignored conflicts,
-  so when PortWatch revised a number the old one stayed forever. Here each pull
-  is a new file stamped with its time; readers take the latest value per port
-  and date, and can ask for the data "as of" any past moment. That is what makes
-  an honest backtest possible.
+  so when PortWatch revised a number the old one stayed forever. Here each
+  pull is a new file stamped with its time; readers take the latest value per
+  port and date, and can ask for the data "as of" any past moment. That is
+  what makes an honest backtest possible.
+* **The snapshot is the contract.** The pipeline writes a new folder and moves
+  `current.json`; the API, the advisor and the frontend read only that
+  folder, so they always agree on one data date. The last five snapshots are
+  kept, so going back is moving a pointer.
 
-**Postgres: only what the API serves**
-
-| Table | Rows | Notes |
-|---|---|---|
-| `ports` | 118 | the registry, generated from PortWatch |
-| `port_daily_metrics` | about 350,000 | calls, queue metrics, tier; one wide row per port-day |
-| `forecast_runs`, `forecasts` | small | every published forecast kept, so it can be scored later |
-| `port_visits`, `anchorage_waits` | grows | partitioned by month, BRIN index on time |
-| `vessel_latest` | about 5,000 | one row per ship in view, upserted by the collector |
-| `job_runs` | small | what ran, when, how many rows, pass or fail |
-
-Postgres stays far below 500 MB because positions never enter it.
+**When a database becomes worth it.** With a live feed, the collector will
+update "ships in view" every minute and several API instances may need to
+read the same state, and published forecasts should be kept so they can be
+scored against what happened. That is the point to add Postgres, with the
+tables the plan listed: `vessel_latest` (about 5,000 rows, upserted by the
+collector), `forecast_runs` and `forecasts`, and `job_runs`. Even then,
+history and positions stay in Parquet, so Postgres stays far below Supabase's
+free 500 MB.
 
 **Why not something else.** Timescale is no longer offered on Supabase's
-current Postgres and native partitioning is enough at this size. DynamoDB and
+current Postgres, and native partitioning is enough at this size. DynamoDB and
 MongoDB give up SQL and PostGIS for scale this project does not have. A
 warehouse (BigQuery, Snowflake) is a larger bill for the same queries DuckDB
 runs on a laptop.
-
-Schema changes go through migration files in the repo (Alembic or plain SQL),
-not ad-hoc statements.
 
 ---
 
@@ -456,11 +632,11 @@ re-run on a laptop unchanged.
 |---|---|---|
 | PortWatch pull (45-day window to catch revisions) | daily | `dockwise ingest portwatch` |
 | BTS pull | weekly | `dockwise ingest bts` |
-| Hourly states and port-day from the live archive | hourly | `dockwise labels build` |
-| NOAA backfill and reconciliation with live-derived labels | quarterly | `dockwise ingest noaa-ais`, `dockwise labels build` |
-| Forecast | daily | to be added in Phase 2 |
-| Score past forecasts against actuals | daily | to be added in Phase 2 |
-| Backtest and retrain | monthly, or when the scored error drifts | `dockwise eval backtest` |
+| NOAA days as they are published | quarterly | `dockwise ingest noaa-ais START END`, `dockwise labels build START END`, `dockwise labels validate` |
+| Backtests, gates and latest outputs of every model | after each label build | `dockwise models run` |
+| Publish the snapshot the API reads | after each model run | `dockwise serve publish` |
+| Hourly states from the live archive | hourly | not built: needs the collector |
+| Score published forecasts against what happened | daily | not built: needs the published forecasts kept (section 8) |
 
 **Knowing when it breaks**
 
@@ -468,18 +644,24 @@ re-run on a laptop unchanged.
   raises the alarm. This also covers the job that never started, which an
   error email cannot.
 * Data checks that fail the job: row count against the source's own count
-  (already done for PortWatch), no gaps in dates, freshness limits, AIS hours
-  observed per day, ports with zero vessels.
+  (already done for PortWatch), no gaps in dates, freshness limits, ports with
+  zero vessels. AIS hours observed per day are recorded in the panel, and hours
+  the feed missed are already left out of the means (5.2); a day with few
+  hours left should also fail the job.
 * Sentry for exceptions in the API and collector; an uptime check on the API.
 * A `/status` page fed by `job_runs`: last success and data freshness per
-  source. The dashboard shows "data as of" on every panel.
+  source (not built; `/health` and `/meta` give the snapshot's data date).
+  Every API response and every panel of the frontend already carries the data
+  date and its age.
 * Ingest errors are loud. v2 logged and continued, which is how a broken weekly
   job went unnoticed.
 
-**Change control.** CI on every push runs lint and tests (added on this
-branch). Deploys only from `main`. Model files are versioned with the backtest
-report that justified them; rollback is pointing the API at the previous
-version.
+**Change control.** CI on every push runs the Python lint and tests and the
+frontend's type check, lint, tests and build (`.github/workflows/ci.yml`; it
+has not run on GitHub yet, because nothing has been pushed). Deploys only from
+`main`. Each model's card records its version, training dates and the backtest
+that passed its gate; rollback is pointing `current.json` at the previous
+snapshot.
 
 **Cost guard.** Budget alert at $10. LLM spend cap. R2 lifecycle rule moving
 raw files older than a year to infrequent access.
@@ -493,100 +675,135 @@ schedule to Cloud Scheduler.
 
 ## 10. Other design changes
 
+Done unless marked otherwise.
+
 **Backend**
 
-* No model fitting in request handlers. Jobs write results; the API reads rows.
-  Responses become fast, cacheable and identical for every user.
+* No model fitting in request handlers. Jobs write results; the API reads one
+  snapshot. Responses are fast, cacheable and identical for every user.
 * One package (`src/dockwise`) with a CLI, replacing loose scripts that import
   each other by path. `uv` with a lockfile replaces unpinned requirements.
-* One port registry (`dockwise ports export` writes the JSON the frontend
-  imports). This removes the 36 coordinate mismatches and the duplicate alias
-  lists, and carries a display-name override for PortWatch's mislabelled
-  Freeport.
-* Destination text resolved by UN/LOCODE and exact aliases, not substrings.
-* Typed responses that distinguish "no data", "stale" and "error" from real values.
-* Authentication on anything that costs money or changes state; a rate limit
-  everywhere else.
+* One port registry (`ports/registry.py`). Display names carry the fixes for
+  PortWatch's own errors (its "Freeport (US-FL)" is Freeport, Texas), while
+  PortWatch's names stay the join key. The frontend takes ports from the API,
+  so the 36 coordinate mismatches cannot recur; `dockwise ports export` writes
+  the registry as JSON for anything else.
+* Port names in questions are resolved by UN/LOCODE, exact aliases and
+  bounded typos, never by substring. (AIS destination text needs the live feed;
+  NOAA's archive has none.)
+* Typed responses that distinguish "not published", "not monitored", an
+  ambiguous port and an error from real values, each with the data date and
+  its age.
+* The v3 API is read-only and has no admin endpoints. **Not built:** a rate
+  limit, and authentication on the advisor once it can spend money.
 
 **Frontend**
 
 * Vite and TypeScript in place of Create React App (no longer maintained).
-* Split `App.jsx` by route; data fetching through TanStack Query (cancellation,
+* One page per route; data fetching through TanStack Query (cancellation,
   caching, retries, stale handling) in place of the hand-written `useFetch`.
-* Live map: send changes instead of the full list, render markers on canvas.
-* Tier thresholds, colours and labels in one module.
-* Every panel shows its "as of" time and an explicit unavailable state. A
+* Status labels, colours and their explanations in one module
+  (`frontend/src/lib/display.ts`); the status itself comes from the API.
+* Every panel shows its data date and an explicit unavailable state. A
   failure must never look like a calm port.
-* An error boundary, and a few end-to-end tests on the main flows.
+* An error boundary; unit tests, and a contract test run against a live API.
+* **Not built:** the live map (it needs the live feed; the map shows the last
+  observed hour of NOAA data) and end-to-end browser tests.
 
 **Repository**
 
-* Done: the directory named `venv2` was the application, not a virtual
-  environment. The v2 backend now lives in `legacy/backend/` and the React app
-  in `frontend/`. Delete `legacy/` once v3 serves traffic.
-* Remove the tracked `.bak` file and the dead component.
-* Rewrite the results sections of `REPORT.md` and `TECHNICAL_REPORT.md` from the
-  backtest reports. The current accuracy claims cannot be reproduced.
+* The directory named `venv2` was the application, not a virtual environment.
+  The v2 backend now lives in `legacy/backend/`, the v2 React app in
+  `legacy/frontend/`, and the new frontend in `frontend/`. Delete `legacy/`
+  once v3 serves traffic.
+* **Not done:** removing the tracked `.bak` file and the dead component from
+  `legacy/`, and rewriting the results of `legacy/REPORT.md` and
+  `legacy/TECHNICAL_REPORT.md`, whose accuracy claims cannot be reproduced
+  ([EXP-02](experiments/EXP-02-v2-vs-baselines.md)). Both now open with a note
+  that says so.
 
 ---
 
 ## 11. Roadmap
 
-**Phase 0. Foundation (done on this branch)**
+**Phase 0. Foundation (done)**
 
 - [x] Audit of backend, frontend, evaluation and operations
-- [x] `dockwise` package, CLI, lockfile, 34 tests, lint, CI workflow
+- [x] `dockwise` package, CLI, lockfile, tests, lint, CI workflow
 - [x] Ingest: PortWatch with revision history, BTS, NOAA AIS, anchorages, docks
 - [x] Evaluation harness; v2 models reproduced and compared with baselines
+      ([EXP-02](experiments/EXP-02-v2-vs-baselines.md))
 - [x] Queue labels from AIS, validated against the official series
 - [x] Port registry
 - [x] Eight defects fixed in the existing app (section 3.3)
 
-**Phase 1. Live feed and label history (now; hard deadline 31 December 2026)**
+**Phase 1. Label history (done) and live feed (waiting on the owner)**
 
+- [x] NOAA backfill for 1 January 2024 to 30 September 2026: about 260 GB
+      downloaded, 14 GB kept
+- [x] Container-ship register learned from the docks ships use, with a written
+      threshold rule ([EXP-01](experiments/EXP-01-label-validation.md))
+- [x] Validation on all seven BTS series, held-out dates separate
+- [x] Berth merge rule: a call is one visit, episodes under 24 hours apart merged
+      ([EXP-04](experiments/EXP-04-wait-time.md))
+- [x] Attribution measured on observed wait-then-berth sequences: a quarter of
+      waits berth at another port ([EXP-08](experiments/EXP-08-remaining-wait.md))
+- [x] Feed-gap rule: hours the NOAA feed missed are left out of the means
 - [ ] Open Waters token; confirm the stream format against `ais_consumer.py`;
-      re-draw the subscription as port-approach boxes (the current five boxes
+      redraw the subscription as port-approach boxes (the current five boxes
       total about 890 square degrees, over the free tier's 800)
-- [ ] Collector writes hourly Parquet and `vessel_latest`; nothing held only in memory
-- [ ] Backfill NOAA 2019 to September 2026: about 700 GB transferred at roughly
-      1 GB a minute, 12 hours unattended, 30 GB kept
-- [ ] Learn attribution from observed wait-then-berth sequences; define port
-      complexes; add a proper maritime-boundary layer
-- [ ] Berth merge rule; validate port calls against PortWatch counts
+- [ ] Collector that archives hourly Parquet and keeps nothing only in memory;
+      a period of live and NOAA labels side by side
+- [ ] Port complexes and a maritime-boundary layer
+- [ ] Port calls checked against PortWatch's counts
+- [ ] NOAA backfill for 2021-2023, the congested years
 
-*Exit:* live map works on 1 January; correlation with BTS holds across the full
-2021-2026 overlap, not only the 74 days sampled so far; port-day table complete
-for 2019 onward.
+**Phase 2. Models (done; next round deferred)**
 
-**Phase 2. Queue outlook**
+- [x] Baselines, the queue-balance rule, the pooled quantile model
+      ([EXP-03](experiments/EXP-03-queue-forecast.md))
+- [x] Backtest per port, horizon and size group; the gate, scored on later
+      windows
+- [x] Waiting time, remaining wait, unusual-day flags
+- [ ] EXP-05: the flags against an independent list of 2025-26 events, with
+      thresholds frozen on 2024 (the event list is being compiled)
+- [ ] Next model round on refit windows after September 2026: arrival
+      information for the large ports, count-model baselines, recalibration
+      of the remaining-wait chances (they run 2-5 points low between 0.1 and
+      0.8)
+- [ ] A daily forecast job and a daily scoring job (they need a scheduler,
+      section 12)
 
-- [ ] Baselines, queue-balance model, pooled quantile model
-- [ ] Backtest report per port and horizon; apply the release gate
-- [ ] Daily forecast job and daily scoring job
+**Phase 3. Serving (done locally)**
 
-*Exit:* a written go or no-go per port, from the gate in section 5.6.
+- [x] One immutable Parquet snapshot in place of a Postgres schema (section 8)
+- [x] v3 API: read-only, typed, every response dated
+- [x] Advisor on tool calls, with a number check
+      ([EXP-07](experiments/EXP-07-nlp.md))
+- [ ] Rate limit and spend cap, before the API is public or a model is
+      configured
+- [ ] A `/status` page
 
-**Phase 3. Serving**
+**Phase 4. Frontend (done locally)**
 
-- [ ] Postgres schema and migrations; loader jobs
-- [ ] v3 API (read-only, typed, cached) and `/status`
-- [ ] Advisor on tool calls with rate limit and spend cap
+- [x] Vite and TypeScript, routes, explicit empty and error states
+- [x] National map, port pages (queue history, forecast, waiting time, ships
+      present), comparison, flagged days, advisor, methods
+- [ ] Live map (needs the live feed)
 
-**Phase 4. Frontend**
+**Phase 5. Operations (waiting on the owner)**
 
-- [ ] Vite and TypeScript, routes, shared registry, honest empty and error states
-- [ ] Queue monitor view (map of waiting ships, queue history, hours waited)
-
-**Phase 5. Operations**
-
-- [ ] Infrastructure as code; Cloud Scheduler and Cloud Run Jobs; VM for the collector
+- [ ] Infrastructure as code; scheduler and jobs; VM for the collector
 - [ ] Dead-man's switches, Sentry, budget alerts, runbook
 
 **Phase 6. Write-up**
 
-- [ ] Replace the results in the two reports with reproducible ones, including
-      the negative result on arrivals forecasting. It is a real finding and a
-      stronger capstone story than the original claim.
+- [x] Experiment write-ups EXP-01 to EXP-04 and EXP-06 to EXP-08, each with what,
+      why, how, where, results and caveats; EXP-02 includes the negative
+      result on arrivals forecasting, which is a real finding and a stronger
+      capstone story than the original claim
+- [x] [ARCHITECTURE.md](ARCHITECTURE.md) and [RESEARCH.md](RESEARCH.md)
+- [ ] EXP-05
 
 ---
 
@@ -594,11 +811,13 @@ for 2019 onward.
 
 | Decision | My recommendation |
 |---|---|
-| **AIS provider token.** Sign-up is in your name, so I cannot do it | Open Waters free personal tier, this week. Everything else in Phase 1 can proceed in parallel |
+| **AIS provider token.** Sign-up is in your name, so I cannot do it | Open Waters free personal tier, this week: aisstream closes on 31 December. Also ask Open Waters in writing what may be done with AISHub-sourced data after 1 January 2027 |
 | **Cloud** | Stay on Google Cloud (section 7). Say so if AWS experience is the goal and I will build the lean AWS variant instead |
-| **Commit and push** | Nothing is committed. I suggest three commits on `v3-foundation` (legacy fixes, v3 package, docs) and a pull request to your fork's `main` |
+| **Push and publish** | Everything is committed on the local `v3` branch, with no remote. When you approve, push it to your fork as a branch and open a pull request to the fork's `main`. Nothing goes on a cloud service before that |
+| **Language model** | The advisor works without one. If you want model-written answers, choose a provider and a monthly spending limit, and I will add the rate limit and spend cap first, then run the advisor's test set against it |
 | **Telling the team** | The fixes in section 3.3 and the aisstream deadline affect the upstream repo too. A pull request upstream for those is worth sending soon |
-| **Scope** | Confirm the reduction from 118 forecast ports to the queue ports plus 18 demand ports |
+| **Scope** | Confirm the 77 monitored ports, with the other 41 listed as not monitored (section 5.4) |
+| **Downloaded data** | The 14 GB kept under `data/` can be rebuilt from public sources (about 260 GB of downloads). Keep it locally, or move it to object storage once a cloud is chosen |
 
 ---
 
@@ -606,37 +825,56 @@ for 2019 onward.
 
 ```bash
 uv sync                                   # Python 3.11+, creates .venv
-uv run pytest -q                          # 34 tests
+uv run pytest -q                          # 96 tests, offline, on synthetic data
+uv run ruff check src tests
 uv run dockwise ingest portwatch --full   # 341,610 rows, about 10 s
 uv run dockwise ingest geofences
 uv run dockwise ingest bts
 
-# section 4: baselines on all ports, then v2 models on the 20 busiest (2.5 min)
+# section 4 (EXP-02): baselines on all ports, then v2 models on the 20 busiest (2.5 min)
 uv run dockwise eval backtest --origins 104 --tag baselines_lag0
 uv run dockwise eval backtest --origins 104 --lag-days 7 --tag baselines_lag7
 uv run --extra legacy dockwise eval backtest --origins 104 --legacy --tag v2_vs_baselines_lag0
 
-# section 5: queue labels and the comparison with the official series
-uv run dockwise ingest noaa-ais 2021-10-16 2021-10-24                 # nine consecutive days
+# section 5: AIS days. The full build, then the 61 tuning-period days compared with BTS
+uv run dockwise ingest noaa-ais 2024-01-01 2026-09-30 --workers 4     # about 260 GB downloaded, 12 GB kept
 uv run dockwise ingest noaa-ais 2021-07-27 2021-11-23 --every 7       # Tuesdays
+uv run dockwise ingest noaa-ais 2021-10-16 2021-10-24                 # nine consecutive days
 uv run dockwise ingest noaa-ais 2021-12-07 2023-03-28 --every 14
-uv run dockwise ingest noaa-ais 2024-10-01 2024-12-24 --every 14      # held-out days
-uv run dockwise ingest noaa-ais 2025-01-07 2025-03-25 --every 14
-uv run dockwise labels build 2021-07-01 2025-03-31                    # about 40 s
+uv run dockwise labels build 2021-07-01 2026-09-30                    # classifies every downloaded day
 uv run dockwise labels validate
-uv run --extra legacy python docs/make_figures.py .                   # the two figures
+
+# the models, the experiment scripts and the figures
+uv run dockwise models run                                            # labels, queue, wait, remaining, anomaly
+uv run python docs/experiments/scripts/exp01_register.py              # each script names its experiment
+uv run --with matplotlib python docs/make_figures.py .
+
+# serving and the advisor's held-out test
+uv run dockwise serve publish --as-of 2026-09-30
+uv run dockwise eval nlp --eval-dir tests/data/nlp_eval_v2 --note "..."  # say whether the set was unseen
+uv run dockwise serve api                                             # http://127.0.0.1:8000/docs
+cd frontend && npm ci && npm test && npm run dev                      # 81 tests pass, 12 need a live API
 ```
 
-Reports are written under `data/processed/` (not tracked by git).
+Reports are written under `data/processed/` (not tracked by git); the ones
+worth keeping are copied to [experiments/results/](experiments/results/).
 
 ## Appendix B. Map of the new code
+
+The full map, with what each module reads and writes, is in
+[ARCHITECTURE.md](ARCHITECTURE.md#code-map).
 
 | Path | Purpose |
 |---|---|
 | `src/dockwise/ingest/` | `portwatch`, `bts`, `noaa_ais`, `geofences`, plus the ArcGIS and HTTP helpers |
 | `src/dockwise/ports/registry.py` | the single port table |
-| `src/dockwise/labels/` | `states` (hourly classification), `episodes` (waits and berths), `port_day` (the label table), `validate` (against BTS), `reference` (geography) |
+| `src/dockwise/labels/` | `states` (hourly classification), `vessels` (container register), `episodes` (waits and berths), `port_day` (the label table), `validate` (against BTS), `reference` (geography) |
+| `src/dockwise/models/` | `queue_forecast`, `wait_time`, `remaining_wait`, `anomaly`, `labels_card`, and the shared `common` and `features` |
 | `src/dockwise/evaluation/` | `metrics`, `baselines`, `tiers`, `legacy` (runs v2's own models), `run` (the backtest) |
+| `src/dockwise/serving/` | `snapshot` (publish and load), `service` (every read the API and advisor make), `glossary` |
+| `src/dockwise/api/`, `advisor/`, `nlp/` | the HTTP API; the advisor's dialogue, tools, templates, number check and providers; the port resolver, intent model and NLP evaluation |
 | `src/dockwise/cli.py` | every job as a command |
-| `tests/` | metrics, baselines, label rules, ingest |
-| `.github/workflows/ci.yml` | lint, tests, legacy compile check |
+| `frontend/` | Vite, React 19 and TypeScript; reads only the API |
+| `tests/` | pytest on synthetic data; `tests/data/nlp_eval*` are the held-out NLP test sets |
+| `docs/experiments/` | the write-ups, their scripts, and kept results |
+| `.github/workflows/ci.yml` | Python lint and tests, legacy compile check, frontend type check, lint, tests and build |

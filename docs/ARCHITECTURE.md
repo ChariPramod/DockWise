@@ -415,7 +415,7 @@ A missing model output is not an error: its table is empty, the manifest says
 so, and the API reports "not published" instead of failing.
 
 **Status** (`snapshot.status_of`): a port's queue today is `high` at or above the
-90th percentile of its own previous 365 days (and at least 2 ships), `elevated`
+90th percentile of its own 365 days up to the data date (and at least 2 ships), `elevated`
 at or above the 75th percentile (and at least 1 ship), otherwise `normal`.
 Ports with less than one ship present on average are listed but not monitored.
 
@@ -557,7 +557,7 @@ running API. See `frontend/README.md`.
 
 ## Testing and CI
 
-* `uv run pytest`: 73 tests on synthetic data (a 4-port snapshot in
+* `uv run pytest`: 96 tests on synthetic data (a 4-port snapshot in
   `tests/conftest.py`, synthetic panels for the models), so a clean checkout needs
   no downloads. An autouse fixture clears the process-wide caches between tests.
 * `uv run ruff check src tests`: lint.

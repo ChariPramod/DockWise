@@ -1,4 +1,12 @@
 # DockWise AI: Multi-Agent Port Congestion Prediction System
+
+> **Note added in December 2026.** This report describes DockWise v2. Its accuracy
+> figures could not be reproduced: on the same backtest a plain weekday average
+> forecasts daily port calls as well as v2's models, and answering "MEDIUM" every
+> time matches its tier accuracy. See
+> [docs/experiments/EXP-02-v2-vs-baselines.md](../docs/experiments/EXP-02-v2-vs-baselines.md)
+> and [docs/PLAN.md](../docs/PLAN.md), sections 3 and 4. The text below is unchanged.
+
 ## Capstone Project Report
 
 ---

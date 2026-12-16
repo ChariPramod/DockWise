@@ -44,13 +44,13 @@ ENTRIES: tuple[Entry, ...] = (
           "zero hours. Port-day figures average the ships that reached a berth that day.",
           "docs/ARCHITECTURE.md#episodes"),
     Entry("status", "Status levels", "normal elevated high status level congested",
-          "Status compares today's number of ships waiting with the port's own previous 365 days: 'high' at "
+          "Status compares today's number of ships waiting with the port's own last 365 days: 'high' at "
           "or above that year's 90th percentile (and at least 2 ships), 'elevated' at or above the 75th "
           "percentile (and at least 1 ship), otherwise 'normal'. It depends on no model.",
           "docs/ARCHITECTURE.md#serving"),
     Entry("normal", "Normal level", "usual typical baseline median percentile normal level",
           "The normal level of a port is the distribution of its daily ships-waiting count over the 365 days "
-          "before the data date: median, 75th and 90th percentiles and mean.",
+          "up to and including the data date: median, 75th and 90th percentiles and mean.",
           "docs/ARCHITECTURE.md#serving"),
     Entry("sources", "Data sources", "data source where data come from noaa ais portwatch bts usace",
           "Ship positions come from the NOAA MarineCadastre nationwide AIS archive (terrestrial receivers, "
