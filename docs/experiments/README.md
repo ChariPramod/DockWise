@@ -28,7 +28,7 @@ suggested several of these experiments are in [../research/](../research/), and
 | [EXP-04](EXP-04-wait-time.md) | How long will a ship arriving tomorrow wait, and is the estimate better than port history? | done on the full build |
 | EXP-05 | Do the anomaly flags catch known disruptions without crying wolf? | protocol fixed (freeze on 2024, test on 2025-26 against an independent event table); the event table is being compiled |
 | [EXP-06](EXP-06-label-sensitivity.md) | How much do the label thresholds move the counts? | done on the full build |
-| [EXP-07](EXP-07-nlp.md) | Do the port resolver, intent model and number check work on questions nobody tuned them on? | runs 1 and 2 done; run 3 (blind) on the final snapshot |
+| [EXP-07](EXP-07-nlp.md) | Do the port resolver, intent model and number check work on questions nobody tuned them on? | done: two blind runs on separate test sets (the second on the final snapshot), and one rerun after fixes |
 | [EXP-08](EXP-08-remaining-wait.md) | For a ship already waiting, how much longer until it gets a berth? | done on the full build, after fixing which port a wait is charged to |
 
 ## Rules every experiment follows

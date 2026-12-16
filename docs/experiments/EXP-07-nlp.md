@@ -1,7 +1,7 @@
 # EXP-07: the language components, on held-out questions
 
-**Status:** run 1 (blind) and run 2 (after error analysis) done; run 3 on a second
-blind set is pending (section 7). **Code:** `src/dockwise/nlp/`,
+**Status:** done. Runs 1 and 3 were blind, on two separate test sets; run 2
+repeated run 1 after the error analysis (sections 4-7). **Code:** `src/dockwise/nlp/`,
 `src/dockwise/advisor/`. **Command:** `uv run dockwise eval nlp --eval-dir DIR
 --out DIR --note "..."`. **Raw reports:** [results/](results/).
 
@@ -50,16 +50,17 @@ for training; fixes go into `nlp/data/intents_train.jsonl` and the alias tables.
 
 **Number-check perturbation.** For each monitored port, the status, forecast,
 waiting-time and history templates produce an answer that is grounded by
-construction (316 answers). One number in each is changed by -50% to +100% at
+construction (316 answers on the development snapshot, 300 on the final one). One number in each is changed by -50% to +100% at
 the precision written. A changed number that happens to equal another number in
 the evidence cannot be caught by any check of this kind, so the table reports
 that share ("collides") and the catch rate without collisions separately. Two
 controls: every decimal rounded to a whole number (allowed, must not be
 flagged), and an invented sentence with a new number (must be flagged).
 
-**Data.** The development snapshot (data through 2025-03-18, 74 built days). It
-has no forecast or waiting-time tables, so those templates answer "not
-published" (with the data date). Run 3 will use the final snapshot.
+**Data.** Runs 1 and 2 used the development snapshot (data through
+2025-03-18, 74 built days). It has no forecast or waiting-time tables, so those
+templates answer "not published" (with the data date). Run 3 used the final
+snapshot (the full build, data through 2026-09-30), which has every table.
 
 ## 4. Run 1: v1, blind, before any fix
 
@@ -104,9 +105,10 @@ advisor that would then answer about the wrong place.
 answer was flagged. One changed number was caught 80-92% of the time with the
 unit rule and 63-89% without it, depending on the size of the change. Every
 change was caught when it did not collide with another number in the evidence,
-so the misses are collisions. The unit rule halves them: at -50%, 37% of changed
-numbers equal some other evidence value of any kind, but only 20% equal one of
-the same unit. An invented sentence was caught 98.1% of the time (97.5% without
+so the misses are collisions. The unit rule removes 37-52% of them at every
+size of change except ±5%, where it removes none. At -50%, for example, 37% of
+changed numbers equal some other evidence value of any kind, but only 20% equal
+one of the same unit. An invented sentence was caught 98.1% of the time (97.5% without
 units).
 
 ## 5. Error analysis on v1, and what changed
@@ -167,8 +169,83 @@ will show whether the difference is real.
 
 ## 7. Run 3: v2, blind, after all fixes
 
-Pending: the second test set is being written by a separate agent. It will be
-run once, on the final snapshot, and reported here unchanged.
+Full output: [results/EXP-07-run3-v2-blind.md](results/EXP-07-run3-v2-blind.md).
+The second test set was run once, on the final snapshot. No code, alias or
+training example was changed with it in view, and nothing has been changed
+since. **These are the numbers to quote for questions nobody tuned on.**
+
+| | Run 1 (v1, blind) | Run 3 (v2, blind) |
+|---|---|---|
+| port mentions, F1 (shipped) | 0.934 | **0.981** |
+| sentences exactly right | 0.866 | 0.953 |
+| false positives on no-port sentences | 0.432 (19 of 44) | 0.125 (4 of 32) |
+| ambiguous names reported as ambiguous | 3 of 4 | 2 of 3 |
+| intents, hybrid accuracy (95% interval) | 0.723 (0.661-0.781) | **0.848** (0.794-0.903) |
+| intents, classifier alone | 0.731 | 0.842 (0.782-0.897) |
+| advisor: right intent | 0.717 | 0.900 |
+| advisor: expected ports named | 1.000 (36) | 1.000 (22) |
+| advisor: asks which port when ambiguous | 1.000 (2) | 1.000 (3) |
+| advisor: refuses out-of-scope questions | 0.667 (6) | 1.000 (4) |
+| advisor: states the data date | 0.464 (28) | 1.000 (21) |
+| advisor: passes its own number check | 0.967 | 1.000 |
+| advisor: all checks | 0.550 | **0.900** (36 of 40) |
+
+**What went wrong.** Every error was read, and none was fixed, so that this run
+stays an honest estimate.
+
+* **Port resolver: 9 errors in 120 sentences**, each traced to its rule:
+
+  | Error | Sentence | Cause |
+  |---|---|---|
+  | a person read as a port | "Thanks Gary, that's exactly what I needed." | the person rule reads only the words after a name |
+  | a person read as a port | "Chester in accounts asked me to pull last month's report" | the cue ("asked") comes after "in accounts", not right after the name |
+  | an inland namesake kept | "Our office is in Charleston, West Virginia, nowhere near the water" | the comma after the state is read as a list going on, the rule that keeps "Houston, New York and Savannah"; with a full stop after "Virginia" the sentence is handled |
+  | a word inside a foreign name | "Do you have New Brunswick ports like Saint John?" (read as Brunswick, Georgia) | a foreign place rules a port out only when written after its name (anywhere in the sentence for five ports with a namesake abroad); "New" comes before "Brunswick" |
+  | a code missed | "queue at us hou?" | on purpose: a lower-case code with a space is more likely two words, so it is not read as one |
+  | an abbreviation missed | "Ships at L.A.?", "Is the Port of N.Y./N.J. congested?" | abbreviations with full stops are not aliases |
+  | a name left ambiguous | "between Portland and Vancouver on the Columbia, which is quieter?" | the Columbia River is not one of the places that settle a name (only Cape Fear, Casco Bay and the Willamette are) |
+  | an ambiguous name settled | "Portland or Wilmington, which one is quieter this week?" | "Portland or" matched the alias "portland or" (the registry name "Portland, OR" without its comma), so the word "or" was read as Oregon |
+* **Intents.** The weakest intents are compare (F1 0.65) and status (0.75). All
+  four advisor failures are intent errors, and three are two-part questions:
+  "How many ships are waiting at Oakland right now, and is that queue expected
+  to grow over the next week?" (status, read as forecast); "Compare Houston and
+  Corpus Christi ... and tell me how reliable those wait estimates are"
+  (compare, read as model quality); "Is there any alert at Houston today, and if
+  so, how long should a tanker arriving tomorrow expect to wait?" (disruption,
+  read as wait time). The fourth is casual phrasing: "anything stacking up off
+  Corpus Christi today? we've got a VLCC due" (status, read as disruption). The
+  template route answers one intent per question, so a two-part question gets
+  half an answer.
+* **Hybrid or classifier alone.** On v2 the hybrid is ahead for the first time,
+  0.848 against 0.842: one question in 165, well inside either interval. On this
+  evidence the two cannot be told apart.
+* **Number check, on 300 answers from the full snapshot.** No unchanged or
+  correctly rounded answer was flagged. A changed number was caught 75-88% of
+  the time with the unit rule (69-86% without), and every time it did not equal
+  another number in the evidence. The unit rule helps less than in run 1: it
+  removes 8-38% of the collisions, depending on the size of the change. An
+  invented sentence ("Another N ships are expected", N from 23 to 97) was
+  caught 93.7% of the time, against 98.1% in run 1. The misses are collisions
+  again. Trying every value from 23 to 97, 6.0% pass the check on average,
+  which predicts the 93.7%. Over half of them come from the forecast answers,
+  which run 1's snapshot could not produce: 13% of the values pass there,
+  against 6% for history, 4% for status and 0.4% for waiting time.
+
+**What it means.**
+
+* The fixes carried over to questions nobody tuned on: port F1 0.98 and 90% of
+  advisor questions passing every check, against 0.93 and 55% on the first
+  blind run. The comparison is not exact, because the sets were written
+  separately and run 3 used the final snapshot, where forecast and
+  waiting-time answers exist.
+* The remaining failures are of known kinds: names that are people or places
+  elsewhere, abbreviations with full stops, a state code that is also an
+  English word, and two-part questions. The fixes would be general rules, as
+  in section 5, or answering each part of a two-part question. Measuring them
+  needs a third blind set, because v2 has now been seen.
+* A number check cannot catch a wrong number that equals another number in the
+  evidence. Binding each number to its field and port (report 04 §3.2) is the
+  way to close that gap; it is not built.
 
 ## 8. What this does not measure
 
@@ -183,4 +260,5 @@ run once, on the final snapshot, and reported here unchanged.
 * **Conversations.** Each advisor question is scored alone; follow-ups ("and next
   week?") are covered by unit tests, not by the held-out set.
 * **Scale.** 60 and 40 advisor questions give wide intervals: a pass rate of 0.83
-  on 60 questions has a 95% interval of about 0.72-0.91.
+  on 60 questions has a 95% interval of about 0.72-0.91, and 0.90 on 40 about
+  0.77-0.96.
