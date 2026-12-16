@@ -29,9 +29,9 @@ to `src/dockwise/` unless they start with `frontend/`, `tests/`, `legacy/`,
 * No live AIS feed is connected, and nothing is deployed or public. Everything
   runs on one laptop until the owner approves more
   ([ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs)).
-* EXP-06 (threshold sensitivity) is done. EXP-05 (anomaly flags against an
-  independent event table) waits for the event table, which is being
-  compiled.
+* All eight experiments are done. In the last, EXP-05, the four unusual-day
+  detectors caught fewer independent 2025–26 disruptions than a
+  95th-percentile threshold on the queue, so the threshold is served.
 
 ## Summary
 
@@ -39,11 +39,11 @@ to `src/dockwise/` unless they start with `frontend/`, `tests/`, `legacy/`,
 |---|---|---|---|---|---|---|
 | [01 Competitive landscape](#01-competitive-landscape) | 6 | 8 | 3 | 0 | 0 | 17 |
 | [02 Users and use cases](#02-users-and-use-cases) | 2 | 13 | 3 | 1 | 1 | 20 |
-| [03 Methods literature](#03-methods-literature) | 16 | 19 | 12 | 0 | 0 | 47 |
+| [03 Methods literature](#03-methods-literature) | 18 | 17 | 12 | 0 | 0 | 47 |
 | [04 LLMs and NLP](#04-llms-and-nlp) | 7 | 13 | 12 | 0 | 1 | 33 |
 | [05 Scope expansion](#05-scope-expansion) | 0 | 3 | 11 | 0 | 0 | 14 |
 | [06 Implementation patterns](#06-implementation-patterns) | 4 | 10 | 11 | 0 | 0 | 25 |
-| **Total** | **35** | **66** | **52** | **1** | **2** | **156** |
+| **Total** | **37** | **64** | **52** | **1** | **2** | **156** |
 
 Most of what was adopted is in the measurement, the models and their
 evaluation (reports 01, 03 and 04). The deferred rows fall into two groups:
@@ -66,7 +66,7 @@ budget notes.
 | 5 | Validation scorecard on every official date for all seven series: r, bias, MAE, share within ±2 ships; LA-LB after 16 November 2021 as a known limit | partly adopted | `dockwise labels validate`, EXP-01 | Series, metrics and the LA-LB split are as recommended. All 131 official dates from January 2024 to September 2026 are compared (BTS published nothing for 49 days in late 2025); 2021–23 has only the 61 sampled days |
 | 6 | Per-port pages meeting table stakes T1–T5 | partly adopted | `frontend/src/pages/PortPage.tsx`, `/api/v3/ports/{port}` | Counts by class, median and P90 waits, status against the port's own year, UN/LOCODE keys and the data date are there. No map of the zones used, no CSV, and continuous history starts in 2024 |
 | 7 | Tanker and dry-bulk queues at the shared-anchorage complexes; spot-check against BTS's 4 April 2025 tanker snapshot | partly adopted | `labels/port_day.py` (`waiting_tanker_mean`) | Tankers are counted per port. Bulk carriers cannot be split from other cargo, no complexes are defined, and the spot check is not done |
-| 8 | Alerts on percentile breaches and fast rises, with cause hints from weather and PortWatch disruptions | partly adopted | `models/anomaly.py`, `frontend/src/pages/AlertsPage.tsx` | Flags carry the name of any matching known event, PortWatch's included. No weather hints and no way to subscribe |
+| 8 | Alerts on percentile breaches and fast rises, with cause hints from weather and PortWatch disruptions | partly adopted | `models/anomaly.py`, `frontend/src/pages/AlertsPage.tsx` | The served flags are percentile breaches, which beat the fast-rise detectors in EXP-05. Each carries the name of any matching known event, PortWatch's included. No weather hints and no way to subscribe |
 | 9 | Release forecasts only through the gate; publish the skill table whether or not it passes | adopted | `models/queue_forecast.py`, `/api/v3/models`, [EXP-03](experiments/EXP-03-queue-forecast.md) | The gate is stricter than proposed: per horizon and port-size group, against the best baseline, for the median and the interval separately. On the full build the model is served at ports whose normal queue is under 3 ships; at larger ports AR(1)'s median is served inside the model's interval. Every horizon is labelled with its method |
 | 10 | Reframe per-vessel waits as the expected wait for a ship arriving now, by port and class (P50, P90) | adopted | `models/wait_time.py`, [EXP-04](experiments/EXP-04-wait-time.md) | Gate passed. [EXP-08](experiments/EXP-08-remaining-wait.md) adds an estimate for ships already waiting, as report 02 R10 asks |
 | 11 | Grounded advisor: answer only from the published series, cite it and its date, say when data are stale or out of scope | adopted | `advisor/`, [EXP-07](experiments/EXP-07-nlp.md) | Detail under report 04 |
@@ -92,7 +92,7 @@ and §5 (requirements R1–R16 and the design notes).
 | R6 | Public methods and validation page with failures and version history; a threshold change re-runs history | partly adopted | `frontend/src/pages/MethodsPage.tsx`, `dockwise labels rebuild` | The page shows the BTS comparison and the model cards, and history can be rebuilt. No version history, and it is not public |
 | R7 | Open data: CSV or Parquet from 2015, read-only JSON API, schema, stable port IDs, citation text, licence | partly adopted | `api/app.py` (OpenAPI at `/docs`) | Local JSON API with slugs and UN/LOCODEs. No downloads, citation or data licence |
 | R8 | Forecasts only for port and horizon pairs that pass the gate, with 80% and 95% intervals and published skill per port | partly adopted | `models/queue_forecast.py`, `serving/service.py`, EXP-03 | The gate is per horizon and port-size group, not per port; cells that fail serve the best baseline. The forecast names the method of each run of horizons and shows the backtest accuracy of the port's size group. Intervals are 80% only |
-| R9 | Alerts by email, RSS or webhook on tier crossings, build-ups, collapsing arrivals and disruption events, with a published false-alarm rate | partly adopted | `models/anomaly.py`, `frontend/src/pages/AlertsPage.tsx` | Detectors cover build-ups and collapses in berth activity; flags are listed, not sent. The false-alarm rate waits for EXP-05 |
+| R9 | Alerts by email, RSS or webhook on tier crossings, build-ups, collapsing arrivals and disruption events, with a published false-alarm rate | partly adopted | `models/anomaly.py`, `frontend/src/pages/AlertsPage.tsx`, EXP-05 | Detectors for build-ups and collapses in berth activity were built and lost to a 95th-percentile threshold, which is served. EXP-05 publishes its alert rate: 6.45 runs per port-year outside listed events, 6.5% of runs inside an event window. Flags are listed, not sent |
 | R10 | Wait estimate per vessel by IMO or MMSI, with an interval and a published error in hours | partly adopted | `models/remaining_wait.py`, `/ports/{port}/vessels`, EXP-08 | Each ship waiting in the last observed hour gets hours waited and P(berth within 24 h). No lookup by IMO or MMSI; scored by log loss and Brier, not hours |
 | R11 | Weekly digest and embeddable charts | deferred | none | Nothing is public yet |
 | R12 | Grounded advisor: rows from tool calls, port and date cited, coverage flags repeated, unanswerable questions declined | adopted | `advisor/`, EXP-07 | On the blind run 3 it refused all 4 out-of-scope questions, stated the data date in all 21 answers that needed it, and passed every check on 36 of 40 questions; the 4 failures were intent errors |
@@ -117,7 +117,7 @@ section that details it.
 | R0.2 | Validate on a container-only series on all overlapping dates, with bias and MAE | adopted | `labels/vessels.py`, `labels/validate.py`, EXP-01 | Done on the full build: 131 held-out dates, seven series; national bias +1.9 ships, r 0.94 |
 | R0.3, R6.12 | Backfill training history to 2021–23 or earlier | partly adopted | `dockwise ingest noaa-ais` | January 2024 to September 2026 is complete. 2021–23 has only the sampled days used to set the label rules |
 | R0.4, R2 | Model waiting time as survival, with censoring and competing outcomes | adopted | `models/remaining_wait.py`, EXP-08 | Detail in the R2 rows |
-| R0.5, R3.5 | Build an independent event table; PortWatch's list is for comparison only | partly adopted | `models/anomaly.py` (`CURATED`), [experiments/README.md](experiments/README.md) | Six curated 2024 events (four hurricanes, where the report asks for five) and PortWatch's list are used for recall. The independent 2024–26 table for EXP-05 is being compiled from NHC, USCG and news sources |
+| R0.5, R3.5 | Build an independent event table; PortWatch's list is for comparison only | adopted | `models/data/port_disruptions.json`, `models/anomaly.py` (`independent_events`), EXP-05 | 107 events from January 2024 to September 2026, dated from USCG notices, NHC advisories, pilot logs, port and union statements and the trade press, never from AIS. PortWatch's list and the six curated 2024 events are kept for comparison. Short closures are listed in full only at Sabine-Neches and Lake Charles, which have complete pilot logs |
 | R0.6 | Pilot a learned next-berth attribution against the gravity score | deferred | `labels/reference.py` | The gravity rule still assigns waits. The wait models use the berth the ship reached instead (`port_final`) |
 | R0.6 | Start logging the live feed now, for ETA and destination features | deferred | none | No live feed |
 | R1 step 0 | Fix the target and protocol: container-only and all-cargo series, complexes, daily mean and fixed-hour snapshot, features as of the origin | partly adopted | `models/features.py`, `tests/test_models.py` | Features use only the past (tested). The target is the all-cargo-and-tanker daily mean; no container-only target, complexes or snapshot |
@@ -138,8 +138,8 @@ section that details it.
 | R3.3 | CUSUM on residuals | adopted | `sustained_build_up`, `berth_activity_decline` in `models/anomaly.py` | Two one-sided CUSUMs, k = 1, h = 10 |
 | R3.3 | BOCPD online; PELT to label start and end dates | deferred | none | Not tried |
 | R3.4 | Interpretation layer: strike, closure, demand shock, weather, coverage outage | partly adopted | `models/anomaly.py` (`explain`, `attach_events`) | Each flag has a kind, a sentence and any matching known event. No rules across signals |
-| R3.6 | Score per event: recall within a window, delay, alarm precision, false alarms per port-year, no point adjustment | adopted | `models/anomaly.py` (`evaluate`) | Window of −2 to +7 days; precision is a lower bound; no VUS-PR. Results wait for EXP-05 |
-| R3.7 | Freeze thresholds on 2024 and test on 2025; per-event table with exact binomial intervals | partly adopted | [experiments/README.md](experiments/README.md) (EXP-05), `models/anomaly.py` | The protocol is fixed and the per-event table exists. No binomial intervals, and it has not run |
+| R3.6 | Score per event: recall within a window, delay, alarm precision, false alarms per port-year, no point adjustment | adopted | `models/anomaly.py` (`evaluate`), EXP-05 | Window of −2 to +7 days; precision is a lower bound; no VUS-PR. On the 2025–26 test the detectors caught 27.0% of event-ports at 3.87 runs per port-year outside events, the threshold 43.5% at 6.45 |
+| R3.7 | Freeze thresholds on 2024 and test on 2025; per-event table with exact binomial intervals | adopted | `models/anomaly.py` (`evaluate`, `gate`, `event_table`), `evaluation/metrics.py` (`exact_binomial_ci`), EXP-05 | Thresholds set on January–May 2024; the test runs from January 2025 to September 2026, with Clopper-Pearson intervals and a per-event table. A gate added after the first run serves the threshold, which won |
 | R4 | Features: current queue and trend, service capacity, vessel mix and size | adopted | `models/features.py`, `models/wait_time.py`, `models/remaining_wait.py` | In the feature sets. On the full build every candidate set scored within 0.007 of pinball loss; the set without port identity was chosen |
 | R4 | Calendar: weekday, US holidays, month | partly adopted | `models/features.py` | The target day's weekday is used, and season is a candidate on the full build. No holidays |
 | R4 | Arrivals from approach zones now; declared ETA and destination later | deferred | none | No approach-zone feature; ETA and destination need the live feed |
@@ -269,10 +269,12 @@ executive summary and the practices of §8 (numbered 1–61).
    baselines, and arrival information for the large ports, where AR(1)'s
    median still wins. Deciding these on the current test windows would spend
    them.
-3. **EXP-05 against an independent event table** (03 R0.5, R3.5, R3.7). Needs
-   the 2025–26 events written up from news, NHC reports and USCG notices,
-   thresholds frozen on 2024, and a per-event table with exact binomial
-   intervals.
+3. **An hourly closure signal** (03 R3.1, R3.3; EXP-05). Most 2025–26
+   disruptions were fog and short storm closures that a daily mean barely
+   moves for. Hourly arrivals at the pilot station and ships slowing offshore
+   could see them; Sabine-Neches and Lake Charles, whose pilot logs are
+   complete, are where to score it first. The detectors are retested through
+   the same gate on the October–December 2026 AIS release.
 4. **Survival scoring and recalibration** (03 R2, EXP-08). Uno's C, the
    integrated Brier score over 6–48 hours and D-calibration, plus isotonic
    recalibration of P(berth within 24 h), which runs 1-5 points low between

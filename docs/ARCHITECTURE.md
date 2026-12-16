@@ -97,7 +97,7 @@ docs/               PLAN.md, this file, experiments/, research/
 | Source | Command | Writes | Notes |
 |---|---|---|---|
 | NOAA MarineCadastre AIS, one file per day for US waters | `dockwise ingest noaa-ais START END --workers 4` | `data/raw/noaa_ais/` (deleted after reduction), `data/interim/ais_positions/date=YYYY-MM-DD.parquet` | about 250 MB a day in, about 10 MB out: cargo (AIS types 70-79) and tanker (80-89) positions only. Retries 4 times. DuckDB in memory, 2.5 GB and 2 threads per day |
-| IMF PortWatch | `dockwise ingest portwatch` | `data/raw/portwatch/` (ports database, daily port calls, daily chokepoints, disruptions) | the port list and the disruption events used to score anomalies |
+| IMF PortWatch | `dockwise ingest portwatch` | `data/raw/portwatch/` (ports database, daily port calls, daily chokepoints, disruptions) | the port list; its disruption events name matching flags and give a comparison score (they are AIS-derived, so they are not the test) |
 | USACE docks, NOAA anchorages | `dockwise ingest geofences` | `data/raw/geofences/docks.parquet`, `anchorages.parquet` | berth and anchorage geometry |
 | BTS freight indicators | `dockwise ingest bts` | `data/raw/bts/freight_indicators.parquet` | the only official count of ships awaiting berth (LA-LB and Savannah container ships) |
 
@@ -368,7 +368,7 @@ Results: [EXP-08](experiments/EXP-08-remaining-wait.md).
 ### Anomaly flags
 
 `models/anomaly.py`. Causal (each day judged only on earlier days) flags per
-port-day:
+port-day. Four detectors, with thresholds set on January to May 2024:
 
 | Kind | Rule |
 |---|---|
@@ -377,11 +377,34 @@ port-day:
 | `sustained_build_up` | upward CUSUM on the clipped queue z, k = 1, h = 10 |
 | `berth_activity_decline` | downward CUSUM on berth occupancy |
 
-Each run of flagged days is matched to known events (a curated list of six, and
-PortWatch's disruption database) to measure recall, and the flags on quiet days
-give the false-alarm burden. The baseline is "the queue is above its own 95th
-percentile". Results: EXP-05, frozen on 2024 and tested on 2025-26 against an
-independent event table, which is being compiled.
+and one baseline, `p95_rule`: ships waiting above the port's 95th percentile of
+the previous 365 days (from 56 days of history), and at least 2 ships.
+Consecutive flagged days of one kind become a run, described at its peak with
+the observed value, the expected one and a sentence.
+
+* **Events.** `models/data/port_disruptions.json` holds 107 US port
+  disruptions from January 2024 to September 2026, each with its ports, start
+  and end day, kind, severity, confidence in the dates and the evidence and
+  sources, none of them AIS-derived. `independent_events()` loads and checks
+  it; its notes file says how it was compiled and where coverage is thin. A
+  curated list of six 2024 events and PortWatch's disruption database are kept
+  for comparison, since PortWatch derives its events from AIS.
+* **Scoring** (`evaluate`): an (event, port) pair is detected if a flag is on
+  at that port from 2 days before the event to 7 days after it. Per detector:
+  recall with an exact binomial interval, median delay, flag runs per
+  port-year outside every event window, and the share of runs inside one.
+  Demand shifts mark windows but are not scored. Events from 1 January 2025
+  are the test; 2024 is reported apart.
+* **Gate** (`gate`): the detectors are served only if they catch more test
+  pairs than the baseline, by an exact McNemar test at the 5% level.
+  Otherwise the baseline's runs are served, with the kind
+  `queue_above_95th_percentile`. On the full build the baseline is served:
+  the detectors caught 31 of 115 test pairs and the threshold 50
+  ([EXP-05](experiments/EXP-05-anomalies.md)).
+* **Outputs** under `data/processed/models/anomaly/`: `anomalies.parquet` (the
+  served runs, each with the name of any matching event), `events.parquet`
+  (every pair, per detector and period), `report.md` (with a per-event table)
+  and the card.
 
 ### Label card
 

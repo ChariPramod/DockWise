@@ -105,14 +105,14 @@ ENTRIES: tuple[Entry, ...] = (
           "port or a neighbouring one.",
           "docs/experiments/EXP-08-remaining-wait.md"),
     Entry("anomaly_method", "How unusual events are flagged", "anomaly surge alert unusual detection flag "
-          "strike closure disruption",
-          "Each day is judged only against the days before it. A queue surge is flagged when ships waiting "
-          "are at least 4 robust standard deviations (median and median absolute deviation of the previous "
-          "56 days) and at least 2 ships above the median. A berth-activity drop is flagged when ships at "
-          "berth fall below half the previous 28-day median for at least 2 days, at ports that normally have "
-          "at least 5 at berth. Two slower detectors (CUSUM) catch a queue that builds over several days and "
-          "berth activity that declines over weeks. Flags are checked against documented events such as "
-          "strikes, hurricanes and channel closures.",
+          "strike closure disruption threshold percentile",
+          "A day is flagged when ships waiting are above the port's 95th percentile of the previous 365 days, "
+          "and at least 2 ships: a simple threshold. Four purpose-built detectors are also computed: sudden "
+          "queue surges, queues that build over several days, and drops or slow declines in ships at berth. "
+          "In a test on port disruptions in 2025 and 2026, dated from Coast Guard notices, pilot logs and port "
+          "statements rather than from ship positions, the detectors caught fewer of them than the threshold, "
+          "so the threshold is what is shown. Either way, many short closures (fog, wind) leave no mark in a "
+          "day's average, and a flag can have a cause that no list records.",
           "docs/experiments/EXP-05-anomalies.md"),
     Entry("validation", "How well the counts match official data", "accuracy validation correlation trust error",
           "The AIS count of ships tagged as container ships is compared with the BTS series. On dates after "

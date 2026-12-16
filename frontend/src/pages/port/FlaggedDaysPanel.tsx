@@ -15,7 +15,7 @@ export function FlaggedDaysPanel({ slug, dataDate }: { slug: string; dataDate: s
             return (
               <Unavailable title="Flagged days are not published yet" reason="anomaly flags are not part of this snapshot">
                 <p className="state-hint">
-                  When published, unusual days (queue surges, collapses in berth activity) appear here, newest first.
+                  When published, the days flagged as unusual for this port appear here, newest first.
                 </p>
               </Unavailable>
             );

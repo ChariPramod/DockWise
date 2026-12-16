@@ -91,6 +91,18 @@ def cohen_kappa(actual: np.ndarray, predicted: np.ndarray, k: int = 3, quadratic
     return float(1.0 - (weights * observed).sum() / denom)
 
 
+def exact_binomial_ci(k: int, n: int, alpha: float = 0.05) -> tuple[float, float]:
+    """Clopper-Pearson interval for a share of k in n: exact, so it holds at the
+    small counts of event recall (a share of 0 or 1 still gets a proper interval)."""
+    if n <= 0:
+        return float("nan"), float("nan")
+    from scipy.stats import beta
+
+    lower = 0.0 if k <= 0 else float(beta.ppf(alpha / 2, k, n - k + 1))
+    upper = 1.0 if k >= n else float(beta.ppf(1 - alpha / 2, k + 1, n - k))
+    return lower, upper
+
+
 def cluster_bootstrap_ci(
     values: np.ndarray,
     clusters: np.ndarray,

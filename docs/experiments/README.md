@@ -26,7 +26,7 @@ suggested several of these experiments are in [../research/](../research/), and
 | [EXP-02](EXP-02-v2-vs-baselines.md) | Did v2's forecasting models beat an average? | done |
 | [EXP-03](EXP-03-queue-forecast.md) | Can the queue be forecast better than simple rules 1 to 14 days ahead, and how fast does a queue return to normal? | done on the full build (five refits, gate scored on later windows) |
 | [EXP-04](EXP-04-wait-time.md) | How long will a ship arriving tomorrow wait, and is the estimate better than port history? | done on the full build |
-| EXP-05 | Do the anomaly flags catch known disruptions without crying wolf? | protocol fixed (freeze on 2024, test on 2025-26 against an independent event table); the event table is being compiled |
+| [EXP-05](EXP-05-anomalies.md) | Do the anomaly flags catch known disruptions without crying wolf? | done on the full build (53 events from 2025-26 dated from non-AIS sources); the detectors lost to a 95th-percentile threshold, which is served |
 | [EXP-06](EXP-06-label-sensitivity.md) | How much do the label thresholds move the counts? | done on the full build |
 | [EXP-07](EXP-07-nlp.md) | Do the port resolver, intent model and number check work on questions nobody tuned them on? | done: two blind runs on separate test sets (the second on the final snapshot), and one rerun after fixes |
 | [EXP-08](EXP-08-remaining-wait.md) | For a ship already waiting, how much longer until it gets a berth? | done on the full build, after fixing which port a wait is charged to |

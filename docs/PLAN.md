@@ -63,7 +63,10 @@ be re-checked before money is committed.
   ([EXP-03](experiments/EXP-03-queue-forecast.md)), the wait of a ship arriving
   tomorrow ([EXP-04](experiments/EXP-04-wait-time.md)), the remaining wait of a
   ship already waiting ([EXP-08](experiments/EXP-08-remaining-wait.md)) and
-  unusual-day flags (EXP-05, waiting for an independent event list).
+  unusual-day flags ([EXP-05](experiments/EXP-05-anomalies.md)). For the flags
+  the simple rule won: on 2025-26 disruptions dated from sources other than
+  AIS, a 95th-percentile threshold on the queue caught more than the four
+  purpose-built detectors, so the threshold is served.
 * **Serving:** one frozen snapshot, a read-only API, a React frontend, and an
   advisor that answers from tool calls and checks every number it writes
   ([EXP-07](experiments/EXP-07-nlp.md)). It runs on a laptop; no language
@@ -359,7 +362,7 @@ What should be said plainly about these numbers:
 | **Queue outlook**, 1 to 14 days, with an 80% interval | monitored ports | queue history, berth occupancy, recent waits | Built. Per horizon and port size, the model or the best simple rule is served, whichever the gate in 5.6 picks |
 | **Waiting time** of a ship arriving tomorrow, by class and length | monitored ports with at least 30 past calls of the class | calls built from the episodes | Built; beats each port's history ([EXP-04](experiments/EXP-04-wait-time.md)) |
 | **Remaining wait** of each ship at anchor | ships waiting in the last observed hour | waits built from the episodes | Built; beats a life table ([EXP-08](experiments/EXP-08-remaining-wait.md)) |
-| **Unusual days** | monitored ports | the port-day panel | Built; the test against an independent list of events (EXP-05) is pending |
+| **Unusual days** | monitored ports | the port-day panel | Built and tested on 53 independent 2025-26 events. The four detectors caught 27% of event-ports and a 95th-percentile threshold 43.5%, so the threshold is served ([EXP-05](experiments/EXP-05-anomalies.md)) |
 | **Demand context**: traffic above or below normal | the 18 ports with at least 3 calls a day | PortWatch | Not built. PortWatch supplies the port list and its disruption records |
 | **Advisor** | all of the above | the snapshot, through tool calls | Built (5.7) |
 
@@ -408,7 +411,11 @@ decision, and the API serves only what passed (details in
    place in the queue as a feature.
 6. **Unusual days**: causal rules per port (a robust z-score surge, berth
    activity dropping or declining, a CUSUM build-up), each run of flagged days
-   matched to known events.
+   matched to known events. On independent events from 2025-26 they caught
+   fewer than a threshold on the queue (the 95th percentile of the port's
+   previous 365 days), which is served instead. They are still computed, so
+   that later data can test them again through the same gate
+   ([EXP-05](experiments/EXP-05-anomalies.md)).
 7. **Status from the port's own history**: `high` when today's queue is at or
    above the 90th percentile of the port's 365 days up to the data date (and
    at least 2 ships), `elevated` at or above the 75th percentile (and at least
@@ -459,6 +466,12 @@ Each served horizon carries its method in the API, for example
 The wait models have a gate of the same kind: lower loss than the baseline
 with a 95% interval above zero on every scored quantity. Both pass on the full
 build.
+
+The unusual-day flags got a gate only after their first test, in the same
+form: the four detectors are served only if they catch more test event-ports
+than the 95th-percentile threshold, by an exact paired (McNemar) test at the 5%
+level. They caught fewer (31 of 115 against 50, p = 0.002), so the threshold is
+served ([EXP-05](experiments/EXP-05-anomalies.md)).
 
 ### 5.7 The advisor
 
@@ -765,8 +778,11 @@ Done unless marked otherwise.
 - [x] Backtest per port, horizon and size group; the gate, scored on later
       windows
 - [x] Waiting time, remaining wait, unusual-day flags
-- [ ] EXP-05: the flags against an independent list of 2025-26 events, with
-      thresholds frozen on 2024 (the event list is being compiled)
+- [x] EXP-05: the flags against an independent list of 2025-26 events, with
+      thresholds frozen on 2024. The threshold baseline won and is served
+      ([EXP-05](experiments/EXP-05-anomalies.md))
+- [ ] An hourly closure signal for the Gulf ports with complete pilot logs;
+      retest the detectors on the October-December 2026 AIS release
 - [ ] Next model round on refit windows after September 2026: arrival
       information for the large ports, count-model baselines, recalibration
       of the remaining-wait chances (they run 2-5 points low between 0.1 and
@@ -798,12 +814,11 @@ Done unless marked otherwise.
 
 **Phase 6. Write-up**
 
-- [x] Experiment write-ups EXP-01 to EXP-04 and EXP-06 to EXP-08, each with what,
-      why, how, where, results and caveats; EXP-02 includes the negative
-      result on arrivals forecasting, which is a real finding and a stronger
-      capstone story than the original claim
+- [x] Experiment write-ups EXP-01 to EXP-08, each with what, why, how, where,
+      results and caveats; EXP-02 includes the negative result on arrivals
+      forecasting, which is a real finding and a stronger capstone story than
+      the original claim, and EXP-05 one on the unusual-day detectors
 - [x] [ARCHITECTURE.md](ARCHITECTURE.md) and [RESEARCH.md](RESEARCH.md)
-- [ ] EXP-05
 
 ---
 

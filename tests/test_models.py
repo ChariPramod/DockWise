@@ -1,12 +1,15 @@
 """Model pipelines on small synthetic data: no leakage, the gate, calls, mixtures, detectors."""
 
+import json
 from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from dockwise.evaluation import metrics
 from dockwise.models import anomaly, features, queue_forecast, wait_time
+from dockwise.nlp.ports import PORT_STATES
 
 
 def wait_totals(n: int, mean_days: float) -> dict:
@@ -226,6 +229,55 @@ def test_event_recall_counts_flags_in_the_window():
     combined = summary.set_index("detector").loc["combined"]
     assert combined["event_ports"] == 2 and combined["detected"] >= 1
     assert pairs[(pairs["detector"] == "berth_activity_drop") & (pairs["event"] == "closure")]["detected"].all()
+
+
+def test_event_scoring_keeps_to_its_period_and_does_not_score_demand_shifts():
+    p = detector_panel()
+    runs = anomaly.runs(anomaly.flags(anomaly.scores(p)))
+    events = [anomaly.Event("closure", date(2024, 5, 1), date(2024, 5, 3), ("P2",), "test", "closure"),
+              anomaly.Event("tariff dip", date(2024, 4, 9), date(2024, 4, 12), ("P1",), "test", "demand"),
+              anomaly.Event("storm", date(2024, 3, 1), date(2024, 3, 2), ("P0",), "test", "weather")]
+    summary, pairs = anomaly.evaluate(runs, p, events, start=date(2024, 4, 1))
+    combined = summary.set_index("detector").loc["combined"]
+    assert combined["event_ports"] == 1 and combined["detected"] == 1  # the storm is before the period
+    assert (combined["recall_lo"], combined["recall_hi"]) == pytest.approx((0.025, 1.0))
+    assert set(pairs["event"]) == {"closure"}
+    # the spike on 10 April falls in the demand shift's window, so it is not counted as a false alarm
+    surge = summary.set_index("detector").loc["queue_surge"]
+    assert surge["share_of_runs_in_event_windows"] > 0
+    table = anomaly.event_table(pairs)
+    assert table.loc[0, "event"] == "closure" and table.loc[0, "detected"] == 1
+    assert "berth_activity_drop" in table.loc[0, "detectors"]
+
+
+def test_gate_serves_the_detectors_only_if_they_catch_more_events_than_the_baseline():
+    def pairs(flags: list[bool], rule: list[bool]) -> pd.DataFrame:
+        rows = [{"detector": d, "event": f"e{i}", "port": "P", "detected": hit}
+                for d, hits in (("combined", flags), ("p95_rule", rule)) for i, hit in enumerate(hits)]
+        return pd.DataFrame(rows)
+
+    worse = anomaly.gate(pairs([True] * 3 + [False] * 17, [True] * 15 + [False] * 5))
+    assert worse["served"] == "baseline" and worse["baseline_only"] == 12 and worse["detectors_only"] == 0
+    better = anomaly.gate(pairs([True] * 15 + [False] * 5, [False] * 20))
+    assert better["served"] == "detectors" and better["p_value"] < 0.05
+    level = anomaly.gate(pairs([True, False] * 5, [False, True] * 5))  # ahead nowhere: the baseline stays
+    assert level["served"] == "baseline"
+
+
+def test_exact_binomial_interval():
+    assert metrics.exact_binomial_ci(0, 10) == pytest.approx((0.0, 1 - 0.025 ** 0.1))
+    assert metrics.exact_binomial_ci(10, 10) == pytest.approx((0.025 ** 0.1, 1.0))
+    assert metrics.exact_binomial_ci(5, 10) == pytest.approx((0.1871, 0.8129), abs=1e-4)
+
+
+def test_the_independent_event_table_is_valid(monkeypatch):
+    monkeypatch.setattr(anomaly.registry, "load", lambda: pd.DataFrame({"name": list(PORT_STATES)}))
+    events = anomaly.independent_events()
+    assert len(events) >= 50 and len({e.name for e in events}) == len(events)
+    assert all(date(2024, 1, 1) <= e.start <= e.end <= date(2026, 9, 30) for e in events)
+    raw = json.loads(anomaly.EVENTS_FILE.read_text())
+    assert all(r["evidence"] and any(u.startswith("https://") for u in r["sources"]) for r in raw)
+    assert {e.kind for e in events} <= set(anomaly.EVENT_KINDS)
 
 
 def test_cusum_restarts_after_an_alarm():

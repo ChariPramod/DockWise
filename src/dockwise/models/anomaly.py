@@ -27,28 +27,43 @@ How (every detector is causal: a day is judged only against days before it)
                          Key Bridge collapse in the development window, so
                          that event is not a clean test of this detector.
 
-    Thresholds were set from the alert rate on days outside every known event
-    (about 2.5 flag runs per port per year in total), never from the events
-    themselves, which are kept for measuring recall.
+    Thresholds were set on January to May 2024, the first months built, from
+    the alert rate on days outside every known event (about 2.5 flag runs per
+    port per year in total), never from the events themselves, which are kept
+    for measuring recall. Nothing has been tuned on later days.
 
 Baseline
     p95_rule             ships waiting above the port's trailing-year 95th
                          percentile (and at least 2 ships): what a dashboard
                          threshold would do.
 
-Evaluation
-    There is no complete list of port disruptions, so recall is measured on
-    known events (a curated list plus the IMF PortWatch disruptions database)
-    and precision can only be bounded. An (event, port) pair counts as
-    detected when any flag fires at that port from 2 days before the event
-    to 7 days after it. Reported per detector: recall, detection delay,
-    flag runs per port-year outside any event window (the alert burden) and
-    the share of runs that fall in an event window (a lower bound on
-    precision, since many real disruptions are not in any list).
+Gate (the rule every model follows: it ships only if it beats the baseline)
+    The four detectors are served only if, on the test events, they catch more
+    event-port pairs than the baseline by an exact paired (McNemar) test at the
+    5% level. Otherwise the baseline's flags are served, as
+    `queue_above_95th_percentile`, and the detectors are still computed and
+    scored so that later data can test them again. The gate was written after
+    the first test run (EXP-05), in the form the rule states.
+
+Evaluation (EXP-05)
+    Recall is measured on an independent table of US port disruptions from
+    2024 to September 2026 (`data/port_disruptions.json`), dated from USCG
+    notices, NHC advisories, pilot logs, port, union and company statements
+    and the trade press, never from AIS. Events from 1 January 2025 are the
+    test, since the thresholds were fixed on 2024 data. An (event, port) pair
+    counts as detected when any flag fires at that port from 2 days before the
+    event to 7 days after it. Reported per detector: recall with an exact
+    binomial interval, detection delay, flag runs per port-year outside every
+    event window (the alert burden) and the share of runs inside one (a lower
+    bound on precision: the table misses many short closures). Demand shifts
+    mark event windows but are not scored as disruptions. The curated list and
+    IMF PortWatch's disruptions, which PortWatch derives from AIS, are scored
+    too, for comparison.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -58,6 +73,7 @@ import numpy as np
 import pandas as pd
 
 from dockwise import config
+from dockwise.evaluation import metrics
 from dockwise.models import common
 from dockwise.ports import registry
 
@@ -85,6 +101,14 @@ EVENT_BEFORE_DAYS = 2
 EVENT_AFTER_DAYS = 7
 KINDS = ("queue_surge", "berth_activity_drop", "sustained_build_up", "berth_activity_decline")
 DISRUPTIONS_FILE = config.RAW / "portwatch" / "disruptions.parquet"
+EVENTS_FILE = Path(__file__).parent / "data" / "port_disruptions.json"
+EVENT_KINDS = ("weather", "closure", "infrastructure", "strike", "cyber", "demand")
+NOT_DISRUPTIONS = ("demand",)  # they mark event windows but are not scored for recall
+DEVELOPMENT_DAYS = (date(2024, 1, 1), date(2024, 5, 31))  # what the thresholds were set on
+TEST_START = date(2025, 1, 1)  # EXP-05: the thresholds were fixed on 2024 data
+BASELINE = "p95_rule"
+SERVED_BASELINE = "queue_above_95th_percentile"  # the baseline's kind where it is served
+GATE_ALPHA = 0.05
 
 ILA_PORTS = (
     "Boston", "New York-New Jersey", "Philadelphia", "Wilmington, DE", "Baltimore", "Port of Virginia",
@@ -101,6 +125,9 @@ class Event:
     end: date
     ports: tuple[str, ...]
     source: str
+    kind: str = "disruption"
+    severity: str | None = None
+    confidence: str | None = None
 
 
 # Dates from public reporting; ports are those named as closed or struck. PortWatch's
@@ -118,6 +145,20 @@ CURATED = (
     Event("Hurricane Milton", date(2024, 10, 7), date(2024, 10, 11),
           ("Tampa Port", "Port Manatee", "Canaveral Harbor"), "curated"),
 )
+
+
+def independent_events(path: Path = EVENTS_FILE) -> list[Event]:
+    """The independent event table, checked: registry port names, known kinds, start <= end."""
+    names = set(registry.load()["name"])
+    events = []
+    for r in json.loads(path.read_text()):
+        start, end = date.fromisoformat(r["start"]), date.fromisoformat(r["end"])
+        unknown = [p for p in r["ports"] if p not in names]
+        if unknown or r["kind"] not in EVENT_KINDS or end < start:
+            raise ValueError(f"bad event {r['name']!r}: ports {unknown}, kind {r['kind']}, {start} to {end}")
+        events.append(Event(r["name"], start, end, tuple(r["ports"]), "independent", r["kind"],
+                            r.get("severity"), r.get("confidence")))
+    return events
 
 
 def known_events() -> list[Event]:
@@ -248,7 +289,8 @@ def explain(r) -> str:
     if r.kind == "berth_activity_decline":
         return (f"ships at berth declined over several days, to {r.observed:.1f} against a median of "
                 f"{r.expected:.1f} over the previous 8 weeks, {span}")
-    return f"ships waiting {r.observed:.1f}, above the trailing-year 95th percentile {r.expected:.1f}, {span}"
+    return (f"ships waiting reached {r.observed:.1f}, above the 95th percentile of the previous 365 days "
+            f"({r.expected:.1f}), {span}")
 
 
 def attach_events(out: pd.DataFrame, events: list[Event]) -> pd.Series:
@@ -264,16 +306,25 @@ def attach_events(out: pd.DataFrame, events: list[Event]) -> pd.Series:
 # ── evaluation ────────────────────────────────────────────────────────────────
 
 
-def evaluate(all_runs: pd.DataFrame, panel: pd.DataFrame, events: list[Event]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def evaluate(all_runs: pd.DataFrame, panel: pd.DataFrame, events: list[Event], start: date | None = None,
+             end: date | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Score each detector on the (event, port) pairs whose event starts from `start` to `end`
+    (default: the whole panel), and count its alert burden on those days.
+
+    A pair needs a modelled port and TRAIL_DAYS of history before the event. Every event
+    marks a window, but events of a kind in NOT_DISRUPTIONS are not scored for recall. A
+    flag run belongs to the period of its first day.
+    """
     first, last = min(panel["date"]), max(panel["date"])
+    lo_day, hi_day = max(first, start or first), min(last, end or last)
     ports = set(panel["port"].unique())
-    pairs = [(e, p) for e in events for p in e.ports
-             if p in ports and e.start - timedelta(days=TRAIL_DAYS) >= first and e.start <= last]
-    detectors = {k: all_runs[all_runs["kind"] == k] for k in (*KINDS, "p95_rule")}
-    detectors["combined"] = all_runs[all_runs["kind"].isin(KINDS)]
-    port_years = len(ports) * ((last - first).days + 1) / 365.25
+    pairs = [(e, p) for e in events if e.kind not in NOT_DISRUPTIONS for p in e.ports
+             if p in ports and e.start - timedelta(days=TRAIL_DAYS) >= first and lo_day <= e.start <= hi_day]
+    kinds = {k: [k] for k in (*KINDS, "p95_rule")} | {"combined": list(KINDS)}
+    port_years = len(ports) * ((hi_day - lo_day).days + 1) / 365.25
     per_pair, summary = [], []
-    for name, r in detectors.items():
+    for name, members in kinds.items():
+        r = all_runs[all_runs["kind"].isin(members)]
         hits, delays = 0, []
         for e, p in pairs:
             lo, hi = e.start - timedelta(days=EVENT_BEFORE_DAYS), e.end + timedelta(days=EVENT_AFTER_DAYS)
@@ -283,17 +334,69 @@ def evaluate(all_runs: pd.DataFrame, panel: pd.DataFrame, events: list[Event]) -
             hits += ok
             if ok:
                 delays.append(delay)
-            per_pair.append({"detector": name, "event": e.name, "source": e.source, "port": p,
-                             "detected": ok, "delay_days": delay})
-        in_event = attach_events(r, events).notna() if len(r) else pd.Series(dtype=bool)
+            per_pair.append({"detector": name, "event": e.name, "source": e.source, "kind": e.kind,
+                             "severity": e.severity, "confidence": e.confidence, "start": e.start,
+                             "end": e.end, "port": p, "detected": ok, "delay_days": delay})
+        here = r[(r["date"] >= lo_day) & (r["date"] <= hi_day)]
+        in_event = attach_events(here, events).notna() if len(here) else pd.Series(dtype=bool)
+        recall_lo, recall_hi = metrics.exact_binomial_ci(hits, len(pairs))
         summary.append({
             "detector": name, "event_ports": len(pairs), "detected": hits,
-            "recall": hits / len(pairs) if pairs else np.nan,
+            "recall": hits / len(pairs) if pairs else np.nan, "recall_lo": recall_lo, "recall_hi": recall_hi,
             "median_delay_days": float(np.median(delays)) if delays else np.nan,
-            "runs": len(r), "runs_per_port_year_outside_events": float((~in_event).sum() / port_years),
-            "share_of_runs_in_event_windows": float(in_event.mean()) if len(r) else np.nan,
+            "runs": len(here), "runs_per_port_year_outside_events": float((~in_event).sum() / port_years),
+            "share_of_runs_in_event_windows": float(in_event.mean()) if len(here) else np.nan,
         })
-    return pd.DataFrame(summary), pd.DataFrame(per_pair)
+    columns = ["detector", "event", "source", "kind", "severity", "confidence", "start", "end", "port",
+               "detected", "delay_days"]
+    return pd.DataFrame(summary), pd.DataFrame(per_pair, columns=columns)
+
+
+def recall_by(per_pair: pd.DataFrame, by: str, detector: str = "combined") -> pd.DataFrame:
+    """Recall of one detector within each value of `by` (event kind, severity, confidence)."""
+    rows = []
+    for key, g in per_pair[per_pair["detector"] == detector].groupby(by, dropna=False):
+        k, n = int(g["detected"].sum()), len(g)
+        lo, hi = metrics.exact_binomial_ci(k, n)
+        rows.append({by: key, "event_ports": n, "detected": k, "recall": k / n, "recall_lo": lo, "recall_hi": hi})
+    return pd.DataFrame(rows, columns=[by, "event_ports", "detected", "recall", "recall_lo", "recall_hi"])
+
+
+def event_table(per_pair: pd.DataFrame) -> pd.DataFrame:
+    """One row per event: ports scored, ports where any flag fired, and which detectors fired."""
+    columns = ["start", "end", "event", "kind", "severity", "ports", "detected", "detectors"]
+    combined = per_pair[per_pair["detector"] == "combined"]
+    if combined.empty:
+        return pd.DataFrame(columns=columns)
+    out = combined.groupby(["event", "start", "end"], sort=False).agg(
+        kind=("kind", "first"), severity=("severity", "first"), ports=("port", "size"),
+        detected=("detected", "sum")).reset_index()
+    fired = per_pair[per_pair["detector"].isin(KINDS) & per_pair["detected"].astype(bool)]
+    which = fired.groupby("event")["detector"].agg(lambda d: ", ".join(k for k in KINDS if k in set(d)))
+    out["detectors"] = out["event"].map(which).fillna("")
+    return out.sort_values(["start", "event"])[columns].reset_index(drop=True)
+
+
+def gate(test_pairs: pd.DataFrame) -> dict:
+    """Serve the detectors only if they catch more test event-port pairs than the baseline, by
+    an exact paired test at GATE_ALPHA; otherwise serve the baseline."""
+    from scipy.stats import binomtest
+
+    scored = test_pairs[test_pairs["detector"].isin(["combined", BASELINE])]
+    wide = scored.pivot_table(index=["event", "port"], columns="detector", values="detected", aggfunc="first")
+    if wide.empty:
+        return {"served": "baseline", "reason": "no test events", "event_ports": 0}
+    flags, rule = wide["combined"].astype(bool), wide[BASELINE].astype(bool)
+    flags_only, rule_only = int((flags & ~rule).sum()), int((~flags & rule).sum())
+    p = float(binomtest(flags_only, flags_only + rule_only).pvalue) if flags_only + rule_only else 1.0
+    passed = flags_only > rule_only and p < GATE_ALPHA
+    return {
+        "served": "detectors" if passed else "baseline", "event_ports": len(wide),
+        "detected_by_detectors": int(flags.sum()), "detected_by_baseline": int(rule.sum()),
+        "detectors_only": flags_only, "baseline_only": rule_only, "p_value": p, "alpha": GATE_ALPHA,
+        "reason": ("the detectors caught more test events than the baseline" if passed else
+                   "the detectors did not catch more test events than the baseline"),
+    }
 
 
 # ── pipeline ──────────────────────────────────────────────────────────────────
@@ -303,43 +406,87 @@ def run(panel: pd.DataFrame | None = None) -> Path:
     panel = common.daily_panel() if panel is None else panel
     s = scores(panel)
     all_runs = runs(flags(s))
-    events = known_events()
-    summary, per_pair = evaluate(all_runs, panel, events)
-    served = all_runs[all_runs["kind"].isin(KINDS)].copy()
+    independent = independent_events()
+    known = known_events()
+    test, test_pairs = evaluate(all_runs, panel, independent, start=TEST_START)
+    year, year_pairs = evaluate(all_runs, panel, independent, end=TEST_START - timedelta(days=1))
+    listed, listed_pairs = evaluate(all_runs, panel, known)
+    decision = gate(test_pairs)
+    served_kinds = KINDS if decision["served"] == "detectors" else (BASELINE,)
+    served = all_runs[all_runs["kind"].isin(served_kinds)].copy()
     served["explanation"] = [explain(r) for r in served.itertuples()]
-    served["event"] = attach_events(served, events)
+    served["event"] = attach_events(served, independent + known)
+    served["kind"] = served["kind"].replace({BASELINE: SERVED_BASELINE})
     out_dir = common.model_dir(NAME)
     served.to_parquet(out_dir / "anomalies.parquet", index=False)
-    per_pair.to_parquet(out_dir / "events.parquet", index=False)
-    combined = summary.set_index("detector").loc["combined"]
-    base = summary.set_index("detector").loc["p95_rule"]
-    detected = per_pair[(per_pair["detector"] == "combined")]
-    by_event = detected.groupby("event")["detected"].agg(["size", "sum"]).rename(
-        columns={"size": "ports", "sum": "detected"}).reset_index()
+    pairs = pd.concat([test_pairs.assign(period="test"), year_pairs.assign(period="2024"),
+                       listed_pairs.assign(period="curated and PortWatch")], ignore_index=True)
+    pairs.to_parquet(out_dir / "events.parquet", index=False)
+    first, last = min(panel["date"]), max(panel["date"])
+    dev_from, dev_to = DEVELOPMENT_DAYS
     (out_dir / "report.md").write_text(
-        f"# Anomaly flags\n\n{min(panel['date'])} to {max(panel['date'])}, {panel['port'].nunique()} ports.\n\n"
-        f"## Detectors against known events\n\n{common.md_table(summary)}\n\n## By event (combined detector)\n\n"
-        f"{common.md_table(by_event)}\n"
+        f"# Anomaly flags\n\n{first} to {last}, {panel['port'].nunique()} ports. Thresholds set on "
+        f"{dev_from} to {dev_to} and not changed since.\n\n"
+        f"## Test: independent events starting from {TEST_START}\n\n{common.md_table(test)}\n\n"
+        f"### Gate\n\nServed: {decision['served']} ({decision['reason']}). Of "
+        f"{decision['event_ports']} test event-port pairs, only the detectors caught "
+        f"{decision.get('detectors_only', 0)} and only the baseline {decision.get('baseline_only', 0)}; "
+        f"exact paired test p = {decision.get('p_value', float('nan')):.3g}.\n\n"
+        f"### Combined detector, by event kind\n\n{common.md_table(recall_by(test_pairs, 'kind'))}\n\n"
+        f"### Combined detector, by severity\n\n{common.md_table(recall_by(test_pairs, 'severity'))}\n\n"
+        f"### Combined detector, by confidence in the dates\n\n"
+        f"{common.md_table(recall_by(test_pairs, 'confidence'))}\n\n"
+        f"### By event\n\n{common.md_table(event_table(test_pairs))}\n\n"
+        f"## 2024: independent events (the thresholds were set on {dev_from} to {dev_to})\n\n"
+        f"{common.md_table(year)}\n\n### By event\n\n{common.md_table(event_table(year_pairs))}\n\n"
+        f"## For comparison: the curated list and PortWatch's disruptions, whole period\n\n"
+        f"{common.md_table(listed)}\n\n### By event\n\n{common.md_table(event_table(listed_pairs))}\n"
     )
+    combined = test.set_index("detector").loc["combined"]
+    base = test.set_index("detector").loc[BASELINE]
+    n_events = test_pairs.loc[test_pairs["detector"] == "combined", "event"].nunique()
+    detectors = ("causal robust z-score (trailing 56-day median and MAD) for queue surges, berth occupancy "
+                 "against its 28-day median for activity drops, one-sided CUSUM for sustained build-ups and "
+                 "for declines in berth occupancy")
+    threshold = "ships waiting above the 95th percentile of the previous 365 days, and at least 2 ships"
+    served_text = (f"{threshold} (the baseline)" if decision["served"] == "baseline" else detectors)
     card = {
         "version": VERSION,
-        "method": "causal robust z-score (trailing 56-day median and MAD) for queue surges, berth occupancy "
-                  "against its 28-day median for activity drops, one-sided CUSUM for sustained build-ups",
+        "method": f"Served: {served_text}. Also computed and scored: "
+                  f"{detectors if decision['served'] == 'baseline' else threshold}.",
+        "gate": decision,
+        "served_kinds": [SERVED_BASELINE] if decision["served"] == "baseline" else list(KINDS),
         "thresholds": {"z": Z_FLAG, "min_excess_ships": MIN_EXCESS_SHIPS, "berth_drop_share": BERTH_DROP_SHARE,
                        "min_berth_level": MIN_BERTH_LEVEL, "cusum_k": CUSUM_K, "cusum_h": CUSUM_H},
-        "events": [{"name": e.name, "start": e.start, "end": e.end, "ports": list(e.ports), "source": e.source}
-                   for e in events],
-        "evaluation": summary.to_dict("records"),
-        "by_event": by_event.to_dict("records"),
+        "thresholds_set_on": {"from": dev_from, "to": dev_to},
+        "test_from": TEST_START,
+        "events": [{"name": e.name, "start": e.start, "end": e.end, "ports": list(e.ports), "source": e.source,
+                    "kind": e.kind} for e in independent + known],
+        "evaluation": test.to_dict("records"),
+        "evaluation_2024": year.to_dict("records"),
+        "evaluation_curated_and_portwatch": listed.to_dict("records"),
+        "by_event": event_table(test_pairs).to_dict("records"),
         "summary": (
-            f"Against {int(combined['event_ports'])} known event-port pairs the flags fired for "
-            f"{int(combined['detected'])} ({combined['recall']:.0%}), against {base['recall']:.0%} for a simple "
-            f"95th-percentile threshold; {combined['runs_per_port_year_outside_events']:.1f} flag runs per port "
-            f"per year fall outside known events (the threshold: {base['runs_per_port_year_outside_events']:.1f})."
-        ),
+            f"Tested on {n_events} port disruptions from {TEST_START} on ({int(combined['event_ports'])} "
+            f"event-port pairs), dated from sources other than AIS: the four detectors fired for "
+            f"{int(combined['detected'])} pairs ({combined['recall']:.0%}, 95% interval "
+            f"{combined['recall_lo']:.0%} to {combined['recall_hi']:.0%}) and a simple threshold, ships waiting "
+            f"above the port's 95th percentile of the previous 365 days, for {int(base['detected'])} "
+            f"({base['recall']:.0%}, {base['recall_lo']:.0%} to {base['recall_hi']:.0%}). Outside every listed "
+            f"event the detectors raise {combined['runs_per_port_year_outside_events']:.1f} flag runs per port "
+            f"per year and the threshold {base['runs_per_port_year_outside_events']:.1f}. "
+            + ("The detectors caught more events than the threshold, so they are served."
+               if decision["served"] == "detectors"
+               else "The detectors did not catch more events than the threshold, so the threshold's flags "
+                    "are served.")
+        ) if combined["event_ports"] else "No test events.",
         "caveats": [
-            "Recall is measured on the few disruptions with public dates and ports; most real anomalies have no label.",
-            "Flags outside known events are not necessarily false: they include unlisted closures and fog.",
+            "Recall is measured on disruptions with public dates and ports; short fog and wind closures are "
+            "listed in full only for the Sabine-Neches waterway and Lake Charles.",
+            "Flags outside listed events are not necessarily false: they include unlisted closures and fog.",
+            "The berth-activity decline detector was added after looking at the Key Bridge collapse in 2024.",
+            "The gate was added after the first test run, in the form the project's rule for every model "
+            "states; the detectors themselves were not changed.",
         ],
     }
     common.write_card(NAME, card)
