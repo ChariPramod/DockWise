@@ -40,6 +40,7 @@ def run() -> Path:
 
     summary = (f"Waiting {DESCRIBED[measure]} checked against the official BTS series. "
                + "; ".join(line(r) for _, r in (held if len(held) else best).head(3).iterrows()))
+    tag_check = vessels.last_check()
     card = {
         "version": VERSION,
         "method": "hourly vessel states from NOAA AIS (berth / waiting / moving), waiting ships attributed to "
@@ -47,10 +48,12 @@ def run() -> Path:
                   "the docks they berth at",
         "thresholds": {"still_kn": states.STILL_KN, "loiter_kn": states.LOITER_KN,
                        "loiter_nm_per_hour": states.LOITER_NM_PER_HOUR, "berth_dock_m": states.BERTH_DOCK_M,
-                       "dock_liner_share": vessels.DOCK_LINER_SHARE,
-                       "ship_container_share": vessels.SHIP_CONTAINER_SHARE},
+                       "dock_liner_share": tag_check.get("dock_liner_share", vessels.DOCK_LINER_SHARE),
+                       "ship_container_share": tag_check.get("ship_container_share",
+                                                             vessels.SHIP_CONTAINER_SHARE)},
         "measure": measure,
-        "container_tag_check": vessels.last_check(),
+        "container_tag_check": {k: v for k, v in tag_check.items() if k != "grid"},
+        "container_tag_grid": tag_check.get("grid", []),
         "agreement": table.to_dict("records"),
         "summary": summary,
         "caveats": [

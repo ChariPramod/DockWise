@@ -51,6 +51,23 @@ def test_check_never_grades_a_ship_with_docks_scored_from_itself():
     assert result["other_named"] == 2 and result["other_tagged"] == 0.0
 
 
+def test_thresholds_are_chosen_by_recall_without_tagging_car_carriers(monkeypatch):
+    calls = []
+
+    def fake_check(hours, names, dock_share=0.2, ship_share=0.5):
+        calls.append((dock_share, ship_share))
+        # the loosest setting finds the most liner ships but tags car carriers; the next is clean
+        recall = {0.1: 0.99, 0.2: 0.95, 0.3: 0.95}[dock_share]
+        return {"liner_named": 10, "liner_recall": recall, "other_named": 5,
+                "other_tagged": 0.2 if dock_share == 0.1 else 0.0, "tagged": 1, "tagged_without_brand": 0}
+
+    monkeypatch.setattr(vessels, "check", fake_check)
+    monkeypatch.setattr(vessels, "THRESHOLD_GRID", ((0.1, 0.5), (0.2, 0.5), (0.3, 0.5)))
+    chosen, grid = vessels.choose(BERTHS, NAMES)
+    assert len(grid) == 3 and calls == [(0.1, 0.5), (0.2, 0.5), (0.3, 0.5)]
+    assert chosen["dock_liner_share"] == 0.3  # 0.1 tags car carriers; 0.2 and 0.3 tie, the stricter wins
+
+
 PORTS = pd.DataFrame({
     "name": ["Los Angeles-Long Beach", "Savannah", "Charleston", "Houston"],
     "region": ["West Coast", "East Coast", "East Coast", "Gulf Coast"],

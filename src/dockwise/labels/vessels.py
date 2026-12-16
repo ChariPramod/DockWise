@@ -13,15 +13,22 @@ docks are scored from the ships that use them:
 1. Ships whose names carry a container-line brand (MSC, MAERSK, CMA CGM,
    COSCO, EVER, ONE, ...) are container ships. They are only a weak label:
    most container ships are chartered and carry other names.
-2. A dock is a container dock when liner-named ships account for at least
-   DOCK_LINER_SHARE of the cargo-ship hours spent at it (shrunk toward zero
-   for little-used docks).
-3. A ship is a container ship when at least SHIP_CONTAINER_SHARE of its
-   berth hours next to a dock are at container docks.
+2. A dock is a container dock when liner-named ships account for at least a
+   dock share of the cargo-ship hours spent at it (shrunk toward zero for
+   little-used docks).
+3. A ship is a container ship when at least a ship share of its berth hours
+   next to a dock are at container docks.
 
 `check()` measures the rule without grading it on its own labels: docks are
 scored with a fifth of the liner-named ships left out, and the rule is tested
 on that fifth, and on ships whose names mark them as car carriers or bulkers.
+
+The two shares are chosen by that check alone, at every build: of the settings
+in THRESHOLD_GRID, the one that finds the most held-out liner-named ships while
+tagging at most MAX_OTHER_TAGGED of the car carriers and bulkers. More data can
+therefore move them (EXP-01: 0.2 on the development build, where 0.15 tagged
+1.1% of car carriers and bulkers; 0.15 on the full build). The official BTS
+counts never enter the choice.
 
 The tag is a property of the ship over all the data on disk, so a ship that
 has not yet berthed anywhere in it is not tagged. That undercounts at the
@@ -52,8 +59,11 @@ CHECK_FILE = config.PROCESSED / "labels" / "vessels_check.json"
 
 DOCK_RADIUS_M = 1000.0  # a berth hour belongs to the nearest dock point within this
 PRIOR_HOURS = 24.0  # added to a dock's hours, so a dock seen once cannot score 1.0
+# The shares used when the check cannot rank the grid (no labelled ships), and the defaults of tag()
 DOCK_LINER_SHARE = 0.2
 SHIP_CONTAINER_SHARE = 0.5
+THRESHOLD_GRID = ((0.15, 0.5), (0.2, 0.5), (0.3, 0.5), (0.4, 0.5), (0.2, 0.3), (0.2, 0.7))
+MAX_OTHER_TAGGED = 0.01  # share of car carriers and bulkers a setting may tag
 FOLDS = 5
 CHUNK_DAYS = 31
 
@@ -166,21 +176,39 @@ def check(hours: pd.DataFrame, names: pd.Series, dock_share: float = DOCK_LINER_
     }
 
 
+def choose(hours: pd.DataFrame, names: pd.Series) -> tuple[dict, list[dict]]:
+    """The grid setting with the best held-out recall among those that tag at most
+    MAX_OTHER_TAGGED of the car carriers and bulkers (ties go to the stricter
+    setting), and the check of every setting."""
+    grid = [{"dock_liner_share": d, "ship_container_share": s, **check(hours, names, d, s)}
+            for d, s in THRESHOLD_GRID]
+    ranked = [g for g in grid if g["liner_recall"] is not None
+              and (g["other_tagged"] or 0.0) <= MAX_OTHER_TAGGED]
+    if not ranked:
+        fallback = {"dock_liner_share": DOCK_LINER_SHARE, "ship_container_share": SHIP_CONTAINER_SHARE}
+        return {**fallback, **check(hours, names)}, grid
+    best = max(ranked, key=lambda g: (g["liner_recall"], g["dock_liner_share"], g["ship_container_share"]))
+    return best, grid
+
+
 def build(days: Sequence[date] | None = None) -> Path:
     """The ship register: one row per cargo ship seen at berth, with the container tag.
 
-    The cross-fitted check of the rule is written next to it, for the labels card.
+    The cross-fitted check of the chosen rule, and of every setting tried, is
+    written next to it for the labels card.
     """
     hours, names = berth_hours(days)
+    chosen, grid = choose(hours, names)
     labels = weak_labels(names)
-    reg = tag(hours, labels["liner"]).join(names).join(labels)
+    reg = tag(hours, labels["liner"], chosen["dock_liner_share"], chosen["ship_container_share"])
+    reg = reg.join(names).join(labels)
     VESSELS_FILE.parent.mkdir(parents=True, exist_ok=True)
     reg.reset_index().to_parquet(VESSELS_FILE, index=False)
-    result = {"dock_liner_share": DOCK_LINER_SHARE, "ship_container_share": SHIP_CONTAINER_SHARE,
-              **check(hours, names)}
+    result = {**chosen, "rule": f"the setting with the best liner recall that tags at most "
+                                f"{MAX_OTHER_TAGGED:.0%} of car carriers and bulkers", "grid": grid}
     CHECK_FILE.write_text(json.dumps(result, indent=2) + "\n")
     logger.info("vessels: %d cargo ships at berth, %d tagged container; check %s",
-                len(reg), int(reg["container"].sum()), result)
+                len(reg), int(reg["container"].sum()), chosen)
     return VESSELS_FILE
 
 
