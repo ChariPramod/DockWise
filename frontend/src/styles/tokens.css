@@ -94,6 +94,8 @@
 
   /* Only on .slab, the sheet that lies over two bands */
   --shadow-panel: 0 0 0 1px var(--line-card), 0 16px 36px -20px light-dark(#0c1a2433, #00000099);
+  /* Only on a card or a note that lies over a map or the page */
+  --shadow-popup: 0 0 0 1px var(--rail), 0 14px 30px -12px light-dark(#0c1a2440, #00000099);
 
   /* Washes, from faint to strong */
   --wash-row: color-mix(in srgb, var(--ink) 4%, transparent); /* table row, hover */

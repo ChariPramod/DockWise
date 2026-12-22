@@ -138,16 +138,17 @@ If a new port gets a page, run the script for it: `--only <slug>`.
   colour-vision checks, so normal is not green. Magenta always means ships waiting and teal
   ships at berth; the ports on the Compare page have four checked colours plus marker
   shapes. Every chart has a legend and a table version.
-- **Missing is not zero.** A null figure shows as a dash, with "Not available: reason"
-  for screen readers and on hover.
+- **Missing is not zero.** A null figure shows as a dash with its reason in words: beside
+  it, under it, or in a note that opens from the dash.
 - **Every panel names its data date.** The head of every page gives the snapshot's
   data date and says how old it is. The archive is months old, so pages describe that date,
   not today.
 - **Failures never look calm.** Each panel has loading, empty, "not published yet" and
   error states. An error has a dark border, a cross, a plain title and "Error:" for screen
   readers, and it replaces the figures rather than showing an empty map or zeros. It is not
-  red, because red is the High status. If a refresh fails, the older figures stay up with a
-  warning. A render error inside one panel is contained by an error boundary.
+  red, because red is the High status. If a refresh fails, the older figures stay up under one
+  bar that says when they were loaded. If the API gives nothing at all, the page shows one
+  panel in place of its sections. A render error inside one panel is contained by an error boundary.
 - **Light and dark.** The app follows the system setting.
 - **Accessible.** Skip link, visible focus, labelled controls, `aria-sort` on table
   headers, keyboard-reachable port markers, a link past the map to the table, 44 px
@@ -182,7 +183,7 @@ frontend/
     │   ├── Layout, SiteHeader, FindPort, SiteFooter, PageDate, Wordmark, Icon
     │   ├── Band, Headings (PageHead, SectionHeading), Panel
     │   ├── Num (Num, Missing, Figure, DataDate, DateText), StatusBadge, SegmentedControl,
-    │   │   KeyValue, AnomalyList, QueryView, States, ErrorBoundary
+    │   │   KeyValue, AnomalyList, QueryView, States, RefreshBar, Outage, Term, ErrorBoundary
     │   ├── charts/           QueueChart, ForecastChart, CompareChart, ValidationChart,
     │   │                     PercentileBar, common (legend, tooltip, table)
     │   └── maps/             BaseMap (ChartMap), chart (map files), PortMap, VesselMap and their markers

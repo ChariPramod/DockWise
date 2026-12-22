@@ -7,6 +7,7 @@
 @import './base.css';
 @import './shell.css';
 @import './components.css';
+@import './states.css';
 @import './charts.css';
 @import './maps.css';
 @import './pages/overview.css';

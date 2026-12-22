@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/client';
 import { ChartLegend, DataTableDisclosure, LegendKey, TooltipRow, type LegendItem } from './charts/common';
 import { DataDate, DateText, Figure, Missing, Num } from './Num';
 import { SegmentedControl } from './SegmentedControl';
-import { EmptyState, ErrorNotice, Loading, Unavailable } from './States';
+import { EmptyState, ErrorNotice, ErrorState, Loading, Unavailable } from './States';
 import { StatusBadge } from './StatusBadge';
 
 describe('figures', () => {
@@ -20,10 +21,12 @@ describe('figures', () => {
 
   it('shows a dash for a missing figure, with the reason in words, and never 0', () => {
     const { container, rerender } = render(<Num value={null} missing="no data" waiting />);
-    expect(container.textContent).toBe('—Not available: no data');
+    expect(container.textContent).toBe('Not available: no data');
+    expect(container.querySelector('.dash')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('Not available: no data')).toHaveClass('visually-hidden');
     rerender(<Missing reason="no data" inline />);
-    expect(screen.getByText('Not available: no data')).not.toHaveClass('visually-hidden');
+    expect(container.textContent).toBe('Not available: No data');
+    expect(screen.getByText('No data')).not.toHaveClass('visually-hidden');
   });
 
   it('puts the key of its series before the label of a figure', () => {
@@ -41,7 +44,7 @@ describe('figures', () => {
     expect(container).toHaveTextContent('Data date Sep 30, 2026 Archive, 83 days old');
     expect(container.querySelector('time')).toHaveAttribute('datetime', '2026-09-30');
     rerender(<DataDate date={null} label="Latest day compared" />);
-    expect(container).toHaveTextContent('Latest day compared —Not available: no date given');
+    expect(container).toHaveTextContent('Latest day compared Not available: no date given');
     rerender(<DateText iso="2026-09-30" long />);
     expect(container.textContent).toBe('September 30, 2026');
   });
@@ -75,10 +78,20 @@ describe('states', () => {
     expect(new Set([...container.querySelectorAll('.state-mark')].map((m) => m.innerHTML)).size).toBe(3);
   });
 
-  it('announces loading in words and hides the placeholder', () => {
-    const { container } = render(<Loading label="Loading forecast" shape="chart" />);
-    expect(screen.getByRole('status')).toHaveTextContent('Loading forecast…');
-    expect(container.querySelector('.placeholder-chart')).toHaveAttribute('aria-hidden', 'true');
+  it('announces loading in words only, and says so when it takes long', () => {
+    vi.useFakeTimers();
+    const { container } = render(<Loading label="Loading the forecast" />);
+    expect(screen.getByRole('status').textContent).toBe('Loading the forecast…');
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    act(() => void vi.advanceTimersByTime(8000));
+    expect(screen.getByRole('status').textContent).toBe('Loading the forecast…This is taking longer than usual.');
+    vi.useRealTimers();
+  });
+
+  it('says what is missing and why, without a command, when one section fails', () => {
+    render(<ErrorState title="The forecast could not be loaded" error={new ApiError('network', 'Could not reach it.', { path: '/x' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Error: The forecast could not be loadedCannot reach the DockWise API.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('uv run');
   });
 });
 

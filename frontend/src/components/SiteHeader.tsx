@@ -72,7 +72,15 @@ export function SiteHeader() {
         </ul>
       </nav>
       <p className="header-date">
-        Data date {meta.data ? <DateText iso={meta.data.freshness.data_through} /> : meta.isPending ? 'Loading…' : 'unknown'}
+        {meta.data ? (
+          <>
+            Data date <DateText iso={meta.data.freshness.data_through} />
+          </>
+        ) : meta.isPending ? (
+          'Loading the data date'
+        ) : (
+          'Data date unknown'
+        )}
       </p>
       <FindPort id={ids.search} />
     </header>

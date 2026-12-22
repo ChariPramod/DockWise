@@ -94,7 +94,9 @@ there is one column and no ruled lines.
 | `<Panel title dataDate actions description id>` | A section of a tool page: heading, data date, hairline to the next one. It keeps a rendering error to itself |
 | `.slab`, `.slab-seam` | The white sheet, and the class that pulls it over the band above |
 | `<Num value format unit waiting missing>` | A figure, or its dash when the API sent `null`. `waiting` for waiting ships |
-| `<Missing reason inline>` | The dash. `inline` writes the reason out |
+| `<Missing reason inline>` | The drawn dash. `inline` writes the reason beside it. Without it only screen readers get the reason, so write it as the note of the figure |
+| `<NoFigure title text to>` | The dash in a table, where there is no room for the reason: it opens a note |
+| `<Term title text to>` | A word that opens a short note under it. The first use in a section only, never in a heading, a button or a link |
 | `<Figure label note kind size>` | A large figure with its label. `kind="waiting"` or `"berth"` adds the key |
 | `<DataDate date label>` | The data date in small capitals, for a panel, a table or a chart |
 | `<PageDate>` | The data date for the head of a page, with the age of the archive: "Archive, 83 days old". Once on every page. It has its own loading and error states |
@@ -110,11 +112,30 @@ there is one column and no ruled lines.
 | `<SegmentedControl options value size>` | Two to six choices, as wide as the page on a phone |
 | `.field`, `.field-label`, `.field-hint`, `.field-error`, `.filter-row` | Form fields |
 | `.table-scroll`, `.data-table`, `.compact`, `.num-cell`, `.sticky-first`, `.is-selected` | Tables |
-| `<Loading shape>`, `<ErrorState>`, `<ErrorNotice>`, `<Unavailable>`, `<EmptyState>`, `<StaleNotice>`, `<Callout>` | The states. `<QueryView>` picks the right one for a request |
+| `<Loading>`, `<ErrorState>`, `<Unavailable>`, `<EmptyState>`, `<RefreshBar>`, `<Outage>` | The states, see [States](#states). `<QueryView>` picks the right one for a request |
+| `<ErrorNotice>`, `<Callout>` | A failure that did not come from a request; a note that belongs with the figures |
 | `<Icon name size>` | Line icons. Decoration only: the words beside it say what it means |
 
 The header and the footer come from `Layout.tsx`. Their links, and the ids
 of the sections on the Methods page that the footer leads to, are in `lib/site.ts`.
+
+## States
+
+A failed request says nothing about a port, so an error never looks like an empty list or a
+zero.
+
+| Situation | Shows |
+|---|---|
+| The first load | `<Loading label>`: words in the middle of an area that has its final height. No grey shapes, zeros or dashes. After 8 seconds a second line says that it takes longer than usual |
+| `/meta` and the main request of the page failed, nothing from before | `useOutage(mainQuery)` and `<Outage>`: the head of the page and one panel, and no section |
+| One request failed, others worked | `<ErrorState title error onRetry>` in the place of that section. The title says what is missing: "The forecast could not be loaded", never "No forecast" |
+| A refresh failed | The older figures stay, and one `<RefreshBar>` above the first of them says when they were loaded |
+| A choice of another range or port loads | The older figures at half opacity |
+| The field is `null` | `<Missing>` or `<NoFigure>` with the reason. Never 0, never an empty place |
+| `available` is false | `<Unavailable title reason>`, a dashed box. `plainReason()` in `lib/reasons.ts` puts the known reasons in plain words |
+| The list is empty | `<EmptyState title>`, a box with "0" |
+
+None of them is red or amber. Those colours are for the status of a port.
 
 ## Where styles go
 
@@ -125,6 +146,7 @@ of the sections on the Methods page that the footer leads to, are in `lib/site.t
 | `tokens.css` | Names and values, bands |
 | `fonts.css` | The font files the app serves |
 | `base.css` | Plain elements, focus, helpers |
+| `states.css` | Loading, empty, not available, failed, and the note of a word |
 | `shell.css` | Header, bands, page head, headings, footer |
 | `components.css` | Shared parts |
 | `charts.css`, `maps.css` | Charts and maps. `coast.css` draws the land and comes with the map component |

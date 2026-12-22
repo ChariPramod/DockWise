@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
-import { formatCount, formatDate, formatDaysOld } from '../lib/display';
+import { capitalize, formatCount, formatDate, formatDaysOld } from '../lib/display';
 import { cx } from '../lib/misc';
 
 /**
- * An explicit "not available" mark: a dash on screen, words for screen readers and on
- * hover. `inline` writes the reason out, for places with room for a sentence.
+ * "Not available": a drawn dash, with the reason for screen readers. Everybody else needs the
+ * reason too, so write it next to the dash: `inline` does, or the note of a <Figure>. In a
+ * table without room for it use <NoFigure>.
  */
 export function Missing({ reason, inline = false }: { reason?: string; inline?: boolean }) {
-  const text = reason ? `Not available: ${reason}` : 'Not available';
   return (
-    <span className={cx('missing', inline && 'missing-inline')} title={inline ? undefined : text}>
-      <span aria-hidden="true">—</span>
-      <span className={inline ? undefined : 'visually-hidden'}>{text}</span>
+    <span className={cx('missing', inline && 'missing-inline')}>
+      <span className="dash" aria-hidden="true" />
+      <span className="visually-hidden">{reason ? `Not available: ${inline ? '' : reason}` : 'Not available'}</span>
+      {inline && reason ? <span>{capitalize(reason)}</span> : null}
     </span>
   );
 }
@@ -20,7 +21,7 @@ interface NumProps {
   value: number | null | undefined;
   format?: (value: number | null | undefined) => string | null;
   unit?: string;
-  /** Why the value can be missing, shown in the tooltip. */
+  /** Why the value can be missing, for screen readers. */
   missing?: string;
   /** The figure counts waiting ships: italic, in the waiting colour. */
   waiting?: boolean;

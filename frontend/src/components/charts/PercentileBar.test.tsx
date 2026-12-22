@@ -22,7 +22,7 @@ describe('PercentileBar', () => {
   it('shows a dash and no bar when the count is missing', () => {
     const { container } = render(<PercentileBar waiting={null} normal={normal} />);
     expect(screen.queryByRole('img')).toBeNull();
-    expect(container).toHaveTextContent('Not available: no figure for this port on the data date');
+    expect(container).toHaveTextContent('Not available: No figure for this port on the data date');
     expect(container).not.toHaveTextContent('0');
   });
 
@@ -30,7 +30,7 @@ describe('PercentileBar', () => {
     const { container } = render(<PercentileBar waiting={3} normal={none} />);
     expect(screen.getByRole('img', { name: '3.0 waiting. Not available: no normal level for this port.' })).toBeInTheDocument();
     expect(container.querySelector('.percentile-zone')).toBeNull();
-    expect(container).toHaveTextContent('Not available: no normal level for this port');
+    expect(container).toHaveTextContent('Not available: No normal level for this port');
   });
 
   it('draws no levels when the port is empty nine days in ten', () => {

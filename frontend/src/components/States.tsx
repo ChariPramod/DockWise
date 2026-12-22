@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { isApiError } from '../api/client';
 import { describeError } from '../api/errors';
 import { sentence } from '../lib/display';
+import { cx } from '../lib/misc';
 import { Icon } from './Icon';
 
 /** empty: a real zero. unavailable: no figure. error: the request failed. Never mix them. */
@@ -20,28 +22,28 @@ function Mark({ kind }: { kind: StateKind }) {
   );
 }
 
-/** Holds the place of what is coming, so that the page does not jump when it arrives. */
-type LoadingShape = 'line' | 'chart' | 'rows' | 'figures';
+/** From here on the wait is longer than usual, and the page says so. */
+const SLOW_MS = 8000;
 
-const PLACEHOLDERS: Record<Exclude<LoadingShape, 'line'>, number> = { chart: 5, rows: 4, figures: 3 };
-
-export function Loading({ label, shape = 'line' }: { label: string; shape?: LoadingShape }) {
+/**
+ * Loading, in words: "Loading the queue history". They stand in the middle of the area that
+ * is being filled. Give that area its final height, so that the page does not move when the
+ * figures arrive. No grey shapes, zeros or dashes: a dash means that there is no figure.
+ */
+export function Loading({ label, className }: { label: string; className?: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <div className="state state-loading" role="status">
-      <p className="loading-label">
-        <svg className="spinner" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
-          <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.5" opacity="0.18" />
-          <path d="M8 1.5A6.5 6.5 0 0 1 14.5 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-        <span>{label}…</span>
-      </p>
-      {shape === 'line' ? null : (
-        <div className={`placeholder placeholder-${shape}`} aria-hidden="true">
-          {Array.from({ length: PLACEHOLDERS[shape] }, (_, i) => (
-            <span key={i} />
-          ))}
-        </div>
-      )}
+    <div className={cx('loading', className)} role="status">
+      <svg className="spinner" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+        <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.5" opacity="0.18" />
+        <path d="M8 1.5A6.5 6.5 0 0 1 14.5 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+      <span>{label}…</span>
+      {slow ? <span className="loading-slow">This is taking longer than usual.</span> : null}
     </div>
   );
 }
@@ -84,14 +86,16 @@ interface ErrorStateProps {
   children?: ReactNode;
 }
 
-/** A failed request. Styled and worded so it can never pass for a quiet port. */
+/**
+ * The error of one section. `title` says what is missing: "The forecast could not be loaded",
+ * never "No forecast", which is an answer. When the whole page has nothing, use <Outage>.
+ */
 export function ErrorState({ error, title, onRetry, children }: ErrorStateProps) {
   const info = describeError(error);
+  const own = isApiError(error) && (error.kind === 'not_found' || error.kind === 'bad_request');
   return (
     <ErrorNotice title={title ?? info.title} onRetry={onRetry}>
-      {title ? <p>{info.title}</p> : null}
-      <p>{info.message}</p>
-      {info.hint ? <p>{info.hint}</p> : null}
+      <p>{title && !own ? sentence(info.title) : info.message}</p>
       {children}
     </ErrorNotice>
   );
@@ -124,7 +128,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   );
 }
 
-/** Older figures are still on screen because a refresh failed. */
+/** @deprecated Put one <RefreshBar> on the page instead. */
 export function StaleNotice({ error, updatedAt, onRetry }: { error: unknown; updatedAt: number; onRetry?: () => void }) {
   const info = describeError(error);
   const when = updatedAt ? new Date(updatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : null;

@@ -145,7 +145,7 @@ export const INK = {
 export const MISSING_REASON = {
   waiting: 'no figure for this port on the data date',
   change: 'needs sampled days in both 7-day windows',
-  vsNormal: "shown only when the port's normal level is 0.5 ships or more",
+  vsNormal: 'normal level under 0.5 ships',
 } as const;
 
 const MINUS = '−';
@@ -289,11 +289,25 @@ export function formatDaysAgo(days: number | null | undefined): string | null {
   return formatDaysOld(days)?.replace(/old$/, 'ago') ?? null;
 }
 
+/**
+ * When figures were loaded, by the reader's own clock: "at 2:40 pm", and after a day
+ * "on Dec 21 at 2:40 pm".
+ */
+export function formatClock(time: number, now = Date.now()): string {
+  const date = new Date(time);
+  const clock = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ').toLowerCase();
+  if (now - time < 24 * 60 * 60_000) return `at ${clock}`;
+  return `on ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${clock}`;
+}
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Sentence-case a reason string from the API: "no forecast …" → "No forecast ….". */
 export function sentence(text: string | null | undefined): string {
   if (!text) return '';
-  const trimmed = text.trim();
-  const capped = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  const capped = capitalize(text.trim());
   return /[.!?]$/.test(capped) ? capped : `${capped}.`;
 }
 

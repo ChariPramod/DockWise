@@ -26,8 +26,10 @@ export function SiteFooter() {
                 <>
                   Data through <DateText iso={meta.data.freshness.data_through} long />
                 </>
+              ) : meta.isPending ? (
+                'Loading the data date'
               ) : (
-                `Data date ${meta.isPending ? 'Loading…' : 'unknown'}`
+                'Data date unknown'
               )}
             </strong>
           </p>

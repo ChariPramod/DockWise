@@ -116,19 +116,33 @@
 .unit {
   color: var(--ink-2);
 }
+/* The dash of a missing figure is drawn, so that it cannot be read as a minus. */
+.dash {
+  display: inline-block;
+  width: 11px;
+  height: 1.5px;
+  background: var(--ink-2);
+  vertical-align: 0.3em;
+}
 .missing {
   color: var(--ink-2);
   font-style: normal;
   font-weight: 400;
-  cursor: help;
 }
 .missing-inline {
   display: inline-flex;
-  gap: 0.5rem;
-  font-size: var(--text-sm);
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-ui);
   line-height: 1.25rem;
   letter-spacing: 0;
-  cursor: auto;
+}
+.missing-inline > .dash {
+  flex: none;
+}
+.figure-value .dash {
+  width: 24px;
+  height: 2px;
 }
 .figures {
   list-style: none;
@@ -176,9 +190,6 @@
   color: inherit;
   font-size: 0.46em;
   letter-spacing: 0;
-}
-.figure-value .missing {
-  font-size: 0.6em;
 }
 .figure-value .missing-inline {
   font-size: var(--text-ui);
@@ -834,135 +845,6 @@ textarea:disabled {
   }
 }
 
-/* ── loading, empty, not available, failed ──────────────────────────────────── */
-
-/*
- * Told apart by the border and the mark, not by colour, because red and amber belong to
- * the port status: a zero in a thin box, a dash in a dashed one, a cross in an ink one.
- */
-.state {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  max-width: 45rem;
-  margin: 0 0 1rem;
-  padding: 18px 20px 20px 18px;
-  border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
-  border-radius: var(--radius-md);
-}
-.state-mark {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 22px;
-  font-size: 1.1rem;
-}
-.state-dash {
-  width: 14px;
-  height: 1.5px;
-  background: var(--ink-2);
-}
-.state-body {
-  min-width: 0;
-  flex: 1;
-  color: var(--ink-2);
-}
-.state-body p {
-  margin: 5px 0 0;
-}
-.state-body > .state-title {
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--text-item);
-  font-weight: 500;
-  line-height: 1.375rem;
-}
-.state-body > .button {
-  margin-top: 14px;
-}
-.state-unavailable {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--ink-2) 70%, transparent);
-}
-.state-error,
-.state-warning {
-  border-color: var(--ink);
-}
-.state-info {
-  border-color: var(--line-card);
-  background: var(--surface-2);
-}
-.state-loading {
-  display: grid;
-  max-width: none;
-  padding: 0;
-  border: 0;
-}
-.loading-label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0;
-  color: var(--ink-2);
-}
-.spinner {
-  flex: none;
-  color: var(--ink);
-  animation: spin 0.9s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.placeholder > span {
-  display: block;
-  --blank: color-mix(in srgb, var(--ink) 9%, transparent);
-}
-.placeholder-chart {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 280px;
-}
-.placeholder-chart > span {
-  height: 1px;
-  background: var(--line);
-}
-.placeholder-chart > :last-child {
-  background: var(--ink-2);
-}
-.placeholder-rows {
-  border-top: 1px solid var(--line);
-}
-.placeholder-rows > span {
-  height: 44px;
-  border-bottom: 1px solid var(--line);
-  background:
-    linear-gradient(var(--blank) 0 0) left / 118px 10px no-repeat,
-    linear-gradient(var(--blank) 0 0) right / 34px 10px no-repeat;
-}
-.placeholder-figures {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 96px));
-  gap: 36px;
-}
-.placeholder-figures > span {
-  height: 49px;
-  background:
-    linear-gradient(var(--blank) 0 0) top left / 100% 10px no-repeat,
-    linear-gradient(var(--blank) 0 0) bottom left / 62px 30px no-repeat;
-}
-/* Previous figures stay on screen, dimmed, while new ones load. */
-.query-view {
-  transition: opacity var(--hover);
-}
-.query-view.is-refreshing {
-  opacity: 0.55;
-}
-
 /* ── flagged periods, on Alerts and on a port's page ────────────────────────── */
 
 .anomaly-list {
@@ -982,16 +864,7 @@ textarea:disabled {
   color: var(--ink-2);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 3s;
-  }
-}
 @media (forced-colors: active) {
-  .state-error,
-  .state-warning {
-    border: 3px solid CanvasText;
-  }
   .segmented-option[aria-pressed='true'] {
     outline: 2px solid Highlight;
   }
