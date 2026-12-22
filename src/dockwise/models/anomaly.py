@@ -32,9 +32,10 @@ How (every detector is causal: a day is judged only against days before it)
     not blind them for the next 56.
 
     Thresholds were set on January to May 2024, the first months built, from
-    the alert rate on days outside every known event (about 2.5 flag runs per
-    port per year in total), never from the events themselves, which are kept
-    for measuring recall. Nothing has been tuned on later days.
+    the alert rate on days outside every event known then, never from the events
+    themselves, which are kept for measuring recall. No threshold has been tuned
+    on later days. Version 1.1 changed how the scale is computed when a day is
+    missing, after the first test run; it changed no flag in the test period.
 
 Baseline
     p95_rule             ships waiting above the port's trailing-year 95th
@@ -88,7 +89,7 @@ from dockwise.ports import registry
 logger = logging.getLogger(__name__)
 
 NAME = "anomaly"
-VERSION = "robust_z_cusum_v1"
+VERSION = "robust_z_cusum_v1.1"
 TRAIL_DAYS = 56
 TRAIL_MIN_DAYS = 28
 BERTH_TRAIL_DAYS = 28
@@ -573,7 +574,8 @@ def run(panel: pd.DataFrame | None = None) -> Path:
             "Flags outside listed events are not necessarily false: they include unlisted closures and fog.",
             "The berth-activity decline detector was added after looking at the Key Bridge collapse in 2024.",
             "The gate was added after the first test run, in the form the project's rule for every model "
-            "states; the detectors themselves were not changed.",
+            "states. No threshold has changed since; version 1.1 only lets the scale skip missing days, which "
+            "adds flags early in 2024 and changes none in the test period.",
         ],
     }
     common.write_card(NAME, card)

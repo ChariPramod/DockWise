@@ -91,7 +91,9 @@ def _period(a: dict) -> str:
 
 
 def _explanation(a: dict) -> str:
-    return a.get("explanation") or str(a.get("kind", "flagged")).replace("_", " ")
+    """The pipeline's own sentence, without the dates it ends with: `_period` gives them."""
+    text = a.get("explanation") or str(a.get("kind", "flagged")).replace("_", " ")
+    return text.removesuffix(f", {a['date']} to {a.get('end_date')}").removesuffix(f", {a['date']}")
 
 
 def status(port: str) -> Drafted:
@@ -103,7 +105,8 @@ def status(port: str) -> Drafted:
     quoted: list[str] = []
     parts = [
         f"{r['port']} on {r['date']}: {_fmt(r['waiting'])} ships waiting for a berth on average and "
-        f"{_fmt(r['at_berth'])} at berth."
+        f"{_fmt(r['at_berth'])} at berth." if r["waiting"] is not None else
+        f"There are no figures for {r['port']} on {r['date']}."
     ]
     if r.get("status"):
         parts.append(

@@ -69,7 +69,7 @@ for r, (series, port) in enumerate(PORT_SERIES.items()):
 axes[0, 0].set_ylim(0, 118)
 axes[1, 0].set_ylim(0, None)
 axes[1, 0].set_xlabel("Tuning period: the label rules were set on these dates", color=INK, labelpad=8)
-axes[1, 1].set_xlabel("Held out: never looked at while the rules were set", color=INK, labelpad=8)
+axes[1, 1].set_xlabel("Held out: these official counts set no rule", color=INK, labelpad=8)
 
 # LA-LB from 16 November 2021: the queue left the range of the shore receivers.
 offshore = pd.Timestamp(OFFSHORE_QUEUE_START)

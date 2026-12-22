@@ -26,8 +26,7 @@ on that fifth, and on ships whose names mark them as car carriers or bulkers.
 The two shares are chosen by that check alone, at every build: of the settings
 in THRESHOLD_GRID, the one that finds the most held-out liner-named ships while
 tagging at most MAX_OTHER_TAGGED of the car carriers and bulkers. More data can
-therefore move them (EXP-01: 0.2 on the development build, where 0.15 tagged
-1.1% of car carriers and bulkers; 0.15 on the full build). The official BTS
+therefore move them (EXP-01). The official BTS
 counts never enter the choice.
 
 The tag is a property of the ship over all the data on disk, so a ship that

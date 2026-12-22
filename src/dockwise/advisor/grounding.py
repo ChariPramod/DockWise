@@ -72,6 +72,9 @@ LIST_MARKER_RE = re.compile(r"(?m)^\s*\d{1,2}[.)]\s")
 # ("400h", "999m", "2nd"), so that a unit attached to a number is read rather than skipped.
 NUMBER_RE = re.compile(r"(?<![\w.])([-+−]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?:(\s?%)|([A-Za-z°]+))?(?![\w%])")
 YEAR_RANGE = range(1900, 2101)
+# "Based on 2031 past calls" is a count, though 2031 on its own would be read as a year.
+PAST_COUNT_RE = re.compile(r"^\s(?:past|previous|earlier|similar)\s+(?:port\s+)?(?:calls?|visits?|arrivals?|ships?)\b",
+                           re.IGNORECASE)
 ORDINALS = {"st", "nd", "rd", "th"}  # "90th percentile", "2nd busiest": a rank, not a quantity
 HOURS_PER_DAY = 24
 SHARE_AS_PERCENT = 100  # a share of 0.42 written as "42%"
@@ -177,7 +180,8 @@ def claims(text: str, quoted: Iterable[str] = ()) -> list[Claim]:
             unit = "degrees" if glued.startswith("°") else GLUED_UNITS.get(glued.lower())
         else:
             unit = _unit(text[m.end(): m.end() + 32])
-        if not frac and not pct and unit is None and int(abs(value)) in YEAR_RANGE and len(whole) == 4:
+        if (not frac and not pct and unit is None and int(abs(value)) in YEAR_RANGE and len(whole) == 4
+                and not PAST_COUNT_RE.match(text[m.end():])):
             continue
         out.append(Claim(m.group(0).strip(), value, max(0, len(frac) - 1), bool(pct), m.start(), m.end(), unit))
     return out

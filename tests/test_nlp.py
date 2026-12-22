@@ -315,3 +315,10 @@ def test_predictions_say_whether_a_rule_decided():
     assert not intent.KeywordIntentModel(r).predict_one("Savannah").by_rule  # no cue: a default, not a rule
     plain = model.predict_one("how many ships are waiting at Savannah")
     assert plain.confidence >= intent.UNSURE_BELOW and not plain.by_rule
+
+
+def test_a_count_that_looks_like_a_year_is_checked():
+    tool = {"n_history": 1625, "as_of": "2026-09-30"}
+    assert grounding.verify("Based on 1625 past calls.", [tool]).grounded
+    assert grounding.verify("Based on 2031 past calls.", [tool]).ungrounded == ["2031"]
+    assert grounding.verify("The worst queue since 2021.", [tool]).grounded

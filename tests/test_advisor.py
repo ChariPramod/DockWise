@@ -2,9 +2,10 @@ import json
 from types import SimpleNamespace
 
 import httpx
+import pandas as pd
 import pytest
 
-from dockwise.advisor import agent, providers
+from dockwise.advisor import agent, offline, providers
 from dockwise.nlp import intent
 
 
@@ -294,3 +295,26 @@ def test_accuracy_keyed_by_horizon_reaches_the_model_as_numbers():
                                            {"size_group": "short queue", "horizon_days": 1, "mae": 0.5}]
     assert tools.accuracy_rows({"7": {"mae": 1.9}}) == [{"horizon_days": 7, "mae": 1.9}]
     assert tools.accuracy_rows({"by": "other shape"}) == {"by": "other shape"}
+
+
+def test_a_port_the_archive_does_not_cover_is_said_to_have_no_figures(advisor_factory, snapshot_env):
+    path = next((snapshot_env / "serving" / "snapshots").glob("*/ports.parquet"))
+    ports = pd.read_parquet(path)
+    row = ports["name"] == "Charleston"
+    ports.loc[row, ["waiting_now", "at_berth_now", "waiting_7d", "waiting_prior_7d", "change_7d",
+                    "mean_ships_present"]] = float("nan")
+    ports.loc[row, "monitored"] = False
+    ports.to_parquet(path, index=False)
+    text = advisor_factory().answer("How many ships are waiting at Charleston?").answer
+    assert text.startswith("There are no figures for Charleston on 2025-06-30.")
+    assert "It has no daily figures" in text and "n/a" not in text and "are shown" not in text
+
+
+def test_a_flagged_period_gives_its_dates_once(monkeypatch):
+    item = {"port": "Savannah", "date": "2025-06-25", "end_date": "2025-06-27", "days": 3,
+            "peak_date": "2025-06-26", "score": 1.0, "kind": "queue_above_95th_percentile", "event": None,
+            "explanation": "ships waiting reached 20.0, above the 95th percentile of the previous 365 days "
+                           "(15.0), 2025-06-25 to 2025-06-27"}
+    monkeypatch.setattr(offline.tools, "execute", lambda name, args: ({"available": True, "items": [item]}, True))
+    text = offline.disruption("Savannah").text
+    assert text.count("2025-06-25") == 1 and "(15.0)." in text

@@ -11,7 +11,7 @@ as complete would bias wait times downward exactly when queues are longest.
 A wait longer than MAX_WAIT_DAYS is flagged `idle`: the ship is laid up or
 awaiting orders, not queueing for a berth. Among ships of 100 m and over,
 waits of more than 30 days held 4.1% of the waiting ship-hours (1.7% past
-their 30th day), although only 0.11% of the waits that end at a berth last
+their 30th day), although only 0.10% of the waits that end at a berth last
 that long (the longest "wait", a tanker at Houston, lasted 813 days).
 """
 
@@ -33,7 +33,7 @@ MAX_GAP_HOURS = 12  # a spell survives a gap this long (repositioning, lost rece
 LINK_HOURS = 24  # a berth must start within this long after the wait ends
 MAX_JUMP_NM = {"berth": 5.0, "waiting": 20.0}  # moving further than this starts a new spell
 # Past this a waiting ship is idle, not queueing: the 99.9th percentile of waits that end
-# at a berth is about 31 days.
+# at a berth is about 30 days.
 MAX_WAIT_DAYS = 30
 MAX_WAIT_HOURS = MAX_WAIT_DAYS * 24
 # Episodes are per vessel, so splitting vessels into groups gives exactly the same result

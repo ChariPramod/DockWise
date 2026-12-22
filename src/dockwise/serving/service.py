@@ -203,8 +203,10 @@ def port_status(port: str) -> dict:
     since = s.as_of - timedelta(days=RECENT_ANOMALY_DAYS)
     out["recent_anomalies"] = anomalies(port=row["name"], since=since, limit=5)["items"]
     if not row["monitored"]:
-        out["note"] = (f"{row['display_name']} is not monitored: {_not_monitored(row)}. Its daily figures are "
-                       "shown, but it has no status, forecast or waiting-time estimate.")
+        has = ("It has no daily figures, status, forecast or waiting-time estimate."
+               if pd.isna(row.get("mean_ships_present")) else
+               "Its daily figures are shown, but it has no status, forecast or waiting-time estimate.")
+        out["note"] = f"{row['display_name']} is not monitored: {_not_monitored(row)}. {has}"
     return out
 
 

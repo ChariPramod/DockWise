@@ -48,8 +48,10 @@ JOINED_FILE = config.PROCESSED / "labels" / "validation_bts.parquet"
 
 LA_LB = "Los Angeles-Long Beach"
 OFFSHORE_QUEUE_START = date(2021, 11, 16)
-# The label rules were set and tuned on 2021-2023. Anything later was never looked at
-# while choosing thresholds, so it is reported on its own as a held-out check.
+# The label rules were tuned against the official counts of 2021-2023. The official counts
+# from this date on set no rule, so they are reported on their own as a held-out check. The
+# rules were revised once after that check had been read (EXP-01), for reasons that did not
+# come from it.
 HELD_OUT_FROM = date(2024, 1, 1)
 MEASURES = ("waiting_cargo_mean", "waiting_large_cargo_mean", "waiting_container_mean")
 WITHIN_SHIPS = 2
@@ -166,7 +168,7 @@ def report() -> Path:
         f"{df['series'].nunique()} series.",
         "`ais_mean` is the daily average number of ships classified as waiting, summed over the",
         "ports a series covers. `bias` is AIS minus official; `within_2` is the share of dates where",
-        f"the two are within {WITHIN_SHIPS} ships. Rules were tuned before {HELD_OUT_FROM}.",
+        f"the two are within {WITHIN_SHIPS} ships. No rule was set on the official counts from {HELD_OUT_FROM} on.",
         "",
         "| " + " | ".join(table.columns) + " |",
         "|" + "---|" * len(table.columns),
