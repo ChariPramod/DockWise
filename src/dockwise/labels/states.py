@@ -10,6 +10,16 @@ and have to *wait*. The rules are deliberately simple and every threshold is a
 named constant, because the result is checked against an official count (see
 `validate.py`) and the rules will be tuned against it.
 
+A ship at a berth is charged to the nearest port, a waiting ship to the port
+it is most plausibly waiting for, and neither to a US port when it is at or
+bound for a foreign one (`reference.Reference.attribute`).
+
+Offshore supply vessels, dredges, quarter boats and other local craft carry
+cargo and tanker AIS types too, and sit at their berths or anchorages for
+months: under 100 m they were 5% of the vessels but 22% of the berth hours in
+January-June 2025. Their hours are dropped before anything is counted
+(`in_scope`).
+
 Known limits, stated rather than hidden:
 
 * NOAA's data is from shore receivers, so a queue held more than ~40-50 nm
@@ -18,6 +28,8 @@ Known limits, stated rather than hidden:
   for container ships; `vessels.py` tags them properly, by the docks they use.
 * Berths missing from the USACE dock list are caught only if the crew set the
   navigation status to "moored".
+* A vessel that never reports its length is kept, so a small craft without
+  static data is still counted.
 """
 
 from __future__ import annotations
@@ -45,6 +57,10 @@ LOITER_NM_PER_HOUR = 1.25  # area covered over the surrounding hours, per hour o
 LOITER_WINDOW_HOURS = 2  # hours either side used to measure that area
 BERTH_DOCK_M = 500.0  # 90% of "moored" stops are within ~600 m of a USACE dock point
 LARGE_VESSEL_M = 200
+# Shorter vessels with cargo or tanker types are local craft, not ships calling: under 100 m
+# they averaged over 1,000 berth hours each in six months of 2025, against about 200 for
+# ships of 150 m and over.
+MIN_LENGTH_M = 100
 NAV_ANCHORED, NAV_MOORED = 1, 5
 
 
@@ -96,10 +112,25 @@ def vessel_hours(days: Sequence[date]) -> pd.DataFrame:
     return df.drop(columns=["dlat", "dlon"])
 
 
+def in_scope(vh: pd.DataFrame) -> np.ndarray:
+    """Hours to keep: every vessel's, except those whose known length is under MIN_LENGTH_M.
+
+    A vessel's length is the largest it reported in `vh`, so an hour without
+    static data does not let a small vessel through. A vessel that never
+    reports a length (null or 0) is kept: its size is unknown, not small.
+    """
+    known = vh.groupby("mmsi")["length_m"].transform("max").fillna(0).to_numpy()
+    return ~((known > 0) & (known < MIN_LENGTH_M))
+
+
 def classify(vh: pd.DataFrame, ref: reference.Reference | None = None) -> pd.DataFrame:
-    """Add `state`, the attributed `port`, and the geography behind the decision."""
+    """Add `state`, the attributed `port`, and the geography behind the decision.
+
+    The hours of vessels shorter than MIN_LENGTH_M are dropped first (`in_scope`),
+    so no count, episode or model sees them.
+    """
     ref = ref or reference.load()
-    out = vh.copy()
+    out = vh[in_scope(vh)].copy()
     lat, lon = out["lat"].to_numpy(), out["lon"].to_numpy()
     sog, nav = out["sog"].to_numpy(), out["nav_status"].to_numpy()
     span, extent = out["span_h"].to_numpy(), out["extent_nm"].to_numpy()
@@ -120,12 +151,14 @@ def classify(vh: pd.DataFrame, ref: reference.Reference | None = None) -> pd.Dat
     out["large"] = out["length_m"] >= LARGE_VESSEL_M
     out["dock_m"] = dock_m
     out["anchorage_id"] = anchorage
+    out["near_port"] = near_port  # what the feed-gap test counts (port_day.hour_coverage)
     out["state"] = np.where(berth, "berth", np.where(waiting, "waiting", "moving"))
 
     out["port"] = None
     out["port_nm"] = np.nan
     stopped = (berth | waiting)
-    names, dist = ref.attribute(lat[stopped], lon[stopped], out["vessel_class"].to_numpy()[stopped])
+    names, dist = ref.attribute(lat[stopped], lon[stopped], out["vessel_class"].to_numpy()[stopped],
+                                at_berth=berth[stopped])
     out.loc[stopped, "port"] = names
     out.loc[stopped, "port_nm"] = dist
     return out

@@ -13,7 +13,7 @@ often:
 They are the only independent measurements of what the labels claim to
 measure, so agreement with them is the acceptance test for the label rules.
 Each series is compared with the matching AIS count: one port, or the sum over
-the monitored ports of a coast or of the country.
+the US ports of the registry in a coast or in the whole country (`members`).
 
 Three AIS counts are compared, from loosest to strictest: all cargo ships,
 cargo ships of 200 m and over, and ships the register in `vessels.py` tags as
@@ -25,7 +25,7 @@ Known reasons the counts differ, beyond label errors:
   shore receivers NOAA's data comes from, while BTS kept counting them. Those
   days are reported on their own.
 * BTS counts at one moment; the AIS counts are daily means.
-* The coast and national sums cover only the monitored ports, and the
+* The coast and national sums cover only the ports in the registry, and the
   "anchored" series leaves out ships drifting rather than at anchor, which the
   AIS rules count as waiting.
 """
@@ -63,13 +63,21 @@ COAST_SERIES = {
 
 
 def members(ports: pd.DataFrame) -> dict[str, list[str]]:
-    """The monitored ports whose AIS counts are summed for each BTS series."""
-    us = ports.loc[ports["in_us_waters"].astype(bool), "name"].tolist()
+    """The ports whose AIS counts are summed for each BTS series.
+
+    A port series is that port. A coast series is every US port of the registry
+    (`in_us_waters`) in that region (`registry.region_of`); "All U.S. ports" is
+    every US port of the registry, and "Other ports" the same less LA-LB and
+    Savannah. That is all of them, not only the ports the app monitors; a port
+    the archive does not cover (`covered` False in the port-day table) is NaN
+    and adds nothing.
+    """
+    us = ports[ports["in_us_waters"].astype(bool)]
     out = {series: [port] for series, port in PORT_SERIES.items()}
-    out["All U.S. ports awaiting berth"] = us
-    out["Other ports awaiting berth"] = [p for p in us if p not in PORT_SERIES.values()]
+    out["All U.S. ports awaiting berth"] = us["name"].tolist()
+    out["Other ports awaiting berth"] = [p for p in us["name"] if p not in PORT_SERIES.values()]
     for series, region in COAST_SERIES.items():
-        out[series] = ports.loc[ports["region"] == region, "name"].tolist()
+        out[series] = us.loc[us["region"] == region, "name"].tolist()
     return out
 
 

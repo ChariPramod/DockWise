@@ -7,6 +7,12 @@ nearest one) and *how long it waited*.
 Episodes need consecutive days. Spells that touch the edge of the available
 data are flagged as censored: their true length is unknown, and treating them
 as complete would bias wait times downward exactly when queues are longest.
+
+A wait longer than MAX_WAIT_DAYS is flagged `idle`: the ship is laid up or
+awaiting orders, not queueing for a berth. Among ships of 100 m and over,
+waits of more than 30 days held 4.1% of the waiting ship-hours (1.7% past
+their 30th day), although only 0.11% of the waits that end at a berth last
+that long (the longest "wait", a tanker at Houston, lasted 813 days).
 """
 
 from __future__ import annotations
@@ -26,6 +32,10 @@ EPISODES_FILE = config.PROCESSED / "labels" / "episodes.parquet"
 MAX_GAP_HOURS = 12  # a spell survives a gap this long (repositioning, lost reception)
 LINK_HOURS = 24  # a berth must start within this long after the wait ends
 MAX_JUMP_NM = {"berth": 5.0, "waiting": 20.0}  # moving further than this starts a new spell
+# Past this a waiting ship is idle, not queueing: the 99.9th percentile of waits that end
+# at a berth is about 31 days.
+MAX_WAIT_DAYS = 30
+MAX_WAIT_HOURS = MAX_WAIT_DAYS * 24
 # Episodes are per vessel, so splitting vessels into groups gives exactly the same result
 # with a fraction of the memory: three years of stopped vessel-hours is ~25M rows.
 MMSI_PARTITIONS = 8
@@ -45,12 +55,26 @@ def contiguous_runs(days: list) -> list[list]:
     return runs
 
 
+def usual_port(ports: pd.Series) -> str | None:
+    """The port most of a spell's hours are charged to, counting hours charged to none.
+
+    A spell mostly in foreign waters is charged to no port, even if a few of its
+    hours fall on the US side. A tie goes to a port, the first in name order.
+    """
+    counts = ports.fillna("").value_counts()
+    top = counts.index[counts == counts.max()]
+    named = sorted(p for p in top if p != "")
+    return named[0] if named else None
+
+
 def build_episodes(vh: pd.DataFrame, data_start: pd.Timestamp | None = None,
                    data_end: pd.Timestamp | None = None) -> pd.DataFrame:
     """Collapse classified vessel-hours (one contiguous run of days) into episodes.
 
     `data_start` and `data_end` are the first and last hour of the run; they default to
     the hours present in `vh`, which is only right when `vh` holds every vessel.
+    A spell's `port` is `usual_port` of its hours; `idle` marks waits longer than
+    MAX_WAIT_DAYS.
     """
     data_start = vh["hour"].min() if data_start is None else data_start
     data_end = vh["hour"].max() if data_end is None else data_end
@@ -78,7 +102,7 @@ def build_episodes(vh: pd.DataFrame, data_start: pd.Timestamp | None = None,
             observed_hours=("hour", "size"),
             lat=("lat", "median"),
             lon=("lon", "median"),
-            port=("port", lambda s: s.mode().iat[0] if s.notna().any() else None),
+            port=("port", usual_port),
             anchorage_id=("anchorage_id", "max"),
             vessel_class=("vessel_class", "first"),
             large=("large", "max"),
@@ -92,6 +116,7 @@ def build_episodes(vh: pd.DataFrame, data_start: pd.Timestamp | None = None,
     edge = pd.Timedelta(hours=MAX_GAP_HOURS)
     ep["left_censored"] = ep["start"] <= data_start + edge
     ep["right_censored"] = ep["end"] >= data_end - edge
+    ep["idle"] = (ep["state"] == "waiting") & (ep["hours"] > MAX_WAIT_HOURS)
     return _link(ep)
 
 
@@ -118,8 +143,9 @@ def _link(ep: pd.DataFrame) -> pd.DataFrame:
         ep["state"] == "berth", np.where(preceded, prev["hours"], 0.0), np.nan
     )
     ep["wait_left_censored"] = (preceded & prev["left_censored"].fillna(False)).astype(bool)
-    # the port a wait is charged to: where the ship then berthed if we saw it, else the estimate
-    ep["port_final"] = ep["next_berth_port"].fillna(ep["port"])
+    # the port a wait is charged to: where the ship then berthed if we saw it, else the estimate.
+    # A berth at no US port (abroad, or beyond every port) leaves the wait at none.
+    ep["port_final"] = ep["port"].where(~followed, ep["next_berth_port"])
     return ep
 
 

@@ -60,6 +60,14 @@ def ingest_portwatch(
     typer.echo(portwatch.pull_disruptions())
 
 
+@ingest_app.command("neighbour-ports")
+def ingest_neighbour_ports() -> None:
+    """PortWatch ports of the neighbouring countries: ships bound for them count at no US port."""
+    from dockwise.ingest import portwatch
+
+    typer.echo(portwatch.pull_neighbour_ports())
+
+
 @ingest_app.command("geofences")
 def ingest_geofences() -> None:
     """NOAA anchorage polygons and USACE dock points."""
@@ -67,6 +75,14 @@ def ingest_geofences() -> None:
 
     for path in geofences.pull_all():
         typer.echo(path)
+
+
+@ingest_app.command("countries")
+def ingest_countries() -> None:
+    """Natural Earth outlines of the US and its neighbours, to tell US waters from foreign ones."""
+    from dockwise.ingest import geofences
+
+    typer.echo(geofences.pull_countries())
 
 
 @ingest_app.command("bts")

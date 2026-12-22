@@ -68,6 +68,21 @@ def test_thresholds_are_chosen_by_recall_without_tagging_car_carriers(monkeypatc
     assert chosen["dock_liner_share"] == 0.3  # 0.1 tags car carriers; 0.2 and 0.3 tie, the stricter wins
 
 
+def test_a_setting_over_the_false_tag_limit_is_rejected_however_little(monkeypatch):
+    # dock 0 is used by ten liner-named ships, dock 2 by two and a bulker, dock 1 by 95 bulkers.
+    # The looser setting finds every liner-named ship but tags the bulker at dock 2: 1 in 96,
+    # 0.0104, which rounds to the 0.01 limit but is over it.
+    names = pd.Series({m: f"MSC SHIP {m}" for m in range(1, 13)}
+                      | {m: f"PACIFIC BULKER {m}" for m in range(101, 197)}, name="name")
+    berths = hours([(m, 0, 100) for m in range(1, 11)] + [(11, 2, 100), (12, 2, 100), (101, 2, 100)]
+                   + [(m, 1, 100) for m in range(102, 197)])
+    monkeypatch.setattr(vessels, "THRESHOLD_GRID", ((0.4, 0.5), (0.7, 0.5)))
+    chosen, grid = vessels.choose(berths, names)
+    assert grid[0]["liner_recall"] == 1.0 and grid[0]["other_tagged"] == pytest.approx(1 / 96)
+    assert grid[1]["liner_recall"] < 1.0 and grid[1]["other_tagged"] == 0.0
+    assert chosen["dock_liner_share"] == 0.7
+
+
 PORTS = pd.DataFrame({
     "name": ["Los Angeles-Long Beach", "Savannah", "Charleston", "Houston"],
     "region": ["West Coast", "East Coast", "East Coast", "Gulf Coast"],
@@ -115,3 +130,14 @@ def test_an_unbuilt_container_count_is_left_out_of_the_agreement():
     official = pd.DataFrame([{"date": date(2024, 3, 5), "series": "Savannah awaiting berth", "official": 2.0}])
     table = validate.summary(validate.series_joined(labels, official, PORTS))
     assert "waiting_container_mean" not in set(table["measure"])
+
+
+def test_coast_sums_count_us_ports_only():
+    ports = pd.concat([PORTS, pd.DataFrame({"name": ["Sydney"], "region": ["East Coast"], "in_us_waters": [False]})],
+                      ignore_index=True)
+    day = date(2024, 1, 2)
+    labels = labels_on(day, {"Savannah": 4.0, "Charleston": 2.0, "Sydney": 5.0})
+    official = pd.DataFrame([{"date": day, "series": "East Coast anchored", "official": 6.0}])
+    joined = validate.series_joined(labels, official, ports)
+    assert joined["waiting_container_mean"].tolist() == [6.0]  # Savannah and Charleston, not Sydney (Nova Scotia)
+    assert "Sydney" not in validate.members(ports)["All U.S. ports awaiting berth"]

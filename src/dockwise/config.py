@@ -45,6 +45,11 @@ USACE_PORT_AREAS = (
     "https://services7.arcgis.com/n1YM8pTrFmm7L4hs/arcgis/rest/services/"
     "Port_Statistical_Area/FeatureServer/0"
 )
+# Natural Earth 1:10m country outlines (public domain), for telling US waters from foreign ones
+NATURAL_EARTH_COUNTRIES = (
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
+    "ne_10m_admin_0_countries.geojson"
+)
 
 # US DOT Bureau of Transportation Statistics, Supply Chain and Freight Indicators (Socrata)
 BTS_FREIGHT_INDICATORS = "https://data.bts.gov/resource/y5ut-ibwt.json"

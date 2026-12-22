@@ -64,6 +64,10 @@ DOCK_LINER_SHARE = 0.2
 SHIP_CONTAINER_SHARE = 0.5
 THRESHOLD_GRID = ((0.15, 0.5), (0.2, 0.5), (0.3, 0.5), (0.4, 0.5), (0.2, 0.3), (0.2, 0.7))
 MAX_OTHER_TAGGED = 0.01  # share of car carriers and bulkers a setting may tag
+# Recalls that agree to this many decimals tie, and a tie goes to the stricter setting: 0.001
+# is under two of the ~1,700 liner-named ships, too few to prefer a looser rule.
+RECALL_DECIMALS = 3
+RECORD_DECIMALS = 4  # shares in the written check: enough to show a rate just over MAX_OTHER_TAGGED
 FOLDS = 5
 CHUNK_DAYS = 31
 
@@ -150,7 +154,11 @@ def tag(hours: pd.DataFrame, liner: pd.Series, dock_share: float = DOCK_LINER_SH
 
 def check(hours: pd.DataFrame, names: pd.Series, dock_share: float = DOCK_LINER_SHARE,
           ship_share: float = SHIP_CONTAINER_SHARE) -> dict:
-    """Cross-fitted recall on liner-named ships, and the false-tag rate on car carriers and bulkers."""
+    """Cross-fitted recall on liner-named ships, and the false-tag rate on car carriers and bulkers.
+
+    Both shares are exact: `choose` tests them against its limits, and `build`
+    rounds them only for the record.
+    """
     labels = weak_labels(names)
     has_dock = container_share(hours, pd.Index([]))["dock_hours"] > 0
     labels = labels[labels.index.isin(has_dock.index[has_dock])]
@@ -168,9 +176,9 @@ def check(hours: pd.DataFrame, names: pd.Series, dock_share: float = DOCK_LINER_
     return {
         "ships_next_to_docks": int(len(labels)),
         "liner_named": int(labels["liner"].sum()),
-        "liner_recall": round(float(found.mean()), 3) if len(found) else None,
+        "liner_recall": float(found.mean()) if len(found) else None,
         "other_named": int(len(others)),
-        "other_tagged": round(float(tags.reindex(others).mean()), 3) if len(others) else None,
+        "other_tagged": float(tags.reindex(others).mean()) if len(others) else None,
         "tagged": int(tags.sum()),
         "tagged_without_brand": int((tags & ~labels["liner"].reindex(tags.index, fill_value=False)).sum()),
     }
@@ -178,17 +186,27 @@ def check(hours: pd.DataFrame, names: pd.Series, dock_share: float = DOCK_LINER_
 
 def choose(hours: pd.DataFrame, names: pd.Series) -> tuple[dict, list[dict]]:
     """The grid setting with the best held-out recall among those that tag at most
-    MAX_OTHER_TAGGED of the car carriers and bulkers (ties go to the stricter
-    setting), and the check of every setting."""
+    MAX_OTHER_TAGGED of the car carriers and bulkers (ties, to RECALL_DECIMALS, go
+    to the stricter setting), and the check of every setting.
+
+    The limit is applied to the exact share: 1 car carrier in 96 (0.0104) is over it.
+    """
     grid = [{"dock_liner_share": d, "ship_container_share": s, **check(hours, names, d, s)}
             for d, s in THRESHOLD_GRID]
     ranked = [g for g in grid if g["liner_recall"] is not None
-              and (g["other_tagged"] or 0.0) <= MAX_OTHER_TAGGED]
+              and (g["other_tagged"] is None or g["other_tagged"] <= MAX_OTHER_TAGGED)]
     if not ranked:
         fallback = {"dock_liner_share": DOCK_LINER_SHARE, "ship_container_share": SHIP_CONTAINER_SHARE}
         return {**fallback, **check(hours, names)}, grid
-    best = max(ranked, key=lambda g: (g["liner_recall"], g["dock_liner_share"], g["ship_container_share"]))
+    best = max(ranked, key=lambda g: (round(g["liner_recall"], RECALL_DECIMALS), g["dock_liner_share"],
+                                      g["ship_container_share"]))
     return best, grid
+
+
+def _recorded(result: dict) -> dict:
+    """A check as written down: the two shares rounded to RECORD_DECIMALS."""
+    return {k: round(v, RECORD_DECIMALS) if k in ("liner_recall", "other_tagged") and v is not None else v
+            for k, v in result.items()}
 
 
 def build(days: Sequence[date] | None = None) -> Path:
@@ -204,8 +222,9 @@ def build(days: Sequence[date] | None = None) -> Path:
     reg = reg.join(names).join(labels)
     VESSELS_FILE.parent.mkdir(parents=True, exist_ok=True)
     reg.reset_index().to_parquet(VESSELS_FILE, index=False)
-    result = {**chosen, "rule": f"the setting with the best liner recall that tags at most "
-                                f"{MAX_OTHER_TAGGED:.0%} of car carriers and bulkers", "grid": grid}
+    result = {**_recorded(chosen), "rule": f"the setting with the best liner recall that tags at most "
+                                          f"{MAX_OTHER_TAGGED:.0%} of car carriers and bulkers",
+              "grid": [_recorded(g) for g in grid]}
     CHECK_FILE.write_text(json.dumps(result, indent=2) + "\n")
     logger.info("vessels: %d cargo ships at berth, %d tagged container; check %s",
                 len(reg), int(reg["container"].sum()), chosen)

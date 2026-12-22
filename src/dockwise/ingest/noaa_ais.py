@@ -7,7 +7,9 @@ training and evaluation, not a live feed.
 
 Each day is reduced on arrival to commercial ships (AIS types 70-89, cargo and
 tanker, Class A transceivers): about 10% of rows. The raw file is deleted
-unless asked for, because it can always be fetched again.
+unless asked for, because it can always be fetched again. Small craft with
+those types are kept here and left out when the hours are classified
+(`labels/states.py`, MIN_LENGTH_M), so that rule can change without a download.
 """
 
 from __future__ import annotations

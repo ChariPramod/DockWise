@@ -19,7 +19,9 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import duckdb
+import numpy as np
 import pandas as pd
+from sklearn.neighbors import BallTree
 
 from dockwise import config
 from dockwise.ingest import arcgis
@@ -30,9 +32,22 @@ logger = logging.getLogger(__name__)
 DAILY_PORTS_DIR = config.RAW / "portwatch" / "daily_ports"
 DAILY_CHOKEPOINTS_DIR = config.RAW / "portwatch" / "daily_chokepoints"
 PORTS_DB_FILE = config.RAW / "portwatch" / "ports_database.parquet"
+NEIGHBOUR_PORTS_FILE = config.RAW / "portwatch" / "ports_database_neighbours.parquet"
 DISRUPTIONS_FILE = config.RAW / "portwatch" / "disruptions.parquet"
 
 FIRST_YEAR = 2019
+
+# Countries whose ports compete with US ports for the ships that US receivers see: Canada
+# and Mexico, and the Bahamas, Cuba, the Dominican Republic and the British Virgin Islands
+# in the Florida Straits and the Caribbean. pull_neighbour_ports adds any other country
+# with a port within NEIGHBOUR_NM of a US registry port.
+NEIGHBOUR_ISO3 = ("CAN", "MEX", "BHS", "CUB", "DOM", "VGB")
+# A ship can be charged to a port 60 nm away, and a rival port can be 60 nm from the ship
+# (labels/reference.py): 150 nm keeps every port that can compete, with a margin.
+NEIGHBOUR_NM = 150.0
+# US territories PortWatch lists under their own codes: never foreign.
+US_TERRITORIES = ("PRI", "VIR", "GUM", "ASM", "MNP", "UMI")
+EARTH_RADIUS_NM = 3440.065  # 6,371 km, the radius the haversine distances use everywhere
 
 
 def _normalize_date(series: pd.Series) -> pd.Series:
@@ -119,6 +134,47 @@ def pull_ports_database(iso3: str = "USA") -> Path:
     PORTS_DB_FILE.parent.mkdir(parents=True, exist_ok=True)
     df.drop(columns=["ObjectId"], errors="ignore").to_parquet(PORTS_DB_FILE, index=False)
     return PORTS_DB_FILE
+
+
+def neighbour_countries(foreign: pd.DataFrame, us: pd.DataFrame, nm: float = NEIGHBOUR_NM) -> list[str]:
+    """NEIGHBOUR_ISO3, plus every other country with a port within `nm` of a US port.
+
+    `foreign` and `us` need `lat` and `lon`; `foreign` also `ISO3`. US territories
+    are never neighbours.
+    """
+    tree = BallTree(np.radians(us[["lat", "lon"]].to_numpy(float)), metric="haversine")
+    near = tree.query_radius(np.radians(foreign[["lat", "lon"]].to_numpy(float)), r=nm / EARTH_RADIUS_NM,
+                             count_only=True) > 0
+    found = set(foreign.loc[near, "ISO3"]) | set(NEIGHBOUR_ISO3)
+    return sorted(found - {"USA", *US_TERRITORIES})
+
+
+def pull_neighbour_ports() -> Path:
+    """PortWatch ports of the neighbouring countries (`neighbour_countries`), kept apart from the US registry.
+
+    They are attribution candidates only: a ship waiting for, or berthed at, one of
+    them is charged to no US port (labels/reference.py). Needs the US ports database.
+    """
+    from dockwise.ports import registry  # the registry reads this module's files
+
+    us = registry.load()
+    us = us[us["in_us_waters"].astype(bool)]
+    df = pd.DataFrame(_fetch(config.PORTWATCH_PORTS_DB, "ISO3 <> 'USA'"))
+    if df.empty:
+        raise RuntimeError("PortWatch returned no foreign ports")
+    countries = neighbour_countries(df, us)
+    out = df[df["ISO3"].isin(countries)].drop(columns=["ObjectId"], errors="ignore")
+    NEIGHBOUR_PORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(NEIGHBOUR_PORTS_FILE, index=False)
+    logger.info("neighbour ports: %d ports in %s", len(out), ", ".join(countries))
+    return NEIGHBOUR_PORTS_FILE
+
+
+def load_neighbour_ports() -> pd.DataFrame:
+    """The neighbouring countries' ports, or an empty table before `pull_neighbour_ports`."""
+    if not NEIGHBOUR_PORTS_FILE.exists():
+        return pd.DataFrame(columns=["portid", "portname", "ISO3", "lat", "lon"])
+    return pd.read_parquet(NEIGHBOUR_PORTS_FILE)
 
 
 def pull_disruptions() -> Path:
