@@ -64,3 +64,38 @@ def test_v2_tier_boundaries():
 def test_quantile_tier_uses_frozen_cuts():
     out = tiers.quantile_tier(np.array([3.0, 5.0, 9.0]), np.array([4.0] * 3), np.array([8.0] * 3))
     assert out.tolist() == [tiers.LOW, tiers.MEDIUM, tiers.HIGH]
+
+
+def ar1_days(n: int, phi: float, seed: int = 3) -> np.ndarray:
+    """One value a day, each day correlated with the one before (an AR(1) series)."""
+    rng = np.random.default_rng(seed)
+    x = np.zeros(n)
+    for t in range(1, n):
+        x[t] = phi * x[t - 1] + rng.normal()
+    return x
+
+
+def test_block_bootstrap_widens_the_interval_when_neighbouring_days_move_together():
+    x, days = ar1_days(600, 0.9), np.arange(600)
+    lo_iid, hi_iid = metrics.cluster_bootstrap_ci(x, days, np.mean, n_boot=400)
+    lo, hi = metrics.block_bootstrap_ci(x, days, np.mean, block=28, n_boot=400)
+    assert lo < x.mean() < hi
+    assert hi - lo > 2 * (hi_iid - lo_iid)  # resampling single days treats them as independent
+
+
+def test_block_bootstrap_of_one_day_blocks_is_the_cluster_bootstrap():
+    rng = np.random.default_rng(1)
+    clusters = rng.permutation(np.repeat(np.arange(40), 7))  # rows in any order, as in a backtest frame
+    values = rng.normal(2.0, 1.0, clusters.size)
+    one = metrics.block_bootstrap_ci(values, clusters, np.mean, block=1, n_boot=300)
+    assert one == pytest.approx(metrics.cluster_bootstrap_ci(values, clusters, np.mean, n_boot=300))
+    # a block longer than the data is cut to it: every resample is the data itself, rotated
+    whole = metrics.block_bootstrap_ci(values, clusters, np.mean, block=500, n_boot=50)
+    assert whole == pytest.approx((values.mean(), values.mean()))
+
+
+def test_coverage_counts_a_bound_a_rounding_error_away_as_covered():
+    y = np.array([0.0, 2.0, 5.0])
+    lower = np.array([1e-10, 0.0, 0.0])  # an empty queue against a lower bound a hair above zero
+    upper = np.array([1.0, 2.0 - 1e-12, 4.0])
+    assert metrics.coverage(y, lower, upper) == pytest.approx(2 / 3)

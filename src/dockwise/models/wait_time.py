@@ -7,7 +7,10 @@ not counted as a new arrival that "did not wait". A call's wait is the total
 time spent waiting before its first berth. Calls that never reach a berth
 (bunkering, lightering, waiting for orders, or still waiting when the data
 ends) are counted but not used as training examples; calls that began before
-the data started are dropped, since their wait is unknown.
+the data started are dropped, since their wait is unknown. A wait counts for
+at most 30 days (`episodes.MAX_WAIT_DAYS`): after that the labels call the ship
+idle, not queueing. The call is capped, not dropped, because on the day it
+arrives nobody knows it will lie idle.
 
 What is estimated, for a ship of a given class and length arriving on day d:
 
@@ -71,6 +74,10 @@ WAIT_MIN_HOURS = 2.0
 LEVELS = (0.1, 0.25, 0.5, 0.75, 0.9, 0.95)
 TEST_START = date(2025, 7, 1)
 UNSCORED_TAIL_DAYS = 14
+# Bootstrap blocks of 28 consecutive arrival days: a call's wait takes up to UNSCORED_TAIL_DAYS
+# to resolve, calls arriving within that span wait in the same queue, and their daily losses are
+# correlated (the daily p50 loss differences of the 2025-26 test calls: 0.14-0.16 at lags 7 and 14).
+BOOT_BLOCK_DAYS = 2 * UNSCORED_TAIL_DAYS
 RECENT_DAYS = 90
 MIN_CALLS_FOR_ESTIMATE = 30
 GRID_LENGTHS = (120.0, 200.0, 280.0, 360.0)
@@ -90,7 +97,14 @@ GBM = {"max_iter": 300, "learning_rate": 0.05, "max_leaf_nodes": 31, "min_sample
 
 
 def build_calls(ep: pd.DataFrame) -> pd.DataFrame:
-    """One row per call: arrival time, wait before the first berth, ship details."""
+    """One row per call: arrival time, wait before the first berth, ship details.
+
+    `arrival_port` is the port the call's first spell was attributed to when it
+    began, and nothing later: for a call that begins with a wait, the waiting
+    spell's own port, never the berth's. It is missing when that spell had no
+    attributed port. `wait_hours` is zero under WAIT_MIN_HOURS and capped at
+    `episodes.MAX_WAIT_HOURS`; `raw_wait_hours` is neither.
+    """
     ep = ep[ep["state"].isin(["waiting", "berth"])].copy()
     ep["call_port"] = np.where(ep["state"] == "waiting", ep["port_final"], ep["port"])
     ep = ep[ep["call_port"].notna()].sort_values(["mmsi", "start"]).reset_index(drop=True)
@@ -105,17 +119,20 @@ def build_calls(ep: pd.DataFrame) -> pd.DataFrame:
     ep["wait_part"] = np.where(before, ep["hours"], 0.0)
     g = ep.groupby("call")
     calls = g.agg(
-        mmsi=("mmsi", "first"), port=("call_port", "first"), arrival_port=("port", "first"),
+        mmsi=("mmsi", "first"), port=("call_port", "first"),
         arrival=("start", "min"),
         first_berth=("first_berth", "first"), wait_hours=("wait_part", "sum"),
         vessel_class=("vessel_class", "first"), length_m=("length_m", "max"), large=("large", "max"),
         left_censored=("left_censored", "first"), last_right_censored=("right_censored", "last"),
         last_end=("end", "max"),
-    ).reset_index(drop=True)
+    )
+    # the first spell's own port, missing values included ("first" would skip a missing one)
+    calls.insert(2, "arrival_port", ep.groupby("call").head(1).set_index("call")["port"])
+    calls = calls.reset_index(drop=True)
     calls["berthed"] = calls["first_berth"].notna()
     calls["raw_wait_hours"] = calls["wait_hours"]
     calls["waited"] = calls["wait_hours"] >= WAIT_MIN_HOURS
-    calls["wait_hours"] = np.where(calls["waited"], calls["wait_hours"], 0.0)
+    calls["wait_hours"] = np.where(calls["waited"], calls["wait_hours"].clip(upper=episodes_mod.MAX_WAIT_HOURS), 0.0)
     calls["arrival_date"] = calls["arrival"].dt.date
     return calls
 
@@ -320,12 +337,14 @@ def reliability(waited: np.ndarray, p: np.ndarray, bins: int = 10) -> pd.DataFra
 
 
 def _paired_ci(loss_a: np.ndarray, loss_b: np.ndarray, clusters: np.ndarray, n_boot: int) -> tuple[float, float]:
-    """95% CI of the relative improvement 1 - mean(a)/mean(b), resampling arrival days."""
+    """95% CI of the relative improvement 1 - mean(a)/mean(b), resampling blocks of
+    BOOT_BLOCK_DAYS consecutive arrival days, each with all its calls."""
 
     def stat(v: np.ndarray) -> float:
         return 1.0 - v[:, 0].mean() / max(v[:, 1].mean(), 1e-12)
 
-    return metrics.cluster_bootstrap_ci(np.column_stack([loss_a, loss_b]), clusters, stat, n_boot=n_boot)
+    return metrics.block_bootstrap_ci(np.column_stack([loss_a, loss_b]), clusters, stat, block=BOOT_BLOCK_DAYS,
+                                      n_boot=n_boot)
 
 
 def evaluate(test: pd.DataFrame, model_pred: pd.DataFrame, hist_pred: pd.DataFrame, n_boot: int = 300) -> dict:
@@ -386,16 +405,30 @@ def _test_start(days: list[date]) -> date:
 
 
 def prepare(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """All calls with features (for training and scoring) and the per-port daily context."""
+    """The calls at modelled ports with features (for training and scoring) and the per-port daily context.
+
+    A call whose first spell had no attributed port is counted as an arrival
+    nowhere and is not a training or test example; the first frame's
+    `attrs["no_arrival_port"]` says how many there were at modelled ports, and
+    `attrs["capped"]` how many of the rest had their wait cut to 30 days.
+    """
     panel = common.daily_panel() if panel is None else panel
     if ep is None:
         ep = pd.read_parquet(episodes_mod.EPISODES_FILE)
     run = (min(panel["date"]), max(panel["date"]))
     ep = ep[(ep["start"].dt.date >= run[0]) & (ep["start"].dt.date <= run[1])]
     calls = build_calls(ep)
+    ports = panel["port"].unique()
+    here = calls["port"].isin(ports)
+    n_unplaced = int((here & calls["arrival_port"].isna()).sum())
     ctx = _daily_port_context(panel, calls)  # every call, so arrivals count wherever they later berth
-    calls = calls[calls["port"].isin(panel["port"].unique())]
-    return add_features(calls, ctx), ctx
+    calls = calls[calls["port"].isin(ports) & calls["arrival_port"].notna()]
+    n_capped = int((calls["raw_wait_hours"] > episodes_mod.MAX_WAIT_HOURS).sum())
+    logger.info("%d calls left out (no port known on arrival), %d waits capped at %d days", n_unplaced, n_capped,
+                episodes_mod.MAX_WAIT_DAYS)
+    out = add_features(calls, ctx)
+    out.attrs.update(no_arrival_port=n_unplaced, capped=n_capped)
+    return out, ctx
 
 
 def grid(model: HurdleModel, hist: HistoryBaseline, ctx: pd.DataFrame, as_of: date, basis: str,
@@ -429,6 +462,7 @@ def grid(model: HurdleModel, hist: HistoryBaseline, ctx: pd.DataFrame, as_of: da
 def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boot: int = 300) -> Path:
     panel = common.daily_panel() if panel is None else panel
     calls, ctx = prepare(panel, ep)
+    no_arrival_port, capped = calls.attrs.get("no_arrival_port", 0), calls.attrs.get("capped", 0)
     days = sorted(panel["date"].unique())
     start, last = _test_start(days), days[-1]
     data = usable(calls)
@@ -485,11 +519,14 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
         "method": "hurdle model: HistGradientBoosting classifier for P(wait) and quantile regressions of "
                   "log1p(hours) for ships that wait; unconditional quantiles from the mixture",
         "features": list(FEATURES),
+        "data": common.panel_card(panel),
         "calls": {"usable": len(data), "train": len(train), "test": len(test),
                   "never_berthed": int((~calls["berthed"]).sum()),
-                  "left_censored": int(calls["left_censored"].sum())},
+                  "left_censored": int(calls["left_censored"].sum()), "no_port_on_arrival": no_arrival_port,
+                  "capped_at_30_days": capped},
         "scores": table.to_dict(),
         "improvement_vs_history_ci95": {k: list(v) for k, v in ci.items()},
+        "bootstrap": f"blocks of {BOOT_BLOCK_DAYS} consecutive arrival days",
         "by_queue_state": states.to_dict("records"),
         "gate": {"rule": "serve the model if Brier, p50 and p90 pinball all improve on per-port history with a "
                          "95% CI above 0", "passed": gate, "served": basis},

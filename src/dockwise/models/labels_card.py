@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from dockwise.labels import states, validate, vessels
+from dockwise.labels import episodes, port_day, states, validate, vessels
 from dockwise.models import common
 
 NAME = "labels"
-VERSION = "rules_v3.1"
+VERSION = "rules_v3.2"
 HEADLINE = ("LA-LB awaiting berth", "Savannah awaiting berth", "All U.S. ports awaiting berth")
 DESCRIBED = {
     "waiting_container_mean": "ships tagged as container ships",
@@ -43,11 +43,14 @@ def run() -> Path:
     tag_check = vessels.last_check()
     card = {
         "version": VERSION,
-        "method": "hourly vessel states from NOAA AIS (berth / waiting / moving), waiting ships attributed to "
-                  "a port by class-specific call volume over distance squared; container ships tagged by "
-                  "the docks they berth at",
+        "method": "hourly vessel states from NOAA AIS (berth / waiting / moving) for ships of 100 m and over; "
+                  "a berthed ship is at the nearest port, a waiting ship is attributed by class-specific call "
+                  "volume over distance squared, and neither counts at a US port when bound for a foreign one or "
+                  "in foreign waters; container ships tagged by the docks they berth at",
         "thresholds": {"still_kn": states.STILL_KN, "loiter_kn": states.LOITER_KN,
                        "loiter_nm_per_hour": states.LOITER_NM_PER_HOUR, "berth_dock_m": states.BERTH_DOCK_M,
+                       "min_length_m": states.MIN_LENGTH_M, "max_wait_days": episodes.MAX_WAIT_DAYS,
+                       "min_coverage_hours": port_day.MIN_COVERAGE_HOURS,
                        "dock_liner_share": tag_check.get("dock_liner_share", vessels.DOCK_LINER_SHARE),
                        "ship_container_share": tag_check.get("ship_container_share",
                                                              vessels.SHIP_CONTAINER_SHARE)},
@@ -60,7 +63,8 @@ def run() -> Path:
             "AIS does not say which cargo ships carry containers; the tag comes from where each ship berths, "
             "so a ship not yet seen at a berth is not counted as a container ship.",
             "Queues held beyond shore-receiver range (LA-LB from mid-November 2021) are under-counted.",
-            "Coast and national totals cover the monitored ports only.",
+            "Coast and national totals cover the US ports in the registry, not every US port.",
+            "A vessel that never reports its length is kept, so a few small craft are still counted.",
         ],
     }
     common.write_card(NAME, card)

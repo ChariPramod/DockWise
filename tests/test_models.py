@@ -1,14 +1,17 @@
 """Model pipelines on small synthetic data: no leakage, the gate, calls, mixtures, detectors."""
 
+import importlib.util
 import json
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from dockwise.evaluation import metrics
-from dockwise.models import anomaly, features, queue_forecast, wait_time
+from dockwise.models import anomaly, common, features, queue_forecast, wait_time
 from dockwise.nlp.ports import PORT_STATES
 
 
@@ -148,6 +151,135 @@ def test_conformal_widening_reaches_nominal_coverage(small_gbm):
     assert covered >= 0.72  # 80% nominal, small sample
 
 
+class FixedQuantile:
+    def __init__(self, value: float):
+        self.value = value
+
+    def predict(self, x):
+        return np.full(len(x), self.value)
+
+
+def fixed_forecaster(log_quantiles: tuple[float, float, float], widen: float) -> queue_forecast.QuantileForecaster:
+    models = {q: FixedQuantile(v) for q, v in zip(queue_forecast.QUANTILES, log_quantiles, strict=True)}
+    return queue_forecast.QuantileForecaster(models=models, widen={1: widen}, columns=("wait_lag0",), anchor=None)
+
+
+def test_a_narrowing_conformal_step_never_inverts_the_quantiles():
+    rows = pd.DataFrame({"wait_lag0": [3.0], "horizon": [1]})
+    # the calibration window held more than 80%, so the interval narrows, here past the median
+    pred = fixed_forecaster((np.log1p(2.0), np.log1p(3.0), np.log1p(4.0)), widen=-1.0).predict(rows)
+    assert pred.loc[0, ["p10", "p50", "p90"]].tolist() == pytest.approx([3.0, 3.0, 3.0])
+
+
+def test_quantiles_a_hair_above_zero_ships_are_zero():
+    rows = pd.DataFrame({"wait_lag0": [0.0], "horizon": [1]})
+    pred = fixed_forecaster((1e-10, np.log1p(1.0), np.log1p(2.0)), widen=0.0).predict(rows)
+    assert pred.loc[0, "p10"] == 0.0 and pred.loc[0, "raw_p10"] == 0.0  # an empty queue is inside
+    lo, _ = queue_forecast.baseline_interval(pd.Series([0.0]), pd.Series([1]), {("ar1", 1): (1e-9, 0.5)}, "ar1")
+    assert lo[0] == 0.0
+
+
+def test_an_unmeasured_day_is_not_a_forecast_origin(small_gbm):
+    panel = synthetic_panel(n_ports=4, n_days=200, seed=5)
+    for port, first in (("P1", date(2024, 4, 1)), ("P2", date(2024, 6, 10))):  # in training, and in the test
+        gap = (panel["port"] == port) & panel["date"].between(first, first + timedelta(days=2))
+        panel.loc[gap, ["waiting_mean", "at_berth_mean"]] = np.nan
+    rows = queue_forecast.build_rows(panel)
+    assert rows["wait_lag0"].notna().all()
+    bt, _, _ = queue_forecast.backtest(panel, candidate="lean_regularised")
+    assert not ((bt["port"] == "P2") & bt["origin"].between(date(2024, 6, 10), date(2024, 6, 12))).any()
+    assert bt[["y", "p10", "p50", "p90", *queue_forecast.BASELINES]].notna().all().all()
+
+
+def gate_backtest(leak_error: float = 0.5) -> pd.DataFrame:
+    """Four 10-day refit windows at 3 small ports, 1 and 2 days ahead. The model's median is 0.5
+    ships off and every baseline's 1 ship off, except on the forecasts issued in the first three
+    windows for a day in the fourth, where the model is `leak_error` off."""
+    start = date(2025, 7, 1)
+    cutoffs = [start + timedelta(days=10 * k) for k in range(4)]
+    bt = pd.DataFrame([{"port": port, "origin": start + timedelta(days=k), "horizon": h,
+                        "target_date": start + timedelta(days=k + h), "cutoff": cutoffs[k // 10],
+                        "y": 4.0 + k % 3, "normal_p50": 1.0}
+                       for k in range(40) for port in ("A", "B", "C") for h in (1, 2)])
+    leaky = (bt["cutoff"] < cutoffs[3]) & (bt["target_date"] >= cutoffs[3])
+    bt["p50"] = bt["y"] + np.where(leaky, leak_error, 0.5)
+    bt["p10"], bt["p90"] = bt["p50"] - 1.0, bt["p50"] + 1.0
+    bt["raw_p10"], bt["raw_p90"] = bt["p10"], bt["p90"]
+    for name in queue_forecast.BASELINES:
+        bt[name] = bt["y"] + 1.0
+        bt[f"{name}_lo"], bt[f"{name}_hi"] = bt[name] - 2.0, bt[name] + 2.0
+    return bt
+
+
+def test_queue_intervals_resample_blocks_of_consecutive_origins(monkeypatch):
+    seen = []
+
+    def record(values, clusters, statistic, *, block, n_boot):
+        seen.append((block, clusters.dtype.kind))
+        return 0.1, 0.2
+
+    monkeypatch.setattr(metrics, "block_bootstrap_ci", record)
+    monkeypatch.setattr(metrics, "cluster_bootstrap_ci", lambda *a, **k: pytest.fail("origins resampled one by one"))
+    bt = gate_backtest()
+    queue_forecast.score(bt, n_boot=5)
+    queue_forecast.decide(bt, n_boot=5)
+    queue_forecast.served_score(bt, n_boot=5)
+    assert len(seen) >= 6 and set(seen) == {(queue_forecast.BOOT_BLOCK_DAYS, "M")}
+    assert queue_forecast.BOOT_BLOCK_DAYS == 2 * max(queue_forecast.HORIZONS) == 28
+
+
+def test_the_early_gate_sees_no_forecast_for_a_day_it_is_scored_on(monkeypatch):
+    def point(values, clusters, statistic, **kwargs):  # an interval of the point skill: the decision is exact
+        return statistic(values), statistic(values)
+
+    monkeypatch.setattr(metrics, "block_bootstrap_ci", point, raising=False)
+    monkeypatch.setattr(metrics, "cluster_bootstrap_ci", point)
+    # three forecasts per port and horizon target the scored window; counted, the model would lose there
+    honest, period = queue_forecast.served_score(gate_backtest(leak_error=100.0), n_boot=5)
+    assert honest.set_index("horizon")["mae_served"].tolist() == pytest.approx([0.5, 0.5])
+    assert period["decided_on_targets"] == ["2025-07-02", "2025-07-30"]
+
+
+def test_serving_accuracy_describes_the_served_method_on_the_later_windows():
+    small = queue_forecast.SIZE_GROUPS[0]
+    decisions = pd.DataFrame([{"horizon": 1, "group": small, "median": "ar1", "interval": "model"},
+                              {"horizon": 2, "group": small, "median": "model", "interval": "model"}])
+    decisions["label"] = [queue_forecast.label(m, i)
+                          for m, i in zip(decisions["median"], decisions["interval"], strict=True)]
+    acc = queue_forecast.serving_accuracy(gate_backtest(), decisions)
+    assert list(acc) == [small] and sorted(acc[small]) == ["1", "2"]
+    one, two = acc[small]["1"], acc[small]["2"]
+    assert set(one) == {"median", "interval", "mae", "mae_ar1", "skill_vs_ar1", "coverage", "n", "scored_on"}
+    assert (one["median"], one["interval"], one["n"]) == ("ar1", "model", 30)  # the last window only
+    assert (one["mae"], one["mae_ar1"], one["skill_vs_ar1"], one["coverage"]) == pytest.approx((1.0, 1.0, 0.0, 1.0))
+    assert one["scored_on"] == "2025-08-01 to 2025-08-10"
+    assert (two["median"], two["interval"], two["scored_on"]) == ("model", "model", "2025-08-02 to 2025-08-11")
+    assert (two["mae"], two["mae_ar1"], two["skill_vs_ar1"]) == pytest.approx((0.5, 1.0, 0.5))
+
+
+def test_the_module_docstring_states_the_gate_the_code_applies():
+    doc = queue_forecast.__doc__
+    for part in ("per horizon and port-size group", "LARGE_QUEUE_SHIPS", "GATE_MIN_PORTS", "hybrid",
+                 "DECIDE_ON_REFITS", "serving_accuracy", "BOOT_BLOCK_DAYS"):
+        assert part in doc, part
+
+
+def test_ports_are_chosen_on_the_development_year_where_the_archive_counts_them(monkeypatch):
+    days = [date(2024, 1, 1) + timedelta(days=i) for i in range(547)]  # 2024, then half of 2025
+    present = {"Steady": (2.0, 2.0), "LateRiser": (0.4, 3.0), "Fader": (1.2, 0.0), "Uncovered": (np.nan, 5.0)}
+    rows = []
+    for port, (in_2024, later) in present.items():
+        for d in days:
+            v = np.nan if d == date(2024, 6, 1) else (in_2024 if d.year == 2024 else later)  # 1 June: no port counted
+            rows.append({"port": port, "date": d, "waiting_mean": v / 2, "at_berth_mean": v / 2})
+    monkeypatch.setattr(common.registry, "load", lambda: pd.DataFrame({"name": list(present), "region": "Gulf"}))
+    panel = common.daily_panel(pd.DataFrame(rows))
+    assert sorted(panel["port"].unique()) == ["Fader", "Steady"] and len(panel) == 2 * len(days)
+    card = common.panel_card(panel)
+    assert card["ports_chosen_on"] == [date(2024, 1, 1), date(2024, 12, 31)]
+    assert "2024-01-01 to 2024-12-31" in card["port_rule"] and card["modelled_ports"] == ["Fader", "Steady"]
+
+
 def episode(mmsi, state, start, hours, port, **kw):
     start = pd.Timestamp(start)
     return {"mmsi": mmsi, "state": state, "start": start, "end": start + pd.Timedelta(hours=hours),
@@ -188,6 +320,55 @@ def test_arrivals_are_counted_at_the_port_known_on_arrival():
     ctx = wait_time._daily_port_context(panel, calls).set_index(["port", "date"])
     assert ctx.loc["A", "calls_per_day7"].sum() > 0
     assert ctx.loc["B", "calls_per_day7"].fillna(0).sum() == 0
+
+
+def two_port_panel() -> pd.DataFrame:
+    days = [date(2024, 3, 1) + timedelta(days=i) for i in range(10)]
+    return pd.DataFrame([{"port": p, "date": d, "port_code": i, "region_code": 0, "waiting_mean": 1.0,
+                          "at_berth_mean": 1.0} for i, p in enumerate(("A", "B")) for d in days])
+
+
+def test_a_call_with_no_port_known_on_arrival_is_counted_nowhere_and_left_out():
+    panel = two_port_panel()
+    ep = pd.DataFrame([
+        episode(1, "waiting", "2024-03-02 00:00", 20, None, port_final="B"),  # no port attributed while waiting
+        episode(1, "berth", "2024-03-02 21:00", 30, "B"),
+        episode(2, "waiting", "2024-03-03 00:00", 10, "A"),
+        episode(2, "berth", "2024-03-03 11:00", 30, "A"),
+    ])
+    calls = wait_time.build_calls(ep).set_index("mmsi")
+    assert calls.loc[1, "port"] == "B" and pd.isna(calls.loc[1, "arrival_port"])  # not the berth's port
+    assert calls.loc[2, "arrival_port"] == "A"
+    ctx = wait_time._daily_port_context(panel, calls.reset_index()).set_index(["port", "date"])
+    assert ctx.loc["B", "calls_per_day7"].fillna(0).sum() == 0
+    out, _ = wait_time.prepare(panel, ep)
+    assert out["mmsi"].tolist() == [2] and out.attrs["no_arrival_port"] == 1
+
+
+def test_a_wait_over_30_days_is_capped_not_left_out():
+    # leaving the ship out would use the future: on the day it arrives nobody knows it will lie idle
+    ep = pd.DataFrame([
+        episode(1, "waiting", "2024-03-02 00:00", 24 * 31, "A"),  # at anchor for a month
+        episode(1, "berth", "2024-04-02 01:00", 30, "A"),
+        episode(2, "waiting", "2024-03-03 00:00", 10, "A"),
+        episode(2, "berth", "2024-03-03 11:00", 30, "A"),
+    ])
+    calls = wait_time.build_calls(ep).set_index("mmsi")
+    assert calls["wait_hours"].to_dict() == {1: 720.0, 2: 10.0} and calls.loc[1, "raw_wait_hours"] == 744.0
+    out, _ = wait_time.prepare(two_port_panel(), ep)
+    assert sorted(out["mmsi"]) == [1, 2] and out.attrs["capped"] == 1
+
+
+def test_wait_time_intervals_resample_blocks_of_arrival_days(monkeypatch):
+    seen = []
+
+    def record(values, clusters, statistic, *, block, n_boot):
+        seen.append(block)
+        return 0.0, 0.0
+
+    monkeypatch.setattr(metrics, "block_bootstrap_ci", record)
+    wait_time._paired_ci(np.ones(4), np.ones(4), np.array([date(2025, 7, 1)] * 4), 5)
+    assert seen == [wait_time.BOOT_BLOCK_DAYS] == [28]
 
 
 def test_unconditional_quantiles_of_the_hurdle_mixture():
@@ -244,7 +425,7 @@ def test_event_scoring_keeps_to_its_period_and_does_not_score_demand_shifts():
     assert set(pairs["event"]) == {"closure"}
     # the spike on 10 April falls in the demand shift's window, so it is not counted as a false alarm
     surge = summary.set_index("detector").loc["queue_surge"]
-    assert surge["share_of_runs_in_event_windows"] > 0
+    assert surge["share_of_episodes_in_event_windows"] > 0
     table = anomaly.event_table(pairs)
     assert table.loc[0, "event"] == "closure" and table.loc[0, "detected"] == 1
     assert "berth_activity_drop" in table.loc[0, "detectors"]
@@ -284,3 +465,117 @@ def test_cusum_restarts_after_an_alarm():
     z = np.array([3.0] * 12)
     out = anomaly._cusum(z, np.array(["A"] * 12))
     assert out.max() >= anomaly.CUSUM_H and (out < anomaly.CUSUM_H).sum() > 6
+
+
+def test_the_detectors_start_after_28_measured_days_and_a_missing_day_blinds_them_that_day_only():
+    p = synthetic_panel(n_ports=1, n_days=120, seed=2)
+    p.loc[p["date"] == date(2024, 3, 1), ["waiting_mean", "at_berth_mean"]] = np.nan
+    s = anomaly.scores(p)
+    blind = {date(2024, 1, 1) + timedelta(days=i) for i in range(28)} | {date(2024, 3, 1)}
+    assert set(s.loc[s["z"].isna(), "date"]) == blind
+    assert set(s.loc[s["berth_z"].isna(), "date"]) == blind
+
+
+def test_a_berth_drop_is_raised_on_its_second_day_and_its_delay_counts_from_then():
+    p = detector_panel()
+    runs = anomaly.runs(anomaly.flags(anomaly.scores(p)))
+    closure = runs[(runs["kind"] == "berth_activity_drop") & (runs["port"] == "P2")].iloc[0]
+    assert closure["date"] == date(2024, 5, 1) and closure["raised_date"] == date(2024, 5, 2)
+    others = runs[runs["kind"] != "berth_activity_drop"]
+    assert (others["raised_date"] == others["date"]).all()
+    events = [anomaly.Event("closure", date(2024, 5, 1), date(2024, 5, 3), ("P2",), "test")]
+    _, pairs = anomaly.evaluate(runs, p, events)
+    assert pairs.set_index("detector").loc["berth_activity_drop", "delay_days"] == 1
+
+
+def test_a_run_records_the_day_its_values_come_from():
+    p = synthetic_panel(n_ports=3, n_days=150, seed=1)
+    at = p["port"] == "P1"
+    for day, extra in ((date(2024, 4, 10), 20.0), (date(2024, 4, 11), 40.0), (date(2024, 4, 12), 20.0)):
+        p.loc[at & (p["date"] == day), "waiting_mean"] += extra
+    runs = anomaly.runs(anomaly.flags(anomaly.scores(p)))
+    surge = runs[(runs["kind"] == "queue_surge") & (runs["port"] == "P1")].set_index("date").loc[date(2024, 4, 10)]
+    assert surge["end_date"] >= date(2024, 4, 12) and surge["peak_date"] == date(2024, 4, 11)
+    assert surge["observed"] == pytest.approx(p.loc[at & (p["date"] == date(2024, 4, 11)), "waiting_mean"].iloc[0])
+
+
+def flag_run(kind: str, first: date, last: date, port: str = "P0", score: float = 5.0) -> dict:
+    need = anomaly.MIN_RUN_DAYS.get(kind, 1)
+    return {"port": port, "date": first, "end_date": last, "kind": kind, "days": (last - first).days + 1,
+            "peak_date": first, "raised_date": first + timedelta(days=need - 1), "score": score,
+            "observed": 1.0, "expected": 0.0}
+
+
+def test_alert_episodes_count_every_detector_and_the_baseline_the_same_way():
+    d = date(2024, 5, 1)
+    runs = pd.DataFrame([
+        flag_run("queue_surge", d, d),
+        flag_run("sustained_build_up", d, d + timedelta(days=2)),  # the same days, from another detector
+        flag_run("berth_activity_drop", d + timedelta(days=3), d + timedelta(days=4)),  # the day after
+        flag_run("queue_surge", d + timedelta(days=8), d + timedelta(days=8)),  # 3 quiet days on: same episode
+        flag_run("queue_surge", d + timedelta(days=30), d + timedelta(days=30)),
+        flag_run("p95_rule", d, d + timedelta(days=1)),
+        flag_run("p95_rule", d + timedelta(days=5), d + timedelta(days=5)),  # 3 quiet days on: same episode
+    ])
+    flags = anomaly.alert_episodes(runs[runs["kind"].isin(anomaly.KINDS)])
+    assert flags[["date", "end_date", "days", "runs"]].to_numpy().tolist() == [
+        [d, d + timedelta(days=8), 6, 4], [d + timedelta(days=30), d + timedelta(days=30), 1, 1]]
+    panel = pd.DataFrame({"port": "P0", "date": [date(2024, 1, 1) + timedelta(days=i) for i in range(366)]})
+    storm = anomaly.Event("storm", d + timedelta(days=29), d + timedelta(days=31), ("P0",), "test", "weather")
+    summary, pairs = anomaly.evaluate(runs, panel, [storm])
+    s = summary.set_index("detector")
+    assert s.loc["combined", ["runs", "episodes"]].tolist() == [3, 2]  # the four kinds' days counted once
+    assert s.loc["queue_surge", ["runs", "episodes"]].tolist() == [3, 3]  # 7 quiet days apart: two episodes
+    assert s.loc["p95_rule", ["runs", "episodes"]].tolist() == [2, 1]
+    assert s.loc["combined", "episodes_per_port_year_outside_events"] == pytest.approx(365.25 / 366)
+    assert s.loc["combined", "share_of_episodes_in_event_windows"] == pytest.approx(0.5)
+    # detection is by run, as before, so the gate's event-port pairs do not change
+    detected = pairs.set_index("detector")["detected"]
+    assert detected[["combined", "queue_surge", "p95_rule"]].tolist() == [True, True, False]
+
+
+def exp05_script():
+    path = Path(__file__).resolve().parents[1] / "docs" / "experiments" / "scripts" / "exp05_breakdown.py"
+    spec = importlib.util.spec_from_file_location("exp05_breakdown", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_exp05_supplement_lists_its_views_and_counts_a_strict_start():
+    exp05 = exp05_script()
+    assert re.findall(r"^(\d+)\. ", exp05.__doc__, flags=re.M) == [str(i) for i in range(1, 9)]
+    assert "eight views" in exp05.__doc__
+    d = date(2025, 3, 10)
+    pairs = pd.DataFrame({"event": ["storm", "storm", "fog"], "port": ["P0", "P1", "P0"],
+                          "start": [d, d, d + timedelta(days=40)], "end": [d, d, d + timedelta(days=40)]})
+    runs = pd.DataFrame([flag_run("queue_surge", d - timedelta(days=10), d + timedelta(days=1)),  # on before
+                         flag_run("p95_rule", d + timedelta(days=1), d + timedelta(days=1), port="P1")])
+    flags = exp05.detector_runs(runs, "combined")
+    assert exp05.detected(pairs, flags).tolist() == [True, False, False]
+    assert exp05.detected(pairs, flags, strict=True).tolist() == [False, False, False]
+    rule = exp05.detected(pairs, exp05.detector_runs(runs, "p95_rule"), strict=True)
+    assert rule.tolist() == [False, True, False]
+    assert exp05.paired(exp05.detected(pairs, flags), rule) == {"both": 0, "first_only": 1, "second_only": 1,
+                                                                "neither": 1, "p_value": 1.0}
+    assert exp05.by_event(pairs, rule) == (1, 2)  # events with any port flagged, events scored
+
+
+def test_the_exp05_rule_cut_keeps_its_strongest_episodes_down_to_the_detectors_volume():
+    exp05 = exp05_script()
+    d = date(2025, 3, 1)
+    runs = pd.DataFrame([
+        flag_run("queue_surge", d, d), flag_run("sustained_build_up", d, d + timedelta(days=1)),  # one episode
+        flag_run("p95_rule", d, d, score=1.0),
+        flag_run("p95_rule", d + timedelta(days=3), d + timedelta(days=3), score=9.0),  # same episode: 9
+        flag_run("p95_rule", d + timedelta(days=40), d + timedelta(days=40), score=3.0),
+        flag_run("p95_rule", date(2024, 12, 1), date(2024, 12, 1), score=0.5),  # before the period: kept
+    ])
+    kept, volume, total = exp05.cut_to_volume(runs, date(2025, 1, 1), date(2025, 12, 31))
+    assert (volume, total) == (1, 2)
+    assert sorted(kept["date"]) == [date(2024, 12, 1), d, d + timedelta(days=3)]
+    events = pd.DataFrame({"period": ["2024", "2024", "2024", "2024", "test"],
+                           "event": ["Hurricane Beryl (Texas)", "ILA East and Gulf Coast strike",
+                                     "Francis Scott Key Bridge collapse - restricted channel",
+                                     "Philadelphia fog", "Hurricane Milton"]})
+    assert exp05.big_2024(events)["event"].tolist() == events["event"].tolist()[:3]

@@ -10,6 +10,9 @@ from __future__ import annotations
 import numpy as np
 
 TIERS = ("LOW", "MEDIUM", "HIGH")
+# Bounds computed in floating point land a hair off the value they meant (an expm1 of
+# 1e-10 instead of 0, say); far below one ship-hour, so a value this close is inside.
+COVERAGE_TOL = 1e-6
 
 
 def mae(y: np.ndarray, yhat: np.ndarray) -> float:
@@ -44,8 +47,10 @@ def pinball(y: np.ndarray, q_pred: np.ndarray, q: float) -> float:
     return float(np.mean(np.maximum(q * diff, (q - 1) * diff)))
 
 
-def coverage(y: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> float:
-    return float(np.mean((y >= lower) & (y <= upper)))
+def coverage(y: np.ndarray, lower: np.ndarray, upper: np.ndarray, tol: float = COVERAGE_TOL) -> float:
+    """Share of values inside [lower, upper], counting a value within `tol` of a bound as inside."""
+    y, lower, upper = (np.asarray(v, dtype=float) for v in (y, lower, upper))
+    return float(np.mean((y >= lower - tol) & (y <= upper + tol)))
 
 
 def poisson_noise_floor(rate: np.ndarray) -> tuple[float, float]:
@@ -124,5 +129,46 @@ def cluster_bootstrap_ci(
     for b in range(n_boot):
         pick = rng.integers(0, len(groups), len(groups))
         idx = np.concatenate([groups[i] for i in pick])
+        stats[b] = statistic(values[idx])
+    return float(np.quantile(stats, alpha / 2)), float(np.quantile(stats, 1 - alpha / 2))
+
+
+def block_bootstrap_ci(
+    values: np.ndarray,
+    clusters: np.ndarray,
+    statistic,
+    *,
+    block: int,
+    n_boot: int = 1000,
+    alpha: float = 0.05,
+    seed: int = 7,
+) -> tuple[float, float]:
+    """Percentile CI from a circular block bootstrap over consecutive clusters (days).
+
+    The clusters (forecast origins, arrival days) are sorted, so dates run in time
+    order, and drawn in blocks of `block` consecutive clusters, wrapping from the
+    last back to the first (Politis and Romano's circular blocks, so every day is
+    equally likely to be drawn), until the resample has as many clusters as the
+    data. Every row of a drawn cluster comes with it. Losses on neighbouring days
+    are correlated: forecasts issued a few days apart share target days and the
+    same queue spell. Resampling days one at a time (`cluster_bootstrap_ci`, which
+    this equals with block = 1) treats them as independent and makes intervals too
+    narrow. A block longer than the data is cut to the data's length.
+    """
+    rng = np.random.default_rng(seed)
+    unique, inverse = np.unique(clusters, return_inverse=True)
+    n = len(unique)
+    order = np.argsort(inverse, kind="stable")  # rows grouped by cluster, in cluster order
+    counts = np.bincount(inverse, minlength=n)
+    first = np.cumsum(counts) - counts  # where each cluster's rows start in `order`
+    length = max(1, min(int(block), n))
+    n_blocks = -(-n // length)
+    stats = np.empty(n_boot)
+    for b in range(n_boot):
+        starts = rng.integers(0, n, n_blocks)
+        pick = ((starts[:, None] + np.arange(length)[None, :]) % n).ravel()[:n]
+        sizes = counts[pick]
+        shift = np.repeat(first[pick] - (np.cumsum(sizes) - sizes), sizes)
+        idx = order[shift + np.arange(int(sizes.sum()))]
         stats[b] = statistic(values[idx])
     return float(np.quantile(stats, alpha / 2)), float(np.quantile(stats, 1 - alpha / 2))

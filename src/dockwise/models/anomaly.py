@@ -27,6 +27,10 @@ How (every detector is causal: a day is judged only against days before it)
                          Key Bridge collapse in the development window, so
                          that event is not a clean test of this detector.
 
+    The 56-day median and MAD both skip missing days and need 28 measured days,
+    so the z-scores start 28 days into a port's series, and a missing day does
+    not blind them for the next 56.
+
     Thresholds were set on January to May 2024, the first months built, from
     the alert rate on days outside every known event (about 2.5 flag runs per
     port per year in total), never from the events themselves, which are kept
@@ -53,12 +57,16 @@ Evaluation (EXP-05)
     test, since the thresholds were fixed on 2024 data. An (event, port) pair
     counts as detected when any flag fires at that port from 2 days before the
     event to 7 days after it. Reported per detector: recall with an exact
-    binomial interval, detection delay, flag runs per port-year outside every
-    event window (the alert burden) and the share of runs inside one (a lower
-    bound on precision: the table misses many short closures). Demand shifts
-    mark event windows but are not scored as disruptions. The curated list and
-    IMF PortWatch's disruptions, which PortWatch derives from AIS, are scored
-    too, for comparison.
+    binomial interval, detection delay (from the day the alert could first be
+    raised: a berth-activity drop needs its second day), alert episodes per
+    port-year outside every event window (the alert burden) and the share of
+    episodes inside one (a lower bound on precision: the table misses many
+    short closures). An episode is a detector's flagged days at one port, all
+    its kinds together for "combined", with runs fewer than EPISODE_GAP_DAYS
+    quiet days apart merged; the same rule counts the baseline's. Demand
+    shifts mark event windows but are not scored as disruptions. The curated
+    list and IMF PortWatch's disruptions, which PortWatch derives from AIS,
+    are scored too, for comparison.
 """
 
 from __future__ import annotations
@@ -99,7 +107,17 @@ Z_CLIP = 4.0
 P95_TRAIL_DAYS = 365
 EVENT_BEFORE_DAYS = 2
 EVENT_AFTER_DAYS = 7
+# Alert episodes: runs at one port fewer than 7 quiet (unflagged) days apart are one episode. A
+# week is the span after an event within which scoring already ties a flag to it, and it covers
+# the CUSUM's re-alarm: after an alarm it restarts at 0 and needs at least 4 more days (a z
+# clipped at 4 adds at most 3 a day towards h = 10), so one long excursion would otherwise count
+# as a new 1-day run every 4 days or more.
+EPISODE_GAP_DAYS = 7
 KINDS = ("queue_surge", "berth_activity_drop", "sustained_build_up", "berth_activity_decline")
+# A flag run as stored (runs.parquet, anomalies.parquet): its span, the peak day its values describe
+# and the first day it could have been raised (see `runs`).
+RUN_COLUMNS = ["port", "date", "end_date", "kind", "days", "peak_date", "raised_date", "score", "observed",
+               "expected"]
 DISRUPTIONS_FILE = config.RAW / "portwatch" / "disruptions.parquet"
 EVENTS_FILE = Path(__file__).parent / "data" / "port_disruptions.json"
 EVENT_KINDS = ("weather", "closure", "infrastructure", "strike", "cyber", "demand")
@@ -179,7 +197,15 @@ def known_events() -> list[Event]:
 
 
 def _mad(w: np.ndarray) -> float:
-    return float(np.median(np.abs(w - np.median(w))))
+    """Median absolute deviation of the window's measured days.
+
+    Missing days are skipped, as the rolling median skips them: the first day of a
+    port's trailing window is always missing (the series is shifted by a day), so
+    a plain median would keep the MAD, and every z, missing until that day left the
+    56-day window, though the median starts after TRAIL_MIN_DAYS days.
+    """
+    v = w[~np.isnan(w)]
+    return float(np.median(np.abs(v - np.median(v))))
 
 
 def scores(panel: pd.DataFrame) -> pd.DataFrame:
@@ -251,9 +277,15 @@ def flags(s: pd.DataFrame) -> pd.DataFrame:
 
 
 def runs(f: pd.DataFrame) -> pd.DataFrame:
-    """Merge consecutive flagged days of one kind at one port into a run, described at its peak."""
+    """Merge consecutive flagged days of one kind at one port into a run, described at its peak.
+
+    `date` and `end_date` are the run's first and last flagged days. `peak_date` is the day
+    its `score`, `observed` and `expected` come from (its strongest day; the first, if no day
+    has a score). `raised_date` is the first day the alert could have been raised: a kind
+    that needs MIN_RUN_DAYS days running is known only on the last of them, not the first.
+    """
     if f.empty:
-        return pd.DataFrame(columns=["port", "date", "end_date", "kind", "days", "score", "observed", "expected"])
+        return pd.DataFrame(columns=RUN_COLUMNS)
     f = f.sort_values(["port", "kind", "date"]).copy()
     d = pd.to_datetime(f["date"])
     gap = d.groupby([f["port"], f["kind"]]).diff().dt.days
@@ -262,18 +294,58 @@ def runs(f: pd.DataFrame) -> pd.DataFrame:
         [f["kind"] == "berth_activity_drop", f["kind"] == "sustained_build_up", f["kind"] == "berth_activity_decline"],
         [1 - f["at_berth_mean"] / f["berth_median"].where(f["berth_median"] > 0), f["cusum"], f["berth_cusum"]],
         default=f["z"])
-    peak = f.loc[f.groupby("run")["strength"].idxmax()]
+    peak = f.loc[f["strength"].fillna(-np.inf).groupby(f["run"]).idxmax()]
     span = f.groupby("run").agg(date=("date", "min"), end_date=("date", "max"), days=("date", "size"))
-    out = peak.set_index("run")[["port", "kind", "strength", "waiting_mean", "median", "at_berth_mean",
-                                 "berth_median", "berth_long_median", "p95"]].join(span).reset_index(drop=True)
+    out = peak.set_index("run")[["port", "kind", "date", "strength", "waiting_mean", "median", "at_berth_mean",
+                                 "berth_median", "berth_long_median", "p95"]].rename(columns={"date": "peak_date"})
+    out = out.join(span).reset_index(drop=True)
     berth = out["kind"].isin(["berth_activity_drop", "berth_activity_decline"])
     out["observed"] = np.where(berth, out["at_berth_mean"], out["waiting_mean"])
     out["expected"] = np.select(
         [out["kind"] == "berth_activity_drop", out["kind"] == "berth_activity_decline", out["kind"] == "p95_rule"],
         [out["berth_median"], out["berth_long_median"], out["p95"]], default=out["median"])
     out["score"] = out["strength"]
-    out = out[out["days"] >= out["kind"].map(MIN_RUN_DAYS).fillna(1)]
-    return out[["port", "date", "end_date", "kind", "days", "score", "observed", "expected"]].reset_index(drop=True)
+    need = out["kind"].map(MIN_RUN_DAYS).fillna(1).astype(int)
+    out = out[out["days"] >= need].copy()
+    out["raised_date"] = [start + timedelta(days=int(n) - 1)
+                          for start, n in zip(out["date"], need[out.index], strict=True)]
+    return out[RUN_COLUMNS].reset_index(drop=True)
+
+
+def episode_ids(r: pd.DataFrame, gap_days: int = EPISODE_GAP_DAYS) -> pd.Series:
+    """Number the alert episode of each run (aligned to `r`'s index).
+
+    At one port, runs taken by first day join the episode so far unless they start at least
+    `gap_days` quiet days after its last flagged day. Runs that overlap or touch always join,
+    so gap_days = 1 merges exactly those: the union of the runs' flagged days.
+    """
+    if r.empty:
+        return pd.Series(np.zeros(0, dtype=int), index=r.index)
+    o = r.sort_values(["port", "date", "end_date"])
+    start, end = pd.to_datetime(o["date"]), pd.to_datetime(o["end_date"])
+    reach = end.groupby(o["port"]).cummax().groupby(o["port"]).shift(1)  # last flagged day so far
+    quiet = (start - reach).dt.days - 1
+    return (reach.isna() | (quiet >= gap_days)).cumsum().reindex(r.index)
+
+
+def alert_episodes(r: pd.DataFrame, gap_days: int = EPISODE_GAP_DAYS) -> pd.DataFrame:
+    """Alert episodes in a set of runs (of one kind, or of several for "combined").
+
+    Runs merge by `episode_ids`. Columns: port, date and end_date (first and last flagged
+    day), days (flagged days, each counted once), runs (how many merged) and score (the
+    strongest run's).
+    """
+    columns = ["port", "date", "end_date", "days", "runs", "score"]
+    if r.empty:
+        return pd.DataFrame(columns=columns)
+    union = r.groupby(episode_ids(r, 1)).agg(port=("port", "first"), date=("date", "min"),
+                                             end_date=("end_date", "max"), runs=("port", "size"),
+                                             score=("score", "max"))
+    union["days"] = (pd.to_datetime(union["end_date"]) - pd.to_datetime(union["date"])).dt.days + 1
+    out = union.groupby(episode_ids(union, gap_days)).agg(
+        port=("port", "first"), date=("date", "min"), end_date=("end_date", "max"), days=("days", "sum"),
+        runs=("runs", "sum"), score=("score", "max"))
+    return out[columns].reset_index(drop=True)
 
 
 def explain(r) -> str:
@@ -313,7 +385,12 @@ def evaluate(all_runs: pd.DataFrame, panel: pd.DataFrame, events: list[Event], s
 
     A pair needs a modelled port and TRAIL_DAYS of history before the event. Every event
     marks a window, but events of a kind in NOT_DISRUPTIONS are not scored for recall. A
-    flag run belongs to the period of its first day.
+    pair is detected when one of the detector's runs overlaps its window; the delay runs
+    from the event's start to the first such run's `raised_date` (the window's start at the
+    earliest). The burden counts alert episodes (`alert_episodes`, EPISODE_GAP_DAYS), the
+    same rule for every detector, "combined" and the baseline; `runs` counts the distinct
+    runs of flagged days (for "combined", the union of its kinds' days). Each belongs to the
+    period of its first day.
     """
     first, last = min(panel["date"]), max(panel["date"])
     lo_day, hi_day = max(first, start or first), min(last, end or last)
@@ -330,22 +407,25 @@ def evaluate(all_runs: pd.DataFrame, panel: pd.DataFrame, events: list[Event], s
             lo, hi = e.start - timedelta(days=EVENT_BEFORE_DAYS), e.end + timedelta(days=EVENT_AFTER_DAYS)
             m = r[(r["port"] == p) & (r["date"] <= hi) & (r["end_date"] >= lo)]
             ok = not m.empty
-            delay = (max(min(m["date"]), lo) - e.start).days if ok else None
+            delay = (max(min(m["raised_date"]), lo) - e.start).days if ok else None
             hits += ok
             if ok:
                 delays.append(delay)
             per_pair.append({"detector": name, "event": e.name, "source": e.source, "kind": e.kind,
                              "severity": e.severity, "confidence": e.confidence, "start": e.start,
                              "end": e.end, "port": p, "detected": ok, "delay_days": delay})
-        here = r[(r["date"] >= lo_day) & (r["date"] <= hi_day)]
+        union, episodes = alert_episodes(r, 1), alert_episodes(r, EPISODE_GAP_DAYS)
+        n_runs = int(((union["date"] >= lo_day) & (union["date"] <= hi_day)).sum()) if len(union) else 0
+        here = episodes[(episodes["date"] >= lo_day) & (episodes["date"] <= hi_day)] if len(episodes) else episodes
         in_event = attach_events(here, events).notna() if len(here) else pd.Series(dtype=bool)
         recall_lo, recall_hi = metrics.exact_binomial_ci(hits, len(pairs))
         summary.append({
             "detector": name, "event_ports": len(pairs), "detected": hits,
             "recall": hits / len(pairs) if pairs else np.nan, "recall_lo": recall_lo, "recall_hi": recall_hi,
             "median_delay_days": float(np.median(delays)) if delays else np.nan,
-            "runs": len(here), "runs_per_port_year_outside_events": float((~in_event).sum() / port_years),
-            "share_of_runs_in_event_windows": float(in_event.mean()) if len(here) else np.nan,
+            "runs": n_runs, "episodes": len(here),
+            "episodes_per_port_year_outside_events": float((~in_event).sum() / port_years),
+            "share_of_episodes_in_event_windows": float(in_event.mean()) if len(here) else np.nan,
         })
     columns = ["detector", "event", "source", "kind", "severity", "confidence", "start", "end", "port",
                "detected", "delay_days"]
@@ -419,14 +499,19 @@ def run(panel: pd.DataFrame | None = None) -> Path:
     served["kind"] = served["kind"].replace({BASELINE: SERVED_BASELINE})
     out_dir = common.model_dir(NAME)
     served.to_parquet(out_dir / "anomalies.parquet", index=False)
+    all_runs.to_parquet(out_dir / "runs.parquet", index=False)  # every kind, served or not, for EXP-05
     pairs = pd.concat([test_pairs.assign(period="test"), year_pairs.assign(period="2024"),
                        listed_pairs.assign(period="curated and PortWatch")], ignore_index=True)
     pairs.to_parquet(out_dir / "events.parquet", index=False)
     first, last = min(panel["date"]), max(panel["date"])
     dev_from, dev_to = DEVELOPMENT_DAYS
+    episode_rule = (f"An alert episode is a detector's flagged days at one port (all four kinds together for "
+                    f"the detectors combined), with runs fewer than {EPISODE_GAP_DAYS} quiet days apart merged; "
+                    f"the threshold's are counted the same way. A week covers the CUSUM's re-alarms (at least "
+                    f"4 days apart) and matches the 7 days after an event within which a flag counts for it.")
     (out_dir / "report.md").write_text(
         f"# Anomaly flags\n\n{first} to {last}, {panel['port'].nunique()} ports. Thresholds set on "
-        f"{dev_from} to {dev_to} and not changed since.\n\n"
+        f"{dev_from} to {dev_to} and not changed since. {episode_rule}\n\n"
         f"## Test: independent events starting from {TEST_START}\n\n{common.md_table(test)}\n\n"
         f"### Gate\n\nServed: {decision['served']} ({decision['reason']}). Of "
         f"{decision['event_ports']} test event-port pairs, only the detectors caught "
@@ -460,6 +545,8 @@ def run(panel: pd.DataFrame | None = None) -> Path:
                        "min_berth_level": MIN_BERTH_LEVEL, "cusum_k": CUSUM_K, "cusum_h": CUSUM_H},
         "thresholds_set_on": {"from": dev_from, "to": dev_to},
         "test_from": TEST_START,
+        "data": common.panel_card(panel),
+        "alert_episodes": {"gap_days": EPISODE_GAP_DAYS, "rule": episode_rule},
         "events": [{"name": e.name, "start": e.start, "end": e.end, "ports": list(e.ports), "source": e.source,
                     "kind": e.kind} for e in independent + known],
         "evaluation": test.to_dict("records"),
@@ -473,8 +560,8 @@ def run(panel: pd.DataFrame | None = None) -> Path:
             f"{combined['recall_lo']:.0%} to {combined['recall_hi']:.0%}) and a simple threshold, ships waiting "
             f"above the port's 95th percentile of the previous 365 days, for {int(base['detected'])} "
             f"({base['recall']:.0%}, {base['recall_lo']:.0%} to {base['recall_hi']:.0%}). Outside every listed "
-            f"event the detectors raise {combined['runs_per_port_year_outside_events']:.1f} flag runs per port "
-            f"per year and the threshold {base['runs_per_port_year_outside_events']:.1f}. "
+            f"event the detectors raise {combined['episodes_per_port_year_outside_events']:.1f} alert episodes "
+            f"per port per year and the threshold {base['episodes_per_port_year_outside_events']:.1f}. "
             + ("The detectors caught more events than the threshold, so they are served."
                if decision["served"] == "detectors"
                else "The detectors did not catch more events than the threshold, so the threshold's flags "

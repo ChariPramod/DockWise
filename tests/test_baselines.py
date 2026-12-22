@@ -1,7 +1,9 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from dockwise.evaluation import baselines
+from dockwise.evaluation import run as evaluation
 
 
 def weekday_series(n_days: int) -> np.ndarray:
@@ -44,3 +46,28 @@ def test_poisson_interval_covers_at_least_its_nominal_level():
     low, high = baselines.poisson_interval(rate, 0.8)
     draws = rng.poisson(rate)
     assert ((draws >= low) & (draws <= high)).mean() >= 0.8
+
+
+def forecast_frame(horizon: int) -> pd.DataFrame:
+    """One port and origin: 1 call a day in the first week, 100 a day after it; tiers cut at 5 and 10."""
+    h = np.arange(1, horizon + 1)
+    y = np.where(h <= 7, 1.0, 100.0)
+    return pd.DataFrame({"port": "P", "origin": pd.Timestamp("2025-01-01"), "h": h, "y": y, "scale": 1.0,
+                         "yhat_seasonal_naive": y + 1.0, "yhat_weekday_profile": y,
+                         "week_low_cut": 5.0, "week_high_cut": 10.0})
+
+
+def test_the_weekly_tier_and_week_mae_read_the_first_week_of_a_longer_forecast():
+    df = forecast_frame(14)
+    _, base = evaluation.weekly_tier_table(df, ["seasonal_naive", "weekday_profile"])
+    assert base["port_weeks"] == 1 and base["actual_MEDIUM"] == 1.0  # 7 calls in the week, not 707 in 14 days
+    point = evaluation.point_table(df, ["seasonal_naive"]).set_index("model")
+    assert point.loc["seasonal_naive", "week_MAE"] == pytest.approx(7.0)
+
+
+def test_a_forecast_shorter_than_a_week_has_no_weekly_tier(monkeypatch):
+    with pytest.raises(ValueError, match="at least 7"):
+        evaluation.weekly_tier_table(forecast_frame(3), ["seasonal_naive"])
+    monkeypatch.setattr(evaluation, "load_matrix", lambda *a, **k: pytest.fail("data read before the check"))
+    with pytest.raises(ValueError, match="at least 7"):
+        evaluation.backtest(horizon=3)

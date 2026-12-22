@@ -31,11 +31,25 @@ How
     censoring). A gradient-boosted multinomial classifier gives the two hazards
     per interval from what is known at its start: hours waited so far, the
     port, the ship's class and length, how many ships of its class are waiting
-    at the port and how many of those began waiting before it, and the port's
-    queue and berth activity the day before. The chance of a berth within u
-    hours is the cumulative incidence: the sum over the next u / STEP_HOURS
-    intervals of P(still waiting at the start) x P(berth in the interval), with
-    the queue held at its value at the time of the forecast.
+    at the port (the ship itself included, as it is at serving time) and how
+    many of the others began waiting before it, and the port's queue and berth
+    activity the day before. The chance of a berth within u hours is the
+    cumulative incidence: the sum over the next u / STEP_HOURS intervals of
+    P(still waiting at the start) x P(berth in the interval), with the queue
+    held at its value at the time of the forecast.
+
+Idle ships
+    A ship still waiting 30 days after it began is idle, not in line for a
+    berth (`episodes.MAX_WAIT_DAYS`). From then on it leaves the queue counts
+    and is not served; until then it counts like any other, because nobody can
+    know yet. Dropping such waits from the start would use the future: the
+    model would learn that long waits end more often than they do.
+
+Serving
+    Ships still waiting when the data stops, except those already idle. A
+    chance is given only for a window that ends within the MAX_STEPS intervals
+    a wait is followed for in training; beyond that it is missing, with the
+    reason in `no_estimate_reason`.
 
 Baseline
     life_table   the same two hazards by counting, per port, class and band of
@@ -49,9 +63,11 @@ Evaluation
     would have had. Scored on the test intervals: multinomial log loss per
     interval, a proper score that needs no censoring weights. At landmarks of
     0, 12, 24 and 48 hours waited: the Brier score and calibration of
-    P(berth within 24 hours), on waits whose outcome 24 hours later is known.
-    Gate: the model is served only if its interval log loss beats the life
-    table with a 95% interval above zero, resampling the days waits began.
+    P(berth within 24 hours), on waits whose outcome 24 hours later is known;
+    "within" is the half-open [t, t + 24 h), the same four intervals the
+    forecast sums. Gate: the model is served only if its interval log loss
+    beats the life table with a 95% interval above zero, resampling blocks of
+    BOOT_BLOCK_DAYS consecutive days on which waits began.
 """
 
 from __future__ import annotations
@@ -72,9 +88,14 @@ from dockwise.models import common, wait_time
 logger = logging.getLogger(__name__)
 
 NAME = "remaining_wait"
-VERSION = "hazard_gbm_v1"
+VERSION = "hazard_gbm_v2"  # v2: a ship always counts itself in its queue
 STEP_HOURS = 6
 MAX_STEPS = 56  # waits are followed for 14 days; longer ones are censored there
+TRAINED_HOURS = MAX_STEPS * STEP_HOURS  # 336: no chance is served for a window ending later in a wait
+# Bootstrap blocks of 28 consecutive start days, twice the 14 days a wait is followed: waits that
+# began less than 14 days apart can be in the queue together, and the daily log-loss differences
+# of the 2025-26 test waits are autocorrelated (0.07 to 0.14 at lags of 1 to 7 days).
+BOOT_BLOCK_DAYS = 2 * TRAINED_HOURS // 24
 HORIZONS_H = (6, 12, 24, 48)
 LANDMARKS_H = (0, 12, 24, 48)
 CHECK_HORIZON_H = 24
@@ -91,6 +112,7 @@ QUEUE_POSITION = ("queue_class_now", "ahead")  # dropped in the ablation
 GBM = {"max_iter": 300, "learning_rate": 0.05, "max_leaf_nodes": 31, "min_samples_leaf": 100,
        "l2_regularization": 1.0, "early_stopping": False, "random_state": 0}
 STEP = pd.Timedelta(hours=STEP_HOURS)
+IDLE_AFTER = pd.Timedelta(hours=episodes_mod.MAX_WAIT_HOURS)
 
 
 # ── waits and intervals ───────────────────────────────────────────────────────
@@ -185,7 +207,18 @@ def _open_counts(starts: np.ndarray, ends: np.ndarray, row_start: np.ndarray,
 
 
 def add_queue_position(rows: pd.DataFrame, w: pd.DataFrame) -> pd.DataFrame:
-    """`queue_class_now` and `ahead`, per port and class, from every wait (censored ones included)."""
+    """`queue_class_now` and `ahead`, per port and class, from every wait (censored ones included).
+
+    `queue_class_now` is the row's own ship plus the other waits of its port and
+    class open at its time t0 (start <= t0 < end); `ahead` is how many of those
+    others began strictly earlier. A wait stops counting once it is idle
+    (IDLE_AFTER its start). The ship always counts itself, in training,
+    scoring and serving alike. Counting only the waits open at t0 would not: an
+    ending falls in the interval that contains it, so the last interval of a
+    wait lasting a multiple of STEP_HOURS starts at its end, and the ship would
+    drop out of its own queue on that row only, telling the model the wait ends
+    there. At serving every wait is open, so it always counted itself.
+    """
     rows = rows.copy()
     rows["queue_class_now"] = 0
     rows["ahead"] = 0
@@ -198,10 +231,13 @@ def add_queue_position(rows: pd.DataFrame, w: pd.DataFrame) -> pd.DataFrame:
         # a censored wait is still open at the end of the data
         ends = group["end"].to_numpy(as_ns).astype(np.int64)
         ends = np.where(group["outcome"].to_numpy() == CONTINUE, np.iinfo(np.int64).max, ends)
+        ends = np.minimum(ends, starts + IDLE_AFTER.value)
         sub = rows.loc[sel]
-        open_now, ahead = _open_counts(starts, ends, sub["start"].to_numpy(as_ns).astype(np.int64),
-                                       sub["t0"].to_numpy(as_ns).astype(np.int64))
-        rows.loc[sel, "queue_class_now"] = open_now
+        row_time = sub["t0"].to_numpy(as_ns).astype(np.int64)
+        open_now, ahead = _open_counts(starts, ends, sub["start"].to_numpy(as_ns).astype(np.int64), row_time)
+        own_end = pd.Series(ends, index=group["wait"].to_numpy()).reindex(sub["wait"].to_numpy()).to_numpy()
+        others = open_now - (row_time < own_end)  # the open waits, less the row's own if it is one of them
+        rows.loc[sel, "queue_class_now"] = others + 1
         rows.loc[sel, "ahead"] = ahead
     return rows
 
@@ -305,12 +341,14 @@ def incidence(model: HazardModel | LifeTable, state: pd.DataFrame, horizons_h=HO
 
 
 def hours_to_even(model: HazardModel | LifeTable, state: pd.DataFrame) -> np.ndarray:
-    """Hours until the chance of a berth passes one half (NaN if not within MAX_STEPS)."""
+    """Hours until the chance of a berth passes one half: NaN if it does not by the time the
+    wait has lasted TRAINED_HOURS, the span the model is trained on."""
     horizons = tuple(STEP_HOURS * (j + 1) for j in range(MAX_STEPS))
     cif = incidence(model, state, horizons)
+    elapsed = state["elapsed_h"].to_numpy(float)
     out = np.full(len(state), np.nan)
     for h in horizons:
-        out = np.where(np.isnan(out) & (cif[h] >= 0.5), float(h), out)
+        out = np.where(np.isnan(out) & (cif[h] >= 0.5) & (elapsed + h <= TRAINED_HOURS), float(h), out)
     return out
 
 
@@ -324,11 +362,27 @@ def interval_log_loss(y: np.ndarray, hb: np.ndarray, hl: np.ndarray) -> np.ndarr
     return -np.log(p)
 
 
+def _gain(v: np.ndarray) -> float:
+    return 1.0 - v[:, 0].mean() / max(v[:, 1].mean(), 1e-12)
+
+
+def improvement_ci(loss: np.ndarray, reference: np.ndarray, start_days: np.ndarray,
+                   n_boot: int) -> tuple[float, float]:
+    """95% CI of the relative improvement in mean log loss over `reference`, resampling
+    blocks of BOOT_BLOCK_DAYS consecutive days on which waits began, each with all the
+    intervals of its waits."""
+    return metrics.block_bootstrap_ci(np.column_stack([loss, reference]), pd.to_datetime(start_days).to_numpy(),
+                                      _gain, block=BOOT_BLOCK_DAYS, n_boot=n_boot)
+
+
 def landmark_rows(rows: pd.DataFrame, w: pd.DataFrame, data_end: pd.Timestamp) -> pd.DataFrame:
     """Each test wait at 0, 12, 24 and 48 hours waited, with whether it berthed in the next 24 hours.
 
-    Only waits whose state 24 hours on is inside the data are kept: censoring here is
-    purely by calendar date, so dropping them does not bias the outcome."""
+    "In the next 24 hours" is [t0, t0 + 24 h), the four half-open intervals whose
+    berth hazards the forecast sums: a berth at exactly t0 + 24 h falls in the
+    interval after them. Only waits whose state 24 hours on is inside the data
+    are kept: censoring here is purely by calendar date, so dropping them does
+    not bias the outcome."""
     horizon = pd.Timedelta(hours=CHECK_HORIZON_H)
     ends = w.set_index("wait")
     keep = []
@@ -338,7 +392,7 @@ def landmark_rows(rows: pd.DataFrame, w: pd.DataFrame, data_end: pd.Timestamp) -
         end = r["wait"].map(ends["end"])
         outcome = r["wait"].map(ends["outcome"])
         r["landmark_h"] = lm
-        r["berthed_within"] = (outcome == BERTH) & (end <= r["t0"] + horizon)
+        r["berthed_within"] = (outcome == BERTH) & (end < r["t0"] + horizon)
         keep.append(r)
     return pd.concat(keep, ignore_index=True)
 
@@ -398,8 +452,8 @@ def prepare(panel: pd.DataFrame, ep: pd.DataFrame | None = None, ports: str = "a
 
 
 def current_state(w: pd.DataFrame, ctx: pd.DataFrame, data_end: pd.Timestamp) -> pd.DataFrame:
-    """Ships still waiting when the data stops, described as of that hour."""
-    open_w = w[(w["outcome"] == CONTINUE) & ~w["left_censored"]].copy()
+    """Ships still waiting when the data stops, described as of that hour, less those idle by then."""
+    open_w = w[(w["outcome"] == CONTINUE) & ~w["left_censored"] & (data_end - w["start"] <= IDLE_AFTER)].copy()
     if open_w.empty:
         return open_w
     state = open_w[["wait", "mmsi", "port", "vessel_class", "is_tanker", "length_m", "start", "start_date",
@@ -407,6 +461,30 @@ def current_state(w: pd.DataFrame, ctx: pd.DataFrame, data_end: pd.Timestamp) ->
     state["t0"] = data_end
     state["elapsed_h"] = (data_end - state["start"]) / pd.Timedelta(hours=1)
     return add_context(add_queue_position(state, w), ctx)
+
+
+def describe_waiting(model: HazardModel | LifeTable, state: pd.DataFrame) -> pd.DataFrame:
+    """The served estimate for each ship still waiting: P(berth within 6, 12, 24 and 48 h) and `hours_to_even`.
+
+    A chance is given only for a window that ends by the time the wait has lasted
+    TRAINED_HOURS: training follows a wait that far and no further, so beyond it the
+    model's hazards are an extrapolation. A chance not given is NaN, and
+    `no_estimate_reason` says why (None when every chance is given).
+    """
+    cif = incidence(model, state)
+    out = state[["mmsi", "port", "vessel_class", "length_m", "start", "elapsed_h", "queue_class_now",
+                 "ahead"]].rename(columns={"start": "waiting_since", "elapsed_h": "waited_hours"})
+    elapsed = state["elapsed_h"].to_numpy(float)
+    for h in HORIZONS_H:
+        out[f"p_berth_{h}h"] = np.where(elapsed + h <= TRAINED_HOURS, cif[h], np.nan)
+    out["hours_to_even"] = hours_to_even(model, state)
+    out["no_estimate_reason"] = [
+        None if not missing else
+        f"waited {e:.0f} h; the model is trained on the first {TRAINED_HOURS} h of a wait, so no chance is "
+        f"given for the next {', '.join(map(str, missing))} h"
+        for e, missing in ((e, [h for h in HORIZONS_H if e + h > TRAINED_HOURS]) for e in elapsed)
+    ]
+    return out
 
 
 def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boot: int = 300) -> Path:
@@ -428,18 +506,14 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
     y = test["y"].to_numpy()
     loss_m = interval_log_loss(y, *model.hazards(test))
     loss_l = interval_log_loss(y, *life.hazards(test))
-    clusters = pd.to_datetime(test["start_date"]).to_numpy()
-
-    def gain(v: np.ndarray) -> float:
-        return 1.0 - v[:, 0].mean() / max(v[:, 1].mean(), 1e-12)
-
-    ci = metrics.cluster_bootstrap_ci(np.column_stack([loss_m, loss_l]), clusters, gain, n_boot=n_boot)
+    start_days = test["start_date"].to_numpy()
+    ci = improvement_ci(loss_m, loss_l, start_days, n_boot)
     gate = ci[0] > 0
     basis = "model" if gate else "life_table"
     # ablation: how much of the gain comes from knowing the ship's place in the queue
     no_queue = HazardModel.fit(train, tuple(f for f in FEATURES if f not in QUEUE_POSITION))
     loss_nq = interval_log_loss(y, *no_queue.hazards(test))
-    ci_nq = metrics.cluster_bootstrap_ci(np.column_stack([loss_m, loss_nq]), clusters, gain, n_boot=n_boot)
+    ci_nq = improvement_ci(loss_m, loss_nq, start_days, n_boot)
 
     lm = landmark_rows(test, w, data_end)
     lm["p_model"] = incidence(model, lm, (CHECK_HORIZON_H,))[CHECK_HORIZON_H]
@@ -463,17 +537,15 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
     # serving: refit on every usable interval, then describe the ships still waiting
     final = HazardModel.fit(usable) if gate else LifeTable.fit(usable)
     state = current_state(w, ctx, data_end)
+    still_open = (w["outcome"] == CONTINUE) & ~w["left_censored"]
+    idle_now = int((still_open & (data_end - w["start"] > IDLE_AFTER)).sum())
     latest = pd.DataFrame()
     if len(state):
-        cif = incidence(final, state)
-        latest = state[["mmsi", "port", "vessel_class", "length_m", "start", "elapsed_h", "queue_class_now",
-                        "ahead"]].rename(columns={"start": "waiting_since", "elapsed_h": "waited_hours"})
-        for h in HORIZONS_H:
-            latest[f"p_berth_{h}h"] = cif[h]
-        latest["hours_to_even"] = hours_to_even(final, state)
+        latest = describe_waiting(final, state)
         latest["as_of"] = days[-1]
         latest["basis"] = basis
     latest.to_parquet(out_dir / "latest.parquet", index=False)
+    beyond = int(latest["no_estimate_reason"].notna().sum()) if len(latest) else 0
 
     lm_m, lm_l = loss_m.mean(), loss_l.mean()
     outcomes = w["outcome"].map({BERTH: "berthed", LEAVE: "left without a berth", CONTINUE: "still waiting"})
@@ -499,6 +571,7 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
         "method": f"discrete-time competing-risks hazard on {STEP_HOURS}-hour intervals (berth, leave, continue): "
                   "HistGradientBoosting multinomial classifier; cumulative incidence for the forecast",
         "features": list(FEATURES),
+        "data": common.panel_card(panel),
         "waits": {"total": len(w), **{str(k): int(v) for k, v in outcomes.value_counts().items()}},
         "intervals": {"train": len(train), "test": len(test)},
         "test_start": start,
@@ -506,13 +579,18 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
                                          float(loss_nq.mean())},
                    "improvement_ci95": list(ci), "improvement_over_no_queue_position_ci95": list(ci_nq),
                    "by_landmark": by_landmark.to_dict("records")},
-        "gate": {"rule": "serve the model if its interval log loss improves on the life table with a 95% CI "
-                         "above 0", "passed": bool(gate), "served": basis},
+        "gate": {"rule": f"serve the model if its interval log loss improves on the life table with a 95% CI "
+                         f"above 0, resampling blocks of {BOOT_BLOCK_DAYS} consecutive days on which waits began",
+                 "passed": bool(gate), "served": basis},
+        "serving": {"ships_waiting": len(latest), "beyond_trained_range": beyond, "idle_not_served": idle_now,
+                    "rule": f"a chance is given only for a window ending within the first {TRAINED_HOURS} h of a "
+                            f"wait, the span training follows; otherwise it is missing and no_estimate_reason "
+                            f"says why. Ships waiting over {episodes_mod.MAX_WAIT_DAYS} days are idle and not served"},
         "summary": summary,
         "caveats": [
             "The queue is held at its value at the time of the forecast; it changes as ships arrive and leave.",
             "A ship waiting beyond shore-receiver range is not seen, so its wait is not counted.",
-            "Waits are followed for 14 days at most.",
+            "Waits are followed for 14 days at most, and no chance is served beyond that.",
             "A wait counts as ending at a berth wherever the ship berths next; the port it is listed under is "
             "the attribution estimate, which for a quarter of finished waits differs from the berth port.",
         ],

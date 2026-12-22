@@ -34,6 +34,10 @@ logger = logging.getLogger(__name__)
 MIN_HISTORY_DAYS = 400
 BUSY_PORT_MIN_DAILY_CALLS = 3.0
 LEGACY_MODELS = ("prophet", "xgboost", "v2_ensemble")
+# The weekly tier and week_MAE are about the next 7 days' total calls (v2's weekly label), and the
+# tier's cut points are trailing 7-day totals, so both read the first 7 days of each forecast.
+WEEK_DAYS = 7
+TIER_HISTORY_DAYS = 365  # the cut points come from the past year of weekly totals
 
 
 # ── data ──────────────────────────────────────────────────────────────────────
@@ -97,9 +101,9 @@ def _baseline_frame(
             frame[f"lo{level}_weekday_profile"] = lo
             frame[f"hi{level}_weekday_profile"] = hi
         # Model-independent weekly tier cut points, frozen at the origin.
-        recent = hist[-371:]
+        recent = hist[-(TIER_HISTORY_DAYS + WEEK_DAYS - 1):]
         csum = np.vstack([np.zeros((1, n_ports)), np.cumsum(recent, axis=0)])
-        weekly = csum[7:] - csum[:-7]
+        weekly = csum[WEEK_DAYS:] - csum[:-WEEK_DAYS]
         low_cut, high_cut = tiers.trailing_cuts(weekly)
         frame["week_low_cut"] = np.tile(low_cut, horizon)
         frame["week_high_cut"] = np.tile(high_cut, horizon)
@@ -177,12 +181,30 @@ def _skill_ci(se_model: np.ndarray, se_ref: np.ndarray, clusters: np.ndarray) ->
     return float(np.quantile(skill, 0.025)), float(np.quantile(skill, 0.975))
 
 
+def first_week(df: pd.DataFrame) -> pd.DataFrame:
+    """The first WEEK_DAYS days of each (port, origin) forecast, kept only where all are there.
+
+    The weekly tier and week_MAE are totals over exactly these days. Forecasts shorter than a
+    week have no such total, so they are refused rather than summed over fewer days.
+    """
+    if df.empty:
+        return df
+    longest = int(df["h"].max())
+    if longest < WEEK_DAYS:
+        raise ValueError(f"the weekly tier and week_MAE need forecasts of at least {WEEK_DAYS} days ahead; "
+                         f"these reach {longest}")
+    week = df[df["h"] <= WEEK_DAYS]
+    days = week.groupby(["port", "origin"])["h"].transform("nunique")
+    return week[days == WEEK_DAYS]
+
+
 def point_table(df: pd.DataFrame, models: list[str], reference: str = "seasonal_naive") -> pd.DataFrame:
+    """Point errors per model over every row; week_MAE is on the first week's totals (`first_week`)."""
     y = df["y"].to_numpy(float)
     scale = df["scale"].to_numpy(float)
     clusters = df["origin"].to_numpy()
     se_ref = (y - df[f"yhat_{reference}"].to_numpy(float)) ** 2
-    weekly = df.groupby(["port", "origin"])[["y"] + [f"yhat_{m}" for m in models]].sum()
+    weekly = first_week(df).groupby(["port", "origin"])[["y"] + [f"yhat_{m}" for m in models]].sum()
     rows = []
     for m in models:
         yhat = df[f"yhat_{m}"].to_numpy(float)
@@ -290,9 +312,13 @@ def v2_tier_table(df: pd.DataFrame, models: list[str], std_col: str) -> tuple[pd
 
 
 def weekly_tier_table(df: pd.DataFrame, models: list[str]) -> tuple[pd.DataFrame, dict]:
-    """A label that does not depend on any model: next week's total vs the port's own past year."""
+    """A label that does not depend on any model: next week's total vs the port's own past year.
+
+    The week is the first WEEK_DAYS days of each forecast (`first_week`), matching the cut
+    points, which are trailing WEEK_DAYS-day totals; a longer horizon does not stretch it.
+    """
     cols = ["y"] + [f"yhat_{m}" for m in models]
-    week = df.groupby(["port", "origin"]).agg(
+    week = first_week(df).groupby(["port", "origin"]).agg(
         {**{c: "sum" for c in cols}, "week_low_cut": "first", "week_high_cut": "first"}
     )
     # A port whose cut points coincide has no meaningful tiers (too little traffic).
@@ -346,6 +372,9 @@ def backtest(
     legacy_origins: int = 26,
     tag: str = "default",
 ) -> Path:
+    if horizon < WEEK_DAYS:
+        raise ValueError(f"horizon must be at least {WEEK_DAYS} days: the report's weekly tier and week_MAE "
+                         f"are next-week totals; got {horizon}")
     if legacy:
         from dockwise.evaluation.legacy import ensure_openmp
 
@@ -426,8 +455,9 @@ def backtest(
         _md(pd.DataFrame([{"segment": "all ports", **floor_all}, {"segment": "busy ports", **floor_busy}])),
         "## 5. Model-independent weekly tier (busy ports)",
         "",
-        "Label: next 7 days' total calls against the 20th and 80th percentile of the port's "
-        "own trailing-year weekly totals, frozen at the origin.",
+        f"Label: the next {WEEK_DAYS} days' total calls (the first {WEEK_DAYS} days of a longer "
+        "forecast) against the 20th and 80th percentile of the port's own trailing-year weekly "
+        "totals, frozen at the origin.",
         "",
         f"Actual mix: LOW {week_base['actual_LOW']:.1%}, MEDIUM {week_base['actual_MEDIUM']:.1%}, "
         f"HIGH {week_base['actual_HIGH']:.1%} over {week_base['port_weeks']} port-weeks.",
