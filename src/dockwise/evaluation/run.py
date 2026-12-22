@@ -33,7 +33,12 @@ logger = logging.getLogger(__name__)
 
 MIN_HISTORY_DAYS = 400
 BUSY_PORT_MIN_DAILY_CALLS = 3.0
-LEGACY_MODELS = ("prophet", "xgboost", "v2_ensemble")
+# v2_blend is the Ensemble as v2's page showed it, v2_ensemble the same plus the momentum term of
+# v2's own backtest and saved predictions.
+LEGACY_MODELS = ("prophet", "xgboost", "v2_blend", "v2_ensemble")
+LEGACY_PAIRS = (("prophet", "weekday_profile"), ("xgboost", "weekday_profile"), ("v2_blend", "weekday_profile"),
+                ("v2_blend", "prophet"), ("v2_blend", "xgboost"), ("v2_blend", "mean_90"),
+                ("v2_ensemble", "weekday_profile"), ("v2_ensemble", "prophet"), ("v2_ensemble", "v2_blend"))
 # The weekly tier and week_MAE are about the next 7 days' total calls (v2's weekly label), and the
 # tier's cut points are trailing 7-day totals, so both read the first 7 days of each forecast.
 WEEK_DAYS = 7
@@ -157,6 +162,7 @@ def _run_legacy(
                     "yhat_xgboost": r["xgboost"][i],
                     "lo95_xgboost": r["xgboost_lo"][i],
                     "hi95_xgboost": r["xgboost_hi"][i],
+                    "yhat_v2_blend": r["v2_blend"][i],
                     "yhat_v2_ensemble": r["v2_ensemble"][i],
                 }
             )
@@ -225,6 +231,23 @@ def point_table(df: pd.DataFrame, models: list[str], reference: str = "seasonal_
             }
         )
     return pd.DataFrame(rows).sort_values("RMSE").reset_index(drop=True)
+
+
+def paired_table(df: pd.DataFrame, pairs: tuple[tuple[str, str], ...]) -> pd.DataFrame:
+    """RMSE of one model minus another on the same rows, with a 95% interval from resampling origins."""
+    rng = np.random.default_rng(7)
+    rows = []
+    for a, b in pairs:
+        per = (pd.DataFrame({"c": df["origin"], "a": (df["y"] - df[f"yhat_{a}"]) ** 2,
+                             "b": (df["y"] - df[f"yhat_{b}"]) ** 2, "n": 1})
+               .groupby("c")[["a", "b", "n"]].sum().to_numpy(float))
+        sums = per[rng.integers(0, len(per), size=(4000, len(per)))].sum(axis=1)
+        diff = np.sqrt(sums[:, 0] / sums[:, 2]) - np.sqrt(sums[:, 1] / sums[:, 2])
+        total = per.sum(axis=0)
+        rows.append({"model": a, "minus": b,
+                     "rmse_diff": float(np.sqrt(total[0] / total[2]) - np.sqrt(total[1] / total[2])),
+                     "lo": float(np.quantile(diff, 0.025)), "hi": float(np.quantile(diff, 0.975))})
+    return pd.DataFrame(rows)
 
 
 def noise_floor(df: pd.DataFrame, models: list[str]) -> dict:
@@ -483,6 +506,7 @@ def backtest(
         sub = df.dropna(subset=["yhat_v2_ensemble"])
         models = baseline_models + list(LEGACY_MODELS)
         legacy_table = point_table(sub, models)
+        paired = paired_table(sub, LEGACY_PAIRS)
         v2_table, v2_base = v2_tier_table(sub, models, "v2_std")
         v1_table, v1_base = v2_tier_table(sub, ["prophet", "seasonal_naive", "weekday_profile"], "v1_std")
         intervals = interval_table(sub)
@@ -495,6 +519,12 @@ def backtest(
             f"Port-origins attempted: {attempted}. Failed: {len(failures)}.",
             "",
             _md(legacy_table),
+            "`v2_blend` is the Ensemble forecast v2's page showed (0.6 Prophet + 0.4 XGBoost). `v2_ensemble` "
+            "adds the decaying momentum of v2's own backtest and saved predictions.",
+            "",
+            "Paired differences in RMSE, 95% intervals from resampling whole origins:",
+            "",
+            _md(paired),
             "## 7. Tier accuracy under v2's own label",
             "",
             "Label exactly as `legacy/backend/backtest.py`: centre = Prophet's value for the "
@@ -526,6 +556,7 @@ def backtest(
             ]
         summary.update(
             legacy_point=legacy_table.to_dict("records"),
+            legacy_paired=paired.to_dict("records"),
             v2_tier={"base": v2_base, "table": v2_table.to_dict("records")},
             v1_tier={"base": v1_base, "table": v1_table.to_dict("records")},
             intervals=intervals.to_dict("records"),

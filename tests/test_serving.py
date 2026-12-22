@@ -447,6 +447,12 @@ def test_ships_the_model_cannot_judge_are_counted_apart(snapshot_env):
     items = {v["mmsi"]: v for v in service.vessels(port="savannah")["items"]}
     assert items[2]["no_estimate_reason"] == "waited 400 h" and items[3]["state"] == "idle"
     assert items[366000001]["no_estimate_reason"] is None
+    # none it can judge: the ships are still mentioned
+    rewrite(snapshot_env, "vessels", pd.DataFrame(ships[1:]))
+    now = service.wait_estimate("savannah")["waiting_now"]
+    assert (now["ships"], now["ships_without_estimate"], now["expected_to_berth"]) == (1, 1, None)
+    text = offline.wait_time("Savannah").text
+    assert "One cargo ship was waiting there" in text and "the model cannot judge it" in text
 
 
 def test_a_flag_not_yet_raised_on_the_data_date_is_not_published():

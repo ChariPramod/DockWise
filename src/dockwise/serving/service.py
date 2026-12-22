@@ -347,19 +347,20 @@ def _waiting_now(s: snap.Snapshot, key: str, vessel_class: str) -> dict | None:
     """Ships of the class waiting at the port in the last observed hour, with the remaining-wait
     estimate: how long they have waited, and how many are expected to reach a berth within a day.
     The expectation covers the ships the model can judge; `ships_without_estimate` have waited
-    longer than the waits it learned from, or are waiting again after a berth."""
+    longer than the waits it learned from, or are waiting again after a berth. When it can judge
+    none of them the expected figures are None."""
     v = s.vessels
     if v.empty or "p_berth_24h" not in v.columns:
         return None
     here = v[(v["port"] == key) & (v["state"] == "waiting") & (v["vessel_class"] == vessel_class)
              & v["waited_hours"].notna()]
     judged = here[here["p_berth_24h"].notna()]
-    if judged.empty:
+    if here.empty:
         return None
     return {"ships": len(here), "ships_without_estimate": len(here) - len(judged),
             "median_hours_waited": _num(here["waited_hours"].median(), 0),
-            "expected_to_berth": _num(judged["p_berth_24h"].sum(), 1),
-            "share_expected_to_berth": _num(judged["p_berth_24h"].mean(), 2),
+            "expected_to_berth": _num(judged["p_berth_24h"].sum(), 1) if len(judged) else None,
+            "share_expected_to_berth": _num(judged["p_berth_24h"].mean(), 2) if len(judged) else None,
             "horizon_hours": REMAINING_HORIZON_HOURS}
 
 

@@ -182,7 +182,10 @@ def _with_remaining_wait(snap: pd.DataFrame, as_of: date) -> pd.DataFrame:
     latest = remaining_wait.latest_for(as_of)
     if latest.empty:
         return snap
-    est = latest.reindex(columns=["mmsi", *REMAINING_WAIT_COLUMNS]).drop_duplicates("mmsi")
+    # a ship that moved to another anchorage in the last hours has two open waits: the newer one is now
+    if "waiting_since" in latest.columns:
+        latest = latest.sort_values("waiting_since", kind="stable")
+    est = latest.reindex(columns=["mmsi", *REMAINING_WAIT_COLUMNS]).drop_duplicates("mmsi", keep="last")
     out = snap.merge(est, on="mmsi", how="left")
     out["no_estimate_reason"] = out["no_estimate_reason"].astype(object)
     out.loc[out["state"] != "waiting", list(REMAINING_WAIT_COLUMNS)] = None

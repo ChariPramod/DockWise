@@ -228,8 +228,10 @@ def test_snapshot_attaches_the_estimate_to_waiting_ships_only(monkeypatch, tmp_p
     from dockwise.labels import episodes
     from dockwise.serving import snapshot
 
-    latest = pd.DataFrame({"mmsi": [1, 2], "waited_hours": [30.0, 5.0], "p_berth_24h": [0.4, 0.9],
-                           "hours_to_even": [36.0, 6.0]})
+    # ship 1 moved here from another anchorage: its older wait is listed too, and is not the one shown
+    latest = pd.DataFrame({"mmsi": [1, 1, 2], "waited_hours": [30.0, 41.0, 5.0], "p_berth_24h": [0.4, 0.6, 0.9],
+                           "hours_to_even": [36.0, 9.0, 6.0],
+                           "waiting_since": pd.to_datetime(["2024-05-30 18:00", "2024-05-30 07:00", "2024-05-31 00:00"])})
     monkeypatch.setattr(rw, "latest_for", lambda as_of: latest)
     monkeypatch.setattr(snapshot, "_model_cards", lambda: {rw.NAME: {"data": {"modelled_ports": ["P"]}}})
     monkeypatch.setattr(episodes, "EPISODES_FILE", tmp_path / "episodes.parquet")

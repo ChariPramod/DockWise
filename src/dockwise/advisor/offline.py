@@ -187,12 +187,20 @@ def _waiting_now(r: dict) -> str:
     now = r.get("waiting_now")
     if not now:
         return ""
+    waited = f"{_fmt(now['median_hours_waited'])} hour{'' if now['median_hours_waited'] == 1 else 's'}"
+    if now["share_expected_to_berth"] is None:
+        one = now["ships"] == 1
+        # at a port the model does not cover, the answer has already said so
+        why = ": waiting too long already, or waiting again after a berth" if r.get("available") else ""
+        return (f" {'One' if one else now['ships']} {r['vessel_class']} {'ship was' if one else 'ships were'} "
+                f"waiting there in the last observed hour, for {waited} so far"
+                f"{'' if one else ' (median)'}; the model cannot judge {'it' if one else 'any of them'}{why}.")
     if now["ships"] == 1:
         return (f" One {r['vessel_class']} ship was waiting there in the last observed hour, for "
-                f"{_fmt(now['median_hours_waited'])} hours so far; the chance it reaches a berth within "
+                f"{waited} so far; the chance it reaches a berth within "
                 f"{now['horizon_hours']} hours is about {_fmt(round(100 * now['share_expected_to_berth']), '%')}.")
     text = (f" Of the {now['ships']} {r['vessel_class']} ships waiting there in the last observed hour "
-            f"(median {_fmt(now['median_hours_waited'])} hours so far), about {_fmt(now['expected_to_berth'])} "
+            f"(median {waited} so far), about {_fmt(now['expected_to_berth'])} "
             f"are expected to reach a berth within {now['horizon_hours']} hours.")
     left_out = now.get("ships_without_estimate")
     if left_out:

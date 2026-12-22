@@ -133,6 +133,10 @@ def run_port_origin(task: tuple[str, str, np.ndarray, np.ndarray, int, int]) -> 
             xgboost=x,
             xgboost_lo=xf["yhat_lower"].to_numpy(float),
             xgboost_hi=xf["yhat_upper"].to_numpy(float),
+            # The Ensemble forecast v2's API returned to the page (legacy/backend/api.py) ...
+            v2_blend=np.maximum(0.6 * p + 0.4 * x, 0.0),
+            # ... and the one its backtest and saved daily predictions used, with decaying momentum
+            # (legacy/backend/backtest.py, save_predictions_v2.py).
             v2_ensemble=np.maximum(0.6 * p + 0.4 * x + momentum * decay, 0.0),
         )
     except Exception as exc:  # counted and reported by the caller, never dropped silently
