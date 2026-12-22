@@ -1,4 +1,4 @@
-"""Re-run the v2 models inside the v3 backtest, exactly as v2's own backtest.py scored them.
+"""Re-run the v2 models inside the v3 backtest, as v2's API, page and backtest.py each used them.
 
 Nothing here is a recommendation. It exists so v2's reported numbers can be
 checked against proper baselines on identical ports, origins and labels.
@@ -10,12 +10,27 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 V2_BACKEND = Path(__file__).resolve().parents[3] / "legacy" / "backend"
+
+# Traffic v2's API also gave XGBoost (LEADING_CHOKEPOINTS in legacy/backend/api.py). Its backtest did not.
+V2_CHOKEPOINTS = ("Suez Canal", "Panama Canal", "Strait of Hormuz", "Malacca Strait")
+
+
+def chokepoint_series(daily: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """`n_total` per day for each of v2's chokepoints, as get_chokepoint_daily_series built it: missing days are 0."""
+    out = {}
+    for name in V2_CHOKEPOINTS:
+        s = daily.loc[daily["portname"].str.strip() == name].drop_duplicates("date").set_index("date")["n_total"]
+        if s.empty:
+            raise ValueError(f"no chokepoint data for {name}")
+        out[name] = s.astype(float).resample("D").sum().rename_axis("date").reset_index()
+    return out
 
 
 def ensure_openmp() -> None:
@@ -70,18 +85,18 @@ def _new_prophet(mode: str):
     )
 
 
-def run_port_origin(task: tuple[str, str, np.ndarray, np.ndarray, int, int]) -> dict:
+def run_port_origin(task: tuple[str, str, np.ndarray, np.ndarray, int, int, dict[str, pd.DataFrame]]) -> dict:
     """One (port, origin): mirrors legacy/backend/backtest.py lines 79-190.
 
-    `task` = (port, origin_iso, dates, values, lag_days, horizon). `values` ends
-    at the last observed day. Returns per-horizon forecasts plus the label
+    `task` = (port, origin_iso, dates, values, lag_days, horizon, chokepoints). `values`
+    ends at the last observed day, and so must every chokepoint series. Returns per-horizon forecasts plus the label
     parameters v2 used (origin-day expectation and the two std estimates).
     """
-    port, origin, dates, values, lag_days, horizon = task
+    port, origin, dates, values, lag_days, horizon, chokepoints = task
     _quiet()
     if str(V2_BACKEND) not in sys.path:
         sys.path.insert(0, str(V2_BACKEND))
-    from forecasting import ProphetModel, XGBoostModel
+    from forecasting import ARIMAModel, ProphetModel, XGBoostModel
 
     train = pd.DataFrame({"date": pd.to_datetime(dates), "portcalls": values.astype(float)})
     out: dict = {"port": port, "origin": origin, "error": None}
@@ -119,11 +134,21 @@ def run_port_origin(task: tuple[str, str, np.ndarray, np.ndarray, int, int]) -> 
         xgb = XGBoostModel()
         xgb.fit(train)
         xf = xgb.predict(horizon=total).tail(horizon)
+        api_xgb = XGBoostModel()
+        api_xgb.fit(train, chokepoint_data=chokepoints)
+        api_x = api_xgb.predict(horizon=total)["yhat"].tail(horizon).to_numpy(float)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # statsmodels warns on many of the orders v2's grid tries
+            arima = ARIMAModel().fit(train).predict(horizon=total)["yhat"].tail(horizon).to_numpy(float)
 
         p = pf["yhat"].to_numpy(float)
         x = xf["yhat"].to_numpy(float)
         decay = np.maximum(0.0, 1.0 - np.arange(horizon) * 0.15)
+        api = np.maximum(0.6 * p + 0.4 * api_x, 0.0)
         out.update(
+            # Centre and one of the two scales of the score on v2's page (legacy/backend/api.py).
+            page_mean=float(vals[-90:].mean()),
+            page_std=float(vals[-90:].std()),
             expected=expected,
             v1_std=v1_std,
             v2_std=v2_std,
@@ -133,11 +158,18 @@ def run_port_origin(task: tuple[str, str, np.ndarray, np.ndarray, int, int]) -> 
             xgboost=x,
             xgboost_lo=xf["yhat_lower"].to_numpy(float),
             xgboost_hi=xf["yhat_upper"].to_numpy(float),
-            # The Ensemble forecast v2's API returned to the page (legacy/backend/api.py) ...
+            arima=arima,
+            # The call forecasts v2's API returned: XGBoost with chokepoint traffic, and the Ensemble of
+            # that and Prophet. The page did not show them.
+            v2_api_xgboost=api_x,
+            v2_api=api,
+            # The calls behind the Ensemble's score, which the page did show: momentum that does not fade.
+            v2_page=np.maximum(api + momentum, 0.0),
+            # As its backtest and prediction-saving script had it: no chokepoints, momentum fading over the
+            # week (legacy/backend/backtest.py, save_predictions_v2.py).
+            v2_backtest=np.maximum(0.6 * p + 0.4 * x + momentum * decay, 0.0),
+            # Neither chokepoints nor momentum, to show what each adds.
             v2_blend=np.maximum(0.6 * p + 0.4 * x, 0.0),
-            # ... and the one its backtest and saved daily predictions used, with decaying momentum
-            # (legacy/backend/backtest.py, save_predictions_v2.py).
-            v2_ensemble=np.maximum(0.6 * p + 0.4 * x + momentum * decay, 0.0),
         )
     except Exception as exc:  # counted and reported by the caller, never dropped silently
         out["error"] = f"{type(exc).__name__}: {exc}"

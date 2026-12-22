@@ -104,18 +104,20 @@ plt.close(fig)
 
 # ── Figure 2: v2 models against trivial baselines ───────────────────────────
 p = pd.read_parquet(root / "data/processed/backtests/v2_vs_baselines_lag0/predictions.parquet")
-p = p[p["yhat_v2_ensemble"].notna()]
-names = {"weekday_profile": "Weekday profile (trivial)", "xgboost": "v2 XGBoost", "prophet": "v2 Prophet",
-         "mean_90": "90-day mean (trivial)", "mean_28": "28-day mean (trivial)",
-         "weekday_mean_8": "Same-weekday mean, 8 weeks (trivial)", "v2_blend": "v2 Ensemble, as its page showed it",
-         "v2_ensemble": "v2 Ensemble, as its backtest scored it",
+p = p[p["yhat_v2_backtest"].notna()]
+names = {"weekday_profile": "Weekday profile (trivial)", "mean_90": "90-day mean (trivial)",
+         "mean_28": "28-day mean (trivial)", "weekday_mean_8": "Same-weekday mean, 8 weeks (trivial)",
          "seasonal_naive": "Same weekday last week (trivial)", "persistence": "Yesterday's value (trivial)"}
+v2_names = {"prophet": "v2 Prophet", "v2_api_xgboost": "v2 XGBoost", "arima": "v2 ARIMA",
+            "v2_api": "v2 Ensemble, its API's call forecast", "v2_backtest": "v2 Ensemble, as its backtest scored it",
+            "v2_page": "v2 Ensemble, behind the page's score"}
+names |= v2_names
 rmse = {m: float(np.sqrt(np.mean((p["y"] - p[f"yhat_{m}"]) ** 2))) for m in names}
 floor = float(np.sqrt(p["oracle_rate"].mean()))
 order = sorted(rmse, key=rmse.get)
-fig, ax = plt.subplots(figsize=(9, 4.6))
+fig, ax = plt.subplots(figsize=(9, 5.4))
 y = np.arange(len(order))[::-1]
-colors = [ORANGE if m in ("xgboost", "prophet", "v2_blend", "v2_ensemble") else BLUE for m in order]
+colors = [ORANGE if m in v2_names else BLUE for m in order]
 ax.barh(y, [rmse[m] for m in order], height=0.52, color=colors)
 for yi, m in zip(y, order, strict=True):
     ax.text(rmse[m] + 0.03, yi, f"{rmse[m]:.2f}", va="center", color=INK, fontsize=9.5)

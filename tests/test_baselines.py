@@ -71,3 +71,27 @@ def test_a_forecast_shorter_than_a_week_has_no_weekly_tier(monkeypatch):
     monkeypatch.setattr(evaluation, "load_matrix", lambda *a, **k: pytest.fail("data read before the check"))
     with pytest.raises(ValueError, match="at least 7"):
         evaluation.backtest(horizon=3)
+
+
+def test_v2_chokepoint_inputs_stop_at_the_origin():
+    from dockwise.evaluation.legacy import V2_CHOKEPOINTS, chokepoint_series
+    from dockwise.evaluation.run import _legacy_tasks
+
+    dates = pd.date_range("2026-01-01", periods=30)
+    daily = pd.concat([pd.DataFrame({"date": dates, "portname": name, "n_total": np.arange(30.0) + k})
+                       for k, name in enumerate((*V2_CHOKEPOINTS, "Dover Strait"))])
+    gap = (daily["portname"] == "Suez Canal") & (daily["date"] == dates[3])
+    series = chokepoint_series(daily[~gap])
+    assert tuple(series) == V2_CHOKEPOINTS
+    assert series["Suez Canal"]["n_total"].tolist()[:5] == [0, 1, 2, 0, 4]  # v2 counted a missing day as 0
+
+    wide = pd.DataFrame({"A": np.arange(30.0), "B": np.arange(30.0)}, index=dates)
+    for lag in (0, 4):
+        tasks = _legacy_tasks(wide, series, [15, 20], 7, lag, 2)
+        assert len(tasks) == 4
+        for _, origin, seen, values, *_, known in tasks:
+            last = pd.Timestamp(origin) - pd.Timedelta(days=lag)
+            assert pd.Timestamp(seen[-1]) == last and len(values) == len(seen)
+            assert all(s["date"].max() == last for s in known.values())
+    with pytest.raises(ValueError, match="Suez Canal"):
+        chokepoint_series(daily[daily["portname"] == "Dover Strait"])

@@ -33,12 +33,17 @@ logger = logging.getLogger(__name__)
 
 MIN_HISTORY_DAYS = 400
 BUSY_PORT_MIN_DAILY_CALLS = 3.0
-# v2_blend is the Ensemble as v2's page showed it, v2_ensemble the same plus the momentum term of
-# v2's own backtest and saved predictions.
-LEGACY_MODELS = ("prophet", "xgboost", "v2_blend", "v2_ensemble")
-LEGACY_PAIRS = (("prophet", "weekday_profile"), ("xgboost", "weekday_profile"), ("v2_blend", "weekday_profile"),
-                ("v2_blend", "prophet"), ("v2_blend", "xgboost"), ("v2_blend", "mean_90"),
-                ("v2_ensemble", "weekday_profile"), ("v2_ensemble", "prophet"), ("v2_ensemble", "v2_blend"))
+# v2's Ensemble is 0.6 Prophet + 0.4 XGBoost in four versions (see legacy.py): v2_api, the call forecast its
+# API returned, with chokepoint traffic in XGBoost; v2_page, the calls behind the score its page showed, which
+# adds momentum; v2_backtest, what its backtest scored, with fading momentum and no chokepoints; and v2_blend,
+# with neither. xgboost is without chokepoints and v2_api_xgboost with them.
+LEGACY_MODELS = ("prophet", "xgboost", "arima", "v2_api_xgboost", "v2_api", "v2_page", "v2_backtest", "v2_blend")
+LEGACY_PAIRS = (*((m, "weekday_profile") for m in LEGACY_MODELS),
+                ("v2_api_xgboost", "xgboost"), ("v2_api", "v2_blend"),
+                ("v2_api", "prophet"), ("v2_api", "v2_api_xgboost"), ("v2_api", "mean_90"),
+                ("v2_page", "v2_api"), ("v2_page", "prophet"), ("v2_page", "mean_90"),
+                ("v2_backtest", "v2_blend"), ("v2_backtest", "prophet"))
+PAGE_MIN_STD = 2.0  # the floor v2's API put on the Ensemble's scale (its backtest used 1.0)
 # The weekly tier and week_MAE are about the next 7 days' total calls (v2's weekly label), and the
 # tier's cut points are trailing 7-day totals, so both read the first 7 days of each forecast.
 WEEK_DAYS = 7
@@ -116,16 +121,17 @@ def _baseline_frame(
     return pd.concat(frames, ignore_index=True)
 
 
-def _run_legacy(
-    wide: pd.DataFrame, origins: list[int], horizon: int, lag_days: int, n_ports: int
-) -> tuple[pd.DataFrame, list[dict]]:
-    from dockwise.evaluation import legacy
-
+def _legacy_tasks(
+    wide: pd.DataFrame, chokepoints: dict[str, pd.DataFrame], origins: list[int], horizon: int,
+    lag_days: int, n_ports: int,
+) -> list[tuple]:
+    """One task per port and origin. Ports and chokepoints both end at the last day known at the origin."""
     dates = wide.index
     ports = list(wide.columns[:n_ports])
     tasks = []
     for t in origins:
         end = t - lag_days + 1
+        known = {name: s[s["date"] <= dates[end - 1]] for name, s in chokepoints.items()}
         for port in ports:
             tasks.append(
                 (
@@ -135,8 +141,22 @@ def _run_legacy(
                     wide[port].to_numpy(float)[:end],
                     lag_days,
                     horizon,
+                    known,
                 )
             )
+    return tasks
+
+
+def _run_legacy(
+    wide: pd.DataFrame, origins: list[int], horizon: int, lag_days: int, n_ports: int
+) -> tuple[pd.DataFrame, list[dict]]:
+    from dockwise.evaluation import legacy
+
+    chokepoints = legacy.chokepoint_series(portwatch.load_daily_chokepoints())
+    behind = [name for name, s in chokepoints.items() if s["date"].max() < wide.index[max(origins) - lag_days]]
+    if behind:
+        raise ValueError(f"chokepoint data ends before the last origin: {behind}")
+    tasks = _legacy_tasks(wide, chokepoints, origins, horizon, lag_days, n_ports)
     workers = max(1, (os.cpu_count() or 2) - 2)
     logger.info("v2 models: %d port-origins on %d workers", len(tasks), workers)
     with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -162,8 +182,10 @@ def _run_legacy(
                     "yhat_xgboost": r["xgboost"][i],
                     "lo95_xgboost": r["xgboost_lo"][i],
                     "hi95_xgboost": r["xgboost_hi"][i],
-                    "yhat_v2_blend": r["v2_blend"][i],
-                    "yhat_v2_ensemble": r["v2_ensemble"][i],
+                    "page_mean": r["page_mean"],
+                    "page_std": r["page_std"],
+                    **{f"yhat_{m}": r[m][i] for m in ("arima", "v2_api_xgboost", "v2_api", "v2_page",
+                                                      "v2_backtest", "v2_blend")},
                 }
             )
     return pd.DataFrame(rows), failures
@@ -297,10 +319,12 @@ def interval_table(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def v2_tier_table(df: pd.DataFrame, models: list[str], std_col: str) -> tuple[pd.DataFrame, dict]:
+def v2_tier_table(
+    df: pd.DataFrame, models: list[str], std_col: str, centre_col: str = "v2_expected"
+) -> tuple[pd.DataFrame, dict]:
     """Tier accuracy under v2's own label, next to the trivial always-MEDIUM forecaster."""
-    sub = df.dropna(subset=["v2_expected", std_col])
-    expected = sub["v2_expected"].to_numpy(float)
+    sub = df.dropna(subset=[centre_col, std_col])
+    expected = sub[centre_col].to_numpy(float)
     std = sub[std_col].to_numpy(float)
     actual = tiers.v2_tier(sub["y"].to_numpy(float), expected, std)
     base = {
@@ -503,12 +527,16 @@ def backtest(
     }
 
     if legacy:
-        sub = df.dropna(subset=["yhat_v2_ensemble"])
+        sub = df.dropna(subset=["yhat_v2_backtest"])
         models = baseline_models + list(LEGACY_MODELS)
         legacy_table = point_table(sub, models)
         paired = paired_table(sub, LEGACY_PAIRS)
         v2_table, v2_base = v2_tier_table(sub, models, "v2_std")
         v1_table, v1_base = v2_tier_table(sub, ["prophet", "seasonal_naive", "weekday_profile"], "v1_std")
+        pe_table, pe_base = v2_tier_table(sub.assign(scale=sub["v2_std"].clip(lower=PAGE_MIN_STD)),
+                                          ["v2_page", "v2_api", "weekday_profile"], "scale", "page_mean")
+        ps_table, ps_base = v2_tier_table(sub, ["prophet", "v2_api_xgboost", "arima", "weekday_profile"],
+                                          "page_std", "page_mean")
         intervals = interval_table(sub)
         lw_table, lw_base = weekly_tier_table(sub, models)
         attempted = min(legacy_ports, wide.shape[1]) * min(legacy_origins, len(origins))
@@ -519,8 +547,10 @@ def backtest(
             f"Port-origins attempted: {attempted}. Failed: {len(failures)}.",
             "",
             _md(legacy_table),
-            "`v2_blend` is the Ensemble forecast v2's page showed (0.6 Prophet + 0.4 XGBoost). `v2_ensemble` "
-            "adds the decaying momentum of v2's own backtest and saved predictions.",
+            "`v2_api` is the call forecast v2's API returned for its Ensemble (0.6 Prophet + 0.4 XGBoost, with "
+            "traffic at four chokepoints as inputs to XGBoost, `v2_api_xgboost`). `v2_page` is the call count "
+            "behind the score its page showed: `v2_api` plus momentum. `v2_backtest` is what v2's own backtest "
+            "scored: no chokepoints, and momentum that fades over the week. `v2_blend` has neither.",
             "",
             "Paired differences in RMSE, 95% intervals from resampling whole origins:",
             "",
@@ -540,6 +570,20 @@ def backtest(
             f"HIGH {v1_base['actual_HIGH']:.1%}.",
             "",
             _md(v1_table),
+            "### The tiers v2's page showed",
+            "",
+            "Centre = the mean of the last 90 days. The actual tier puts the day's calls on the same scale.",
+            "",
+            f"Ensemble (scale = the 80/20 residual std, at least {PAGE_MIN_STD:g}). Actual mix: "
+            f"LOW {pe_base['actual_LOW']:.1%}, MEDIUM {pe_base['actual_MEDIUM']:.1%}, "
+            f"HIGH {pe_base['actual_HIGH']:.1%}.",
+            "",
+            _md(pe_table),
+            "Single models (scale = the std of the last 90 days). Actual mix: "
+            f"LOW {ps_base['actual_LOW']:.1%}, MEDIUM {ps_base['actual_MEDIUM']:.1%}, "
+            f"HIGH {ps_base['actual_HIGH']:.1%}.",
+            "",
+            _md(ps_table),
             "## 8. Prediction intervals",
             "",
             _md(intervals),
@@ -559,6 +603,8 @@ def backtest(
             legacy_paired=paired.to_dict("records"),
             v2_tier={"base": v2_base, "table": v2_table.to_dict("records")},
             v1_tier={"base": v1_base, "table": v1_table.to_dict("records")},
+            page_tier_ensemble={"base": pe_base, "table": pe_table.to_dict("records")},
+            page_tier_single={"base": ps_base, "table": ps_table.to_dict("records")},
             intervals=intervals.to_dict("records"),
             legacy_weekly_tier={"base": lw_base, "table": lw_table.to_dict("records")},
             legacy_failures=len(failures),
