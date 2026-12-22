@@ -1,50 +1,579 @@
 /* The page of one port only. */
 
-.panel-grid {
-  display: grid;
+/* ── head ───────────────────────────────────────────────────────────────────── */
+
+/* The panel below covers the last --seam of it, so that much more room is left there. */
+.page-head-lg {
+  padding-block: 52px calc(66px + var(--seam));
+  border-bottom-width: 0;
 }
-.status-explainer {
-  max-width: 39rem;
+.page-head-lg .page-head-row {
+  gap: 1.5rem 2rem;
+}
+.page-head-lg .eyebrow {
+  margin-bottom: 14px;
+  line-height: 1.25rem;
+}
+/* The stem of a large letter stands in line with the text under it. */
+.page-head-lg h1 {
+  margin-left: -7px;
+}
+.page-head-lg h1.ticked::before {
+  top: 8px;
+  bottom: 8px;
+  margin-left: 7px;
+}
+.page-head-lg .page-head-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+@media (min-width: 768px) {
+  .page-head-long.page-head-lg h1 {
+    margin-left: -4px;
+    font-size: 4rem;
+    line-height: 1.0625;
+  }
+  .page-head-long.page-head-lg h1.ticked::before {
+    top: 6px;
+    bottom: 6px;
+    margin-left: 4px;
+  }
+}
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: -2px 0;
+  padding: 0;
+}
+.breadcrumb li {
+  line-height: 24px;
+}
+.breadcrumb li + li::before {
+  content: '/';
+  margin-inline: 8px;
+  color: color-mix(in srgb, var(--ink-2) 60%, transparent);
+}
+.breadcrumb a {
+  color: var(--ink-2);
+  text-decoration-color: color-mix(in srgb, var(--ink-2) 40%, transparent);
+}
+.breadcrumb a:hover {
+  color: var(--ink);
+}
+.breadcrumb [aria-current] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.page-head-lg .back-link {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.page-head-lg .back-link:hover {
+  color: var(--ink);
+}
+/* No sounding of the drawing shows through it. */
+.page-head-lg .button:not(:hover) {
+  background: var(--page);
+}
+.port-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+  min-height: 32px;
+  line-height: 1.25rem;
+}
+.port-code {
+  font-size: var(--text-ui);
+}
+.port-note {
+  max-width: 620px;
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.25rem;
+}
+@media (max-width: 767px) {
+  .page-head-lg {
+    padding-block: 8px calc(32px + var(--seam));
+  }
+  .page-head-lg .page-head-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  .page-head-lg .eyebrow {
+    margin-bottom: 0;
+  }
+  .page-head-lg h1 {
+    margin-left: -3px;
+  }
+  .page-head-lg .page-head-body {
+    margin-top: 10px;
+  }
+  .page-head-lg .button {
+    width: 100%;
+    min-height: 46px;
+  }
+  .page-head-lg .back-link {
+    min-height: 44px;
+  }
+  .port-facts {
+    gap: 8px 18px;
+    min-height: 48px;
+  }
+  .port-facts > .data-date {
+    flex: 1 0 100%;
+  }
+}
+
+/* ── the figures on the seam ────────────────────────────────────────────────── */
+
+.port-seam {
+  position: relative;
+  top: calc(-1 * var(--seam));
+}
+.port-figures {
+  display: grid;
+  line-height: 1.25rem;
+}
+.port-figures > * + * {
+  border-top: 1px solid var(--line-card);
+}
+.port-count {
+  padding: 28px var(--cell);
+}
+.port-past-year {
+  min-width: 0;
+  padding: 24px var(--cell);
+}
+.port-past-year > .section-heading {
+  margin-bottom: 10px;
+}
+.port-past-year > p {
+  margin: 16px 0 0;
   color: var(--ink-2);
 }
-.radio-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.25rem;
-}
-.radio {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 34px;
-  cursor: pointer;
-}
-.radio input {
-  width: 16px;
-  height: 16px;
+.port-cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
   margin: 0;
-  accent-color: var(--accent);
+  padding: 0;
 }
-.wait-form {
+.port-cells > li {
+  padding: 20px 8px 22px var(--cell);
+}
+.port-cells > li + li {
+  border-left: 1px solid var(--line-card);
+}
+/* Dates and figures in small text, spaced as text. */
+:is(.port-figures, .queue-figures, .wait-figures) .figure-note {
+  font-variant-numeric: proportional-nums;
+}
+/* The dash of a missing figure stands in the middle of the line that the figure would take. */
+.port-cells .missing {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 1rem 1.5rem;
-  margin-bottom: 1.5rem;
+  align-items: center;
+  min-height: 39px;
 }
-@media (min-width: 1024px) {
-  .panel-grid {
+.port-figures-wait {
+  display: grid;
+  min-height: 354px;
+}
+.port-figures-wait > .state {
+  align-self: center;
+  margin: 28px var(--cell);
+}
+@media (min-width: 900px) {
+  .port-figures {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  }
+  .port-count {
+    grid-row: 1 / 3;
+    align-content: center;
+    display: grid;
+  }
+  .port-past-year {
+    border-top: 0;
+  }
+  .port-past-year,
+  .port-cells {
+    border-left: 1px solid var(--line-card);
+  }
+}
+@media (max-width: 767px) {
+  .port-seam > .refresh-bar {
+    margin-inline: calc(var(--margin-panel) - var(--gutter));
+  }
+  .port-count {
+    padding: 20px 16px 0;
+  }
+  .port-past-year {
+    padding: 18px 16px 22px;
+    border-top: 0;
+  }
+  .port-past-year > .section-heading {
+    margin-bottom: 8px;
+  }
+  .port-past-year .heading-lead {
+    font-size: 1.25rem;
+    line-height: 1.3;
+  }
+  .port-past-year > p {
+    margin-top: 12px;
+  }
+  .port-cells {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .panel-grid > .panel + .panel {
-    border-left: 1px solid var(--line);
+  .port-cells > li {
+    padding: 16px 10px 18px 16px;
   }
-  .panel-grid > .panel + .panel::before {
-    display: none;
+  .port-cells > li:first-child {
+    grid-column: 1 / -1;
+  }
+  .port-cells > li:nth-child(2) {
+    border-left: 0;
+  }
+  .port-cells > li:nth-child(n + 2) {
+    border-top: 1px solid var(--line-card);
+  }
+  .port-figures-wait {
+    min-height: 520px;
   }
 }
-@media (any-pointer: coarse), (max-width: 767px) {
-  .radio {
-    min-height: 44px;
+
+/* Room for "90th percentile" at the right end. */
+@media (min-width: 384px) and (max-width: 767px) {
+  .port-past-year > .percentile-bar {
+    margin-right: 26px;
+  }
+  .port-past-year .percentile-label-3 {
+    right: -26px;
+  }
+}
+/* The bar labels its levels only from 300px up. Below that they stand in a line under it. */
+.port-past-year > .port-levels {
+  display: none;
+}
+@media (max-width: 355px) {
+  .port-past-year > .port-levels {
+    display: block;
+    margin-top: 0;
+    font-size: var(--text-ui);
+  }
+}
+
+/* ── sections ───────────────────────────────────────────────────────────────── */
+
+.port-sections {
+  padding-bottom: 24px;
+}
+.port-section {
+  position: relative;
+  padding-block: 56px;
+}
+.port-section:first-child {
+  padding-block: 16px 60px;
+}
+/* The hairline between two sections runs across the window; the band clips it. */
+.port-section:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: -100vw;
+  left: -100vw;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.port-section-side > .arrow-link {
+  margin-top: 20px;
+}
+.port-section .split-main > .state {
+  margin-bottom: 0;
+}
+@media (max-width: 1023px) {
+  .port-section {
+    gap: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .port-section {
+    padding-block: 44px 40px;
+  }
+  .port-section:first-child {
+    padding-block: 0 44px;
+  }
+}
+
+/* ── where the ships were ───────────────────────────────────────────────────── */
+
+.port-ships-none {
+  margin: 5px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+.ship-list-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.arrow-link.ship-list-toggle:hover > .icon {
+  transform: none;
+}
+.split-main > .ship-list-toggle {
+  margin-top: 20px;
+}
+.port-section:has(+ .ship-list) {
+  padding-bottom: 28px;
+}
+/* The head and twelve rows, and half of the next one to show that there is more. */
+.ship-list {
+  position: relative;
+  max-height: 420px;
+  margin: 0 var(--inset) 60px;
+  overflow: auto;
+}
+.ship-list .data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ship-list .data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--page);
+}
+.ship-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ship-no-chance {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+}
+.ship-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ship-rows > li {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.25rem;
+}
+.ship-rows p {
+  margin: 0;
+}
+.ship-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.ship-row-head > strong {
+  font-weight: 500;
+}
+.ship-rows dl {
+  margin: 4px 0 0;
+  font-size: var(--text-ui);
+}
+.ship-rows dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ship-rows dt {
+  color: var(--ink-2);
+}
+.ship-rows dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* ── queue history ──────────────────────────────────────────────────────────── */
+
+.queue-figures {
+  margin: 28px 0 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+@media (max-width: 1023px) {
+  .queue-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin-top: 24px;
+  }
+}
+
+/* ── how long one ship waits ────────────────────────────────────────────────── */
+
+.wait {
+  display: grid;
+  gap: 18px;
+  container: wait / inline-size;
+}
+.wait-head {
+  display: grid;
+  gap: 5px;
+}
+.wait-form {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 18px;
+}
+.wait-form input {
+  width: 232px;
+}
+.wait-form .field-hint,
+.wait-form .field-error {
+  max-width: 232px;
+}
+.wait-form > .button {
+  min-height: 30px;
+}
+.wait-result {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  min-width: 0;
+  min-height: 262px;
+}
+.wait-sentence {
+  max-width: 520px;
+  margin: 0;
+  line-height: 1.25rem;
+}
+.wait-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 32px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wait-facts {
+  margin: 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-ui);
+}
+.wait-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.25rem;
+}
+.wait-facts dt {
+  color: var(--ink-2);
+}
+.wait-facts dd {
+  flex: none;
+  margin: 0;
+}
+.wait-facts .figure-waiting .unit {
+  color: inherit;
+}
+.wait-result > .state {
+  align-self: start;
+  margin: 0;
+}
+@media (min-width: 768px) {
+  .wait {
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: 22px 44px;
+  }
+  .wait-head {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 767px) {
+  .wait-form {
+    justify-items: stretch;
+    margin-bottom: 6px;
+  }
+  .wait-form input {
+    width: 100%;
+  }
+  .wait-form .field-hint,
+  .wait-form .field-error {
+    max-width: none;
+  }
+  .wait-form .segmented {
+    flex: none;
+  }
+  .wait-form > .button {
+    min-height: 46px;
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  .wait-figures {
+    gap: 24px;
+  }
+}
+
+/* ── flagged periods ────────────────────────────────────────────────────────── */
+
+/* The rows reach 12px over the column, so that their text stands in line with everything else. */
+.port-periods {
+  margin: -8px -12px 0;
+}
+.port-period {
+  display: grid;
+  grid-template-columns: 208px 64px minmax(160px, 3fr) 84px minmax(200px, 4fr);
+  gap: 20px;
+  align-items: center;
+  min-height: 58px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.25rem;
+}
+.port-period-head {
+  min-height: 36px;
+  border-bottom-color: var(--ink-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+.port-period-note {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+}
+.port-period-peak {
+  font-weight: 500;
+}
+.port-period-event {
+  font-size: var(--text-ui);
+}
+.port-period-explained {
+  grid-column: span 4;
+}
+.port-periods-more {
+  margin: 0;
+  padding-top: 18px;
+}
+.port-period-list {
+  margin-top: -14px;
+}
+@media (min-width: 768px) and (max-width: 1239px) {
+  .port-period-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    column-gap: 32px;
   }
 }
