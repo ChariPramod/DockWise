@@ -18,11 +18,8 @@ export default defineConfig(({ mode }) => {
       sourcemap: true,
       rollupOptions: {
         output: {
-          // Keep the two big libraries in their own long-lived chunks.
-          manualChunks: {
-            leaflet: ['leaflet', 'react-leaflet'],
-            recharts: ['recharts'],
-          },
+          // Keep the one big library in its own long-lived chunk.
+          manualChunks: { leaflet: ['leaflet', 'react-leaflet'] },
         },
       },
     },

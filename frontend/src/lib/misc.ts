@@ -1,12 +1,5 @@
 import { useEffect } from 'react';
 
-/** Link for a repository docs path from /explain, when VITE_DOCS_BASE is set to an http(s) URL. */
-export function docsHref(path: string, base: string | undefined = import.meta.env.VITE_DOCS_BASE): string | null {
-  const root = base?.trim();
-  if (!root || !/^https?:\/\//i.test(root) || !path) return null;
-  return `${root.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
-}
-
 export function usePageTitle(title: string): void {
   useEffect(() => {
     document.title = title ? `${title} · DockWise` : 'DockWise · US port queues';

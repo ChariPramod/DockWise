@@ -5,11 +5,18 @@
  * Status levels always come from the API. Nothing here derives a status from numbers;
  * the descriptions only restate the rule the backend applies.
  *
- * Colours were checked with a colour-vision-deficiency validator (OKLab distance under
- * simulated protanopia and deuteranopia, all pairs): the three status colours are at
- * least 19 apart (8 is the target). The usual green/amber/red fails that check
- * (red↔green 4.0 under deuteranopia), so "normal" is blue. Colour is never the only
- * cue: every status also has its own shape and is always written out.
+ * Colours are the CSS variables of src/styles/tokens.css, so that marks and charts follow
+ * dark mode and dark bands. They work wherever CSS does, SVG attributes included. They are
+ * not hex values: for a tint use an opacity or color-mix(), never a suffix such as "33".
+ *
+ * The values behind them were checked in both modes on the page colour with a
+ * colour-vision-deficiency validator (OKLab distance under simulated protanopia and
+ * deuteranopia, all pairs; 8 is the target). Smallest distances, light and dark: status
+ * 11.1 and 13.2, waiting and berth 12.0 and 13.7, the four ports 9.8 and 9.8, the three
+ * AIS lines of the validation chart 10.0 and 9.9. The usual green/amber/red fails that
+ * check, so "normal" is slate. Two marks are just under 3:1 on the light page, amber (2.7)
+ * and port 2 (2.9), so they always come with a word or a marker shape. Colour is never
+ * the only cue: every status also has its own shape and is always written out.
  *
  * Formatters return null for a missing value. Callers render null as an explicit
  * "not available" dash (see <Num>), never as 0.
@@ -39,7 +46,7 @@ export const STATUS: Record<StatusKey, StatusMeta> = {
     key: 'normal',
     label: 'Normal',
     description: "Ships waiting are below this port's 75th percentile for the last 365 days (or under 1 ship).",
-    color: '#1757ac',
+    color: 'var(--status-normal)',
     shape: 'circle',
     rank: 0,
   },
@@ -47,7 +54,7 @@ export const STATUS: Record<StatusKey, StatusMeta> = {
     key: 'elevated',
     label: 'Elevated',
     description: "Ships waiting are at or above this port's 75th percentile for the last 365 days (and at least 1 ship).",
-    color: '#f2a600',
+    color: 'var(--status-elevated)',
     shape: 'triangle',
     rank: 1,
   },
@@ -55,7 +62,7 @@ export const STATUS: Record<StatusKey, StatusMeta> = {
     key: 'high',
     label: 'High',
     description: "Ships waiting are at or above this port's 90th percentile for the last 365 days (and at least 2 ships).",
-    color: '#dc3c3d',
+    color: 'var(--status-high)',
     shape: 'diamond',
     rank: 2,
   },
@@ -63,7 +70,7 @@ export const STATUS: Record<StatusKey, StatusMeta> = {
     key: 'none',
     label: 'No status',
     description: 'The API gave no status for this port on the data date.',
-    color: '#6b6b6b',
+    color: 'var(--ink-2)',
     shape: 'ring',
     rank: -1,
   },
@@ -73,7 +80,7 @@ export const STATUS: Record<StatusKey, StatusMeta> = {
     // No cause here: too few ships, no archive figures and a location outside US waters all
     // leave a port unmonitored, and the port's own note says which.
     description: 'No status, forecast or wait estimate is made for a port that is not monitored.',
-    color: '#6b6b6b',
+    color: 'var(--ink-2)',
     shape: 'ring',
     rank: -1,
   },
@@ -92,35 +99,44 @@ export function statusMeta(status: string | null | undefined, monitored = true):
 // ── chart colours ───────────────────────────────────────────────────────────────
 
 /**
- * Categorical slots in their fixed, validated order (adjacent-pair CVD ΔE ≥ 12.6, normal
- * vision ≥ 28). Never cycled: four at most. Slot 4 is violet rather than the reference
- * yellow because that yellow is the "elevated" status colour, and status colours are
- * never reused for a series.
+ * The ports of the Compare page, in their fixed, validated order. Never cycled: four at
+ * most. They stay clear of the status colours and of the waiting and berth colours, which
+ * mean something else.
  */
-export const CATEGORICAL = ['#257de0', '#f47230', '#00b894', '#6a4ce2'] as const;
+export const CATEGORICAL = ['var(--port-1)', 'var(--port-2)', 'var(--port-3)', 'var(--port-4)'] as const;
 
 /** Non-colour identity for categorical series (marker shapes), in slot order. */
 export const CATEGORICAL_SHAPES = ['square', 'cross', 'star', 'wye'] as const;
 export type SeriesShape = (typeof CATEGORICAL_SHAPES)[number];
 
+/**
+ * What is being counted. Magenta means waiting and teal means at berth, everywhere. The
+ * validation chart sets the official count (ink) against ours for the same ships
+ * (waiting); its two wider AIS counts take port colours that stay apart from both.
+ */
 export const SERIES = {
-  waiting: CATEGORICAL[0],
-  atBerth: CATEGORICAL[1],
-  forecast: CATEGORICAL[0],
-  bts: CATEGORICAL[0],
+  waiting: 'var(--waiting)',
+  atBerth: 'var(--berth)',
+  forecast: 'var(--waiting)',
+  /** The forecast interval: a tint of the waiting colour, stronger on dark. */
+  interval: 'var(--interval)',
+  bts: 'var(--chart-official)',
+  aisContainer: 'var(--waiting)',
   aisLarge: CATEGORICAL[1],
-  aisAll: CATEGORICAL[2],
-  aisContainer: CATEGORICAL[3],
+  aisAll: CATEGORICAL[3],
 } as const;
 
 /** Chart chrome. Text uses ink tokens, never a series colour. */
 export const INK = {
-  primary: '#191919',
-  secondary: '#5c5c5c',
-  grid: '#e7e7e7',
-  axis: '#c2c2c2',
-  surface: '#ffffff',
-  observed: '#191919',
+  primary: 'var(--ink)',
+  secondary: 'var(--ink-2)',
+  grid: 'var(--chart-grid)',
+  axis: 'var(--chart-axis)',
+  /** The upright line that follows the pointer. */
+  pointer: 'var(--chart-pointer)',
+  /** The outline that lifts a marker off its line. */
+  surface: 'var(--page)',
+  observed: 'var(--chart-observed)',
 } as const;
 
 // ── numbers ─────────────────────────────────────────────────────────────────────
@@ -129,7 +145,7 @@ export const INK = {
 export const MISSING_REASON = {
   waiting: 'no figure for this port on the data date',
   change: 'needs sampled days in both 7-day windows',
-  vsNormal: "shown only when the port's normal level is 0.5 ships or more",
+  vsNormal: 'normal level under 0.5 ships',
 } as const;
 
 const MINUS = '−';
@@ -192,21 +208,9 @@ export function intervalName(interval: { coverage_pct: number }): string {
   return pct === null ? 'Interval' : `${pct}% interval`;
 }
 
-/** Hours, with days alongside from two days up: "6 h", "60 h (2.5 days)". */
-export function formatHours(value: number | null | undefined): string | null {
-  if (isMissing(value)) return null;
-  const hours = Math.round(value);
-  if (Math.abs(hours) >= 48) return `${hours.toLocaleString('en-US')} h (${fixed(value / 24, 1)} days)`;
-  return `${hours} h`;
-}
-
 export function formatLength(value: number | null | undefined): string | null {
   if (isMissing(value)) return null;
   return `${Math.round(value).toLocaleString('en-US')} m`;
-}
-
-export function formatScore(value: number | null | undefined): string | null {
-  return formatNumber(value, 1);
 }
 
 // ── dates ───────────────────────────────────────────────────────────────────────
@@ -230,6 +234,7 @@ export function toIsoDate(ms: number): string {
 }
 
 const DATE_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+const DATE_LONG_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
 const DATE_WEEKDAY_FMT = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
   weekday: 'short',
@@ -240,11 +245,21 @@ const DATE_WEEKDAY_FMT = new Intl.DateTimeFormat('en-US', {
 const MONTH_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short' });
 const SHORT_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
 
-/** "2025-03-18" → "Mar 18, 2025" (or "Tue, Mar 18, 2025"). */
-export function formatDate(iso: string | null | undefined, opts: { weekday?: boolean } = {}): string | null {
+/** "2025-03-18" → "Mar 18, 2025", "Tue, Mar 18, 2025" or, in a sentence, "March 18, 2025". */
+export function formatDate(iso: string | null | undefined, opts: { weekday?: boolean; long?: boolean } = {}): string | null {
   const ms = parseIsoDate(iso);
   if (ms === null) return null;
-  return (opts.weekday ? DATE_WEEKDAY_FMT : DATE_FMT).format(ms);
+  return (opts.long ? DATE_LONG_FMT : opts.weekday ? DATE_WEEKDAY_FMT : DATE_FMT).format(ms);
+}
+
+/** "Jul 3 to Sep 30, 2026", or "Oct 1, 2025 to Sep 30, 2026" across a new year. */
+export function formatDateRange(start: string | null | undefined, end: string | null | undefined): string | null {
+  const from = parseIsoDate(start);
+  const to = parseIsoDate(end);
+  if (from === null || to === null) return null;
+  if (from === to) return DATE_FMT.format(to);
+  const sameYear = new Date(from).getUTCFullYear() === new Date(to).getUTCFullYear();
+  return `${(sameYear ? SHORT_FMT : DATE_FMT).format(from)} to ${DATE_FMT.format(to)}`;
 }
 
 /** Axis ticks: "Mar 2025" for month steps, "Mar 18" for shorter ones. */
@@ -263,16 +278,34 @@ export function formatHourUtc(value: string | null | undefined): string | null {
 
 /** 636 → "636 days old"; 1 → "1 day old"; 0 → "from today". */
 export function formatDaysOld(days: number | null | undefined): string | null {
-  if (isMissing(days)) return null;
-  if (days <= 0) return 'from today';
+  if (isMissing(days) || days <= 0) return null;
   return `${days.toLocaleString('en-US')} ${days === 1 ? 'day' : 'days'} old`;
+}
+
+/** "83 days ago", for a sentence. */
+export function formatDaysAgo(days: number | null | undefined): string | null {
+  return formatDaysOld(days)?.replace(/old$/, 'ago') ?? null;
+}
+
+/**
+ * When figures were loaded, by the reader's own clock: "at 2:40 pm", and after a day
+ * "on Dec 21 at 2:40 pm".
+ */
+export function formatClock(time: number, now = Date.now()): string {
+  const date = new Date(time);
+  const clock = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ').toLowerCase();
+  if (now - time < 24 * 60 * 60_000) return `at ${clock}`;
+  return `on ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${clock}`;
+}
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Sentence-case a reason string from the API: "no forecast …" → "No forecast ….". */
 export function sentence(text: string | null | undefined): string {
   if (!text) return '';
-  const trimmed = text.trim();
-  const capped = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  const capped = capitalize(text.trim());
   return /[.!?]$/.test(capped) ? capped : `${capped}.`;
 }
 

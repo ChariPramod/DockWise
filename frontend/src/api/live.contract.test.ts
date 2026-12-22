@@ -8,7 +8,9 @@
  * Skipped unless DOCKWISE_LIVE_API is set. Read-only apart from one advisor question.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NOTE_GROUPS } from '../pages/methodNotes';
+import { comparisons, COMPARED_SERIES } from '../pages/methods/comparisons';
+import { COUNTING_RULES, countingRules } from '../pages/methods/countingRules';
+import { MODEL_NOTES } from '../pages/methods/modelNotes';
 import { api, ApiError } from './client';
 import type { PortSummary } from './types';
 
@@ -194,6 +196,7 @@ describe.skipIf(!LIVE)('live API contract', () => {
     expect(typeof a.available).toBe('boolean');
     expect(a.freshness.data_through).toMatch(isoDate);
     expect(a.count).toBe(a.items.length);
+    expect(a.total).toBeGreaterThanOrEqual(a.count);
     for (const item of a.items) {
       expect(item.date).toMatch(isoDate);
       expect(item.end_date).toMatch(isoDate);
@@ -209,6 +212,10 @@ describe.skipIf(!LIVE)('live API contract', () => {
     }
     const byPort = await api.anomalies({ port: 'savannah', limit: 5 });
     expect(byPort.items.every((i) => i.key === 'Savannah')).toBe(true);
+    const secondPage = await api.anomalies({ limit: 2, offset: 2 });
+    expect(secondPage.items).toEqual(a.items.slice(2, 4));
+    const gulf = await api.anomalies({ region: 'Gulf Coast', limit: 5 });
+    expect(gulf.total).toBeLessThanOrEqual(a.total);
     // `since` lists the periods still under way on or after it, also those that started before it.
     const last = a.items.find((i) => i.end_date > i.date);
     if (last) {
@@ -260,12 +267,23 @@ describe.skipIf(!LIVE)('live API contract', () => {
     if (v.available) expect(Array.isArray(v.agreement)).toBe(true);
   });
 
-  it('every method note the Methods page asks for comes back as the top match', async () => {
-    for (const topic of NOTE_GROUPS.flatMap((g) => g.topics)) {
-      const r = await api.explain(topic.query);
-      expect(r.matches[0]?.key, `"${topic.query}" should return ${topic.key}`).toBe(topic.key);
-      expect(typeof r.matches[0]?.source).toBe('string');
+  it('the sentences typed on the Methods page fit the published models and rules', async () => {
+    const { available, cards } = await api.models();
+    if (!available) return;
+    expect(countingRules(cards.labels)).toEqual(COUNTING_RULES);
+    for (const note of MODEL_NOTES) {
+      const card = cards[note.key] ?? {};
+      expect(card.version, note.key).toBe(note.version);
+      expect(note.result(card), note.key).toBeTruthy();
+      expect(note.limits(card), note.key).toBeTruthy();
     }
+    expect(comparisons(await api.validation()).map((row) => row.key)).toEqual(COMPARED_SERIES.map((series) => series.key));
+  });
+
+  it('explain answers with matches and their source', async () => {
+    const { matches } = await api.explain('Ships waiting');
+    expect(matches[0]?.key).toBe('waiting');
+    expect(typeof matches[0]?.source).toBe('string');
   });
 
   it('advisor answers with grounding, provider and data date', async () => {

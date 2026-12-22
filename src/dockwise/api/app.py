@@ -104,9 +104,10 @@ def create_app() -> FastAPI:
         return service.vessels(state=state)
 
     @app.get(f"{PREFIX}/anomalies")
-    def anomalies(port: str | None = None, since: date | None = None,
-                  limit: int = Query(default=50, ge=1, le=service.MAX_ANOMALIES)) -> dict:
-        return service.anomalies(port=port, since=since, limit=limit)
+    def anomalies(port: str | None = None, since: date | None = None, region: str | None = None,
+                  limit: int = Query(default=50, ge=1, le=service.MAX_ANOMALIES),
+                  offset: int = Query(default=0, ge=0)) -> dict:
+        return service.anomalies(port=port, since=since, limit=limit, region=region, offset=offset)
 
     @app.get(f"{PREFIX}/compare")
     def compare(ports: str = Query(description="Comma-separated port names or slugs")) -> dict:

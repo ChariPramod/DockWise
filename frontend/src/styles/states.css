@@ -1,0 +1,400 @@
+/*
+ * What a page shows while it loads, when the API fails and when a figure is missing, and
+ * the note that a word opens. docs/DESIGN.md says which state applies.
+ */
+
+/* ── loading ────────────────────────────────────────────────────────────────── */
+
+/* In the middle of its area, which has the height of what is coming. */
+.loading {
+  display: grid;
+  grid-template-columns: 16px auto;
+  place-content: center;
+  align-items: center;
+  gap: 6px 9px;
+  min-height: 9rem;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+.loading-slow {
+  grid-column: 2;
+  color: var(--ink);
+  font-weight: 500;
+}
+.spinner {
+  color: var(--ink);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Older figures stay on screen, dimmed, while those of a new choice load. */
+.query-view {
+  transition: opacity var(--hover);
+}
+.query-view.is-refreshing {
+  opacity: 0.5;
+}
+
+/* ── one section: empty, not available, failed ──────────────────────────────── */
+
+/*
+ * Told apart by the border and the mark, not by colour, because red and amber belong to
+ * the port status: a zero in a thin box, a dash in a dashed one, a cross in an ink one.
+ */
+.state {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 620px;
+  margin: 0 0 1rem;
+  padding: 18px 20px 20px 18px;
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+  border-radius: var(--radius-md);
+}
+.state-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  font-size: 1.1rem;
+}
+.state-dash {
+  width: 14px;
+  height: 1.5px;
+  background: var(--ink-2);
+}
+.state-body {
+  min-width: 0;
+  flex: 1;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+.state-body p {
+  margin: 5px 0 0;
+}
+.state-body > .state-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-item);
+  font-weight: 500;
+  line-height: 1.375rem;
+}
+.state-body > .button {
+  margin-top: 14px;
+}
+.state-unavailable {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--ink-2) 70%, transparent);
+}
+.state-error,
+.state-warning {
+  border-color: var(--ink);
+}
+.state-info {
+  border-color: var(--line-card);
+  background: var(--surface-2);
+}
+
+/* ── a failed refresh: one bar for the page ─────────────────────────────────── */
+
+.refresh-bar {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 0 10px;
+  margin-bottom: 1rem;
+  padding: 11px 12px 11px 21px;
+  border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-item);
+  line-height: 1.375rem;
+}
+.refresh-bar > p {
+  margin: 0 14px 0 0;
+}
+.refresh-bar strong {
+  font-weight: 500;
+}
+@media (max-width: 767px) {
+  .refresh-bar {
+    grid-template-columns: 18px 1fr;
+    align-items: start;
+    padding: 16px;
+  }
+  .refresh-bar > .icon {
+    margin-top: 2px;
+  }
+  .refresh-bar > p {
+    margin: 0;
+  }
+  .refresh-bar > .button {
+    grid-column: 1 / -1;
+    margin-top: 14px;
+  }
+}
+
+/* ── the API gives nothing: one panel for the page ──────────────────────────── */
+
+/* The panel starts over the end of the page head, which makes room for it. */
+.page-head:has(+ .outage-band) {
+  padding-bottom: calc(var(--seam) + 3.5rem);
+}
+.outage-band {
+  min-height: 351px;
+}
+.outage {
+  width: 661px;
+  max-width: 100%;
+}
+.outage-body {
+  padding: 32px 32px 28px;
+}
+.outage h2 {
+  margin: 0;
+  font-size: var(--text-h3);
+  font-weight: var(--weight-display);
+  line-height: 1.14;
+}
+.outage-body p {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-body);
+  line-height: 1.42;
+}
+.outage-body .button {
+  margin-top: 20px;
+}
+.outage-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 32px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  cursor: pointer;
+}
+.outage-toggle:hover {
+  background: var(--wash-hover);
+}
+.outage-toggle.is-open > .icon {
+  transform: rotate(180deg);
+}
+.outage-help {
+  padding: 10px 32px 24px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+.outage-help p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.outage-help pre {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--wash-hover);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+  white-space: pre-wrap;
+}
+@media (max-width: 767px) {
+  .outage {
+    width: auto;
+    max-width: none;
+  }
+  .outage-body {
+    padding: 24px 20px 20px;
+  }
+  .outage h2 {
+    font-size: var(--figure-sm);
+    font-weight: 400;
+    line-height: 1.27;
+  }
+  .outage-body p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .outage-body .button {
+    width: 100%;
+    min-height: 46px;
+  }
+  .outage-toggle {
+    min-height: 48px;
+    padding: 0 20px;
+  }
+  .outage-help {
+    padding: 10px 20px 24px;
+  }
+  .page-head:has(+ .outage-band) {
+    padding-bottom: 6rem;
+  }
+}
+
+/* Pressed and still at work. It keeps the focus, which a disabled button would lose. */
+.button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── a word that opens a note ───────────────────────────────────────────────── */
+
+.term {
+  position: relative;
+  z-index: 1; /* over the link that covers a table row */
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted 1.5px;
+  text-underline-offset: 0.24em;
+  cursor: pointer;
+}
+/* 44px high for a finger, without moving the lines apart. */
+.term::after {
+  content: '';
+  position: absolute;
+  inset: -12px -4px;
+}
+.term[aria-expanded='true'] {
+  border-radius: var(--radius-sm);
+  background: var(--wash-question);
+  box-shadow: 0 0 0 3px var(--wash-question);
+}
+/* The dash of a missing figure. A drawn line has no text to underline. */
+.term-dash {
+  min-width: 24px;
+  height: 1.25rem;
+  text-align: right;
+  vertical-align: top;
+}
+.term-dash > .dash {
+  position: absolute;
+  top: 8px;
+  right: 0;
+}
+.term-dash::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 14px;
+  width: 11px;
+  border-bottom: 1.5px dotted currentcolor;
+}
+.term-note {
+  position: absolute;
+  inset: auto;
+  z-index: 5;
+  box-sizing: border-box;
+  display: block;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  height: auto;
+  margin: 0;
+  padding: 10px 16px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-lift);
+  box-shadow: var(--shadow-popup);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-variant-numeric: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.25rem;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+.term-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.term-note-head > strong {
+  color: var(--ink);
+  font-size: var(--text-item);
+  font-weight: 500;
+  line-height: 1.375rem;
+}
+/* The cross lines up with the text, not the button around it. */
+.term-note-head > .icon-button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  color: var(--ink);
+}
+.term-note-text {
+  display: block;
+  margin-top: 4px;
+}
+.term-note > .arrow-link {
+  margin-top: 10px;
+}
+@media (max-width: 767px) {
+  .term-note {
+    width: calc(100vw - 2 * var(--gutter));
+    padding: 6px 16px;
+    font-size: var(--text-item);
+    line-height: 1.375rem;
+  }
+  .term-note-head {
+    min-height: 44px;
+  }
+  .term-note-head > .icon-button {
+    width: 44px;
+    height: 44px;
+    margin-right: -13px;
+  }
+  .term-note-text {
+    margin-top: 0;
+  }
+  .term-note > .arrow-link {
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .state-error,
+  .state-warning,
+  .refresh-bar {
+    border: 3px solid CanvasText;
+  }
+  .term-note {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,459 @@
+/* Charts, their legends and tooltips. Series colours come from src/lib/display.ts. */
+
+.chart {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  min-width: 0;
+}
+.chart > * {
+  min-width: 0;
+  margin-block: 0;
+}
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 1.5rem;
+}
+.chart-heading {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.chart-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.chart-body {
+  transition: opacity var(--hover);
+}
+.chart[aria-busy='true'] > .chart-body {
+  opacity: 0.5;
+}
+.chart-body > .state {
+  margin-bottom: 0;
+}
+/* As high as a chart with its legend, note and table row, so that nothing below moves when it arrives. */
+.chart-wait {
+  min-height: 482px;
+}
+.chart-note {
+  max-width: 620px;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.chart > .table-disclosure[open] > summary {
+  margin-bottom: 1px;
+}
+/* The head and seven rows, and half of the next one to show that there is more. */
+.chart-table {
+  max-height: 272px;
+  overflow: auto;
+  margin-bottom: 0;
+}
+.chart-table .data-table {
+  /* Collapsed borders would scroll away under the head that stays. */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.chart-table .data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom-color: var(--line);
+  background: var(--table-bg, var(--page));
+}
+.chart-table .data-table thead th:first-child {
+  z-index: 2;
+}
+.chart-table .data-table tbody th {
+  white-space: nowrap;
+}
+.chart-table-narrow {
+  max-width: 480px;
+}
+.chart-table-note {
+  margin: 10px 0 0;
+  max-width: 620px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+@media (max-width: 767px) {
+  .chart {
+    gap: 1rem;
+  }
+  .chart-control {
+    flex: 1 1 100%;
+  }
+  .chart-wait {
+    min-height: 400px;
+  }
+}
+.chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend-key {
+  flex: none;
+}
+/* A value after the label: the label steps back, the value carries the weight. */
+.legend-value {
+  color: var(--ink);
+  font-weight: 500;
+}
+.chart-legend li:has(.legend-value) {
+  color: var(--ink-2);
+}
+/* The words and lines of a drawing. Its colours come from src/lib/display.ts. */
+.plot {
+  position: relative;
+  width: 100%;
+  touch-action: manipulation;
+}
+.plot:focus-visible {
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+.plot-text,
+.plot-end,
+.plot-date {
+  fill: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-xs);
+}
+.plot-step {
+  font-variant-numeric: tabular-nums;
+}
+.plot-date {
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
+.plot-date-picked,
+.plot-end-value,
+.plot-end-port {
+  fill: var(--ink);
+}
+.plot-end-value {
+  font-weight: 500;
+}
+.plot-end-light .plot-end-value {
+  font-weight: 400;
+}
+/* The figure leans when it counts waiting ships. */
+.plot-end-waiting .plot-end-value,
+.plot-end-lean {
+  font-style: italic;
+}
+.plot-readout {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+/* In a legend or a readout the key has the colour, and the figure keeps the ink. */
+.chart-legend .figure-waiting,
+.chart-tooltip .figure-waiting {
+  color: inherit;
+}
+
+.chart-tooltip {
+  min-width: 188px;
+  max-width: 260px;
+  padding: 9px 12px 10px;
+  border: 1px solid var(--line-readout);
+  border-radius: var(--radius-md);
+  background: var(--surface-lift);
+  color: var(--ink);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.chart-tooltip-date {
+  margin: 0 0 6px;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  line-height: 1rem;
+}
+.chart-tooltip dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.chart-tooltip-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chart-tooltip-row dt {
+  display: flex;
+  gap: 8px;
+  color: var(--ink-2);
+}
+.chart-tooltip-row .legend-key {
+  margin-top: 3px;
+}
+.chart-tooltip-row dd {
+  margin: 0;
+  line-height: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .chart-legend {
+    gap: 6px 16px;
+  }
+}
+
+/* Beside the queue chart of a port. */
+.queue-figures {
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin: 28px 0 0;
+}
+/* Under a chart: the next row to open lies against the one before. Its words can wrap. */
+.chart + .table-disclosure {
+  margin-top: 0;
+}
+.chart + .table-disclosure > summary {
+  padding-block: 11px;
+}
+.chart ~ .fine-print {
+  margin: 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1023px) {
+  .queue-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin-top: 1.25rem;
+  }
+}
+
+/* ── one queue against its own past year ────────────────────────────────────── */
+
+.percentile-bar {
+  min-width: 0;
+  container: percentile / inline-size;
+}
+.percentile-plot {
+  position: relative;
+  height: 42px;
+}
+.percentile-plot.has-levels {
+  height: 104px;
+}
+.percentile-bar > .missing-inline {
+  margin-top: 6px;
+}
+.percentile-plot span,
+.percentile-inline span {
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+.percentile-count {
+  position: absolute;
+  top: 0;
+  left: calc(var(--waiting-at) + 8px);
+  color: var(--waiting-text);
+  font-size: var(--text-ui);
+  line-height: 1.75rem;
+  white-space: nowrap;
+}
+.percentile-count.is-left {
+  right: calc(100% - var(--waiting-at) + 8px);
+  left: auto;
+}
+@container percentile (max-width: 400px) {
+  .percentile-count.is-left-narrow {
+    right: calc(100% - var(--waiting-at) + 8px);
+    left: auto;
+  }
+}
+@container percentile (max-width: 240px) {
+  .percentile-count.is-left-tight {
+    right: calc(100% - var(--waiting-at) + 8px);
+    left: auto;
+  }
+}
+.percentile-count .num {
+  margin-right: 2px;
+  font-size: var(--figure-sm);
+  letter-spacing: var(--tracking-display);
+}
+.percentile-pointer {
+  position: absolute;
+  top: 6px;
+  left: max(0px, var(--waiting-at) - 1.5px);
+  width: 1.5px;
+  height: 36px;
+  background: var(--waiting);
+}
+.percentile-plot > .percentile-queue {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  width: var(--waiting-at);
+  height: 8px;
+  background: var(--waiting);
+}
+/* A zone and a label each measure their own room, and drop what does not fit in it. */
+.percentile-zone {
+  position: absolute;
+  top: 46px;
+  height: 14px;
+  container-type: inline-size;
+}
+.percentile-zone:not(:first-child) {
+  margin-left: 2px;
+}
+.percentile-zone-normal {
+  background: var(--zone-normal);
+}
+.percentile-zone-elevated {
+  background: var(--zone-elevated);
+}
+.percentile-zone-high {
+  background: var(--zone-high);
+}
+.percentile-zone > .status-icon {
+  display: none;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+}
+@container (min-width: 16px) {
+  .percentile-zone > .status-icon {
+    display: flex;
+  }
+}
+.percentile-tick {
+  position: absolute;
+  width: 1px;
+  background: var(--ink);
+}
+.percentile-plot .percentile-tick {
+  top: 46px;
+  height: 22px;
+}
+.percentile-plot .percentile-tick-1 {
+  left: var(--median);
+}
+.percentile-plot .percentile-tick-2 {
+  left: var(--p75);
+}
+.percentile-plot .percentile-tick-3 {
+  left: var(--p90);
+}
+.percentile-label {
+  position: absolute;
+  top: 72px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  white-space: nowrap;
+}
+.percentile-label b {
+  display: block;
+  color: var(--ink);
+  font-weight: 400;
+}
+/* Ends at its tick, or starts at the edge when the tick stands too close to it. */
+.percentile-label-1 {
+  right: min(calc(100% - var(--median)), calc(100% - 42px));
+  text-align: right;
+}
+/* Centred on its tick, in the room its two neighbours leave. */
+.percentile-label-2 {
+  --half: min(var(--p75) - max(var(--median), 42px), var(--p90) - var(--p75));
+  left: calc(var(--p75) - var(--half));
+  width: max(0px, 2 * var(--half));
+  container-type: inline-size;
+  text-align: center;
+}
+.percentile-label-2 > span {
+  display: none;
+}
+@container (min-width: 34px) {
+  .percentile-label-2 > span {
+    display: block;
+  }
+}
+.percentile-label-3 {
+  left: var(--p90);
+  right: 0;
+  container-type: inline-size;
+}
+@container (max-width: 84px) {
+  .percentile-word {
+    display: none;
+  }
+}
+/* Under a narrow bar the words would run into each other. The figures stand elsewhere. */
+@container percentile (max-width: 299px) {
+  .percentile-plot.has-levels {
+    height: 68px;
+  }
+  .percentile-label {
+    display: none;
+  }
+}
+
+.percentile-inline {
+  position: relative;
+  width: 180px;
+  max-width: 100%;
+  height: 20px;
+}
+.percentile-inline::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink-2) 45%, transparent);
+}
+.percentile-inline > .percentile-queue {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 7px;
+  background: var(--waiting);
+}
+/* More than the scale holds: the bar ends in a point. */
+.percentile-inline > .percentile-queue.is-beyond {
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
+}
+.percentile-inline > .percentile-tick-1 {
+  top: 14px;
+  height: 3px;
+}
+.percentile-inline > .percentile-tick-2 {
+  top: 14px;
+  height: 5px;
+}
+.percentile-inline > .percentile-tick-3 {
+  top: 1px;
+  height: 19px;
+}

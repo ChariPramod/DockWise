@@ -1,0 +1,19 @@
+/*
+ * All styles of the app, in the order they apply. A rule that only one page uses goes in
+ * that page's file. docs/DESIGN.md explains the theme.
+ */
+@import './tokens.css';
+@import './fonts.css';
+@import './base.css';
+@import './shell.css';
+@import './components.css';
+@import './find-port.css';
+@import './states.css';
+@import './charts.css';
+@import './maps.css';
+@import './pages/overview.css';
+@import './pages/port.css';
+@import './pages/compare.css';
+@import './pages/alerts.css';
+@import './pages/advisor.css';
+@import './pages/methods.css';

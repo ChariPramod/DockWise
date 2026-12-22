@@ -7,8 +7,6 @@ interface ImportMetaEnv {
   readonly VITE_TILE_URL?: string;
   /** HTML attribution shown on the map for the tiles above. */
   readonly VITE_TILE_ATTRIBUTION?: string;
-  /** Base URL prepended to repository docs paths returned by /explain. */
-  readonly VITE_DOCS_BASE?: string;
 }
 
 interface ImportMeta {

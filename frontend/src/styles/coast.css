@@ -1,0 +1,40 @@
+/*
+ * The map background: land, coast and anchorages, drawn as SVG by components/maps/BaseMap.tsx.
+ * The fallback colours are those of the light theme.
+ */
+.chart-map.leaflet-container {
+  container-type: inline-size;
+  background: transparent; /* the national map has no water of its own: what is behind shows */
+}
+.chart-map-port.leaflet-container {
+  background: var(--water, #dcebf2);
+}
+.chart-land {
+  fill: var(--land, #f3e8c6);
+  fill-opacity: 1;
+}
+.chart-coast {
+  stroke: var(--coast, #3b4a55);
+  stroke-width: 1px;
+  stroke-opacity: 1;
+  stroke-linejoin: round;
+}
+/* Magenta means waiting: this is where the charts tell ships to wait. */
+.chart-anchorage {
+  fill: var(--anchorage-tint, #a0279b12);
+  fill-opacity: 1;
+  stroke: var(--waiting, #a0279b);
+  stroke-width: 1.25px;
+  stroke-opacity: 1;
+  stroke-dasharray: 6 4;
+}
+@container (max-width: 559px) {
+  .chart-map:not(.chart-map-port) .chart-coast {
+    stroke-width: 0.75px;
+  }
+}
+/* The credit for the land and the anchorages: small, but readable on any part of the map. */
+.chart-map .leaflet-control-attribution {
+  padding: 1px 6px;
+  color: var(--ink, #0c1a24);
+}

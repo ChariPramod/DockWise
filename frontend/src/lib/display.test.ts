@@ -4,9 +4,9 @@ import {
   compareNullable,
   formatCount,
   formatDate,
+  formatDaysAgo,
   formatDaysOld,
   formatHourUtc,
-  formatHours,
   formatInteger,
   formatLength,
   formatNumber,
@@ -14,13 +14,22 @@ import {
   formatProbability,
   formatSigned,
   formatTick,
+  INK,
   isMissing,
   parseIsoDate,
   sentence,
+  SERIES,
   statusMeta,
   STATUS_LEVELS,
   toIsoDate,
 } from './display';
+
+describe('colours', () => {
+  it('are CSS variables, so that charts and marks follow dark mode', () => {
+    const all = [...STATUS_LEVELS.map((s) => statusMeta(s).color), ...CATEGORICAL, ...Object.values(SERIES), ...Object.values(INK)];
+    expect(all.filter((color) => !/^var\(--[\w-]+\)$/.test(color))).toEqual([]);
+  });
+});
 
 describe('statusMeta', () => {
   it('labels each API status and gives it its own shape and colour', () => {
@@ -61,7 +70,7 @@ describe('missing values', () => {
   });
 
   it('formats a missing value as null so the caller shows a dash, never 0', () => {
-    for (const fmt of [formatNumber, formatCount, formatInteger, formatSigned, formatPercentChange, formatProbability, formatHours, formatLength]) {
+    for (const fmt of [formatNumber, formatCount, formatInteger, formatSigned, formatPercentChange, formatProbability, formatLength]) {
       expect(fmt(null)).toBeNull();
       expect(fmt(undefined)).toBeNull();
       expect(fmt(Number.NaN)).toBeNull();
@@ -97,10 +106,8 @@ describe('number formatting', () => {
     expect(formatPercentChange(0)).toBe('0%');
   });
 
-  it('formats probabilities, hours and lengths', () => {
+  it('formats probabilities and lengths', () => {
     expect(formatProbability(0.423)).toBe('42%');
-    expect(formatHours(6.4)).toBe('6 h');
-    expect(formatHours(60)).toBe('60 h (2.5 days)');
     expect(formatLength(299.6)).toBe('300 m');
   });
 });
@@ -128,8 +135,11 @@ describe('dates', () => {
   it('says how old the data is', () => {
     expect(formatDaysOld(636)).toBe('636 days old');
     expect(formatDaysOld(1)).toBe('1 day old');
-    expect(formatDaysOld(0)).toBe('from today');
+    expect(formatDaysOld(0)).toBeNull();
     expect(formatDaysOld(null)).toBeNull();
+    expect(formatDaysAgo(83)).toBe('83 days ago');
+    expect(formatDaysAgo(1)).toBe('1 day ago');
+    expect(formatDaysAgo(0)).toBeNull();
   });
 });
 

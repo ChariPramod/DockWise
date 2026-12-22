@@ -1,0 +1,315 @@
+/*
+ * "Find a port": the field in the header with its list, and the dialog that takes its place
+ * under 768px. Both stand on the dark header, so they are dark in either scheme.
+ */
+
+.find-port {
+  position: relative;
+  margin-left: auto;
+  margin-right: 1.5rem;
+}
+.header-date + .find-port {
+  margin-left: 1rem;
+}
+.find-port > .icon,
+.find-field > .icon {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.find-port input[type='text'],
+.find-field input[type='text'] {
+  display: block;
+  width: 11rem;
+  height: 30px;
+  min-height: 0;
+  padding: 4px 5px 4px 33px;
+  border-color: var(--line-card);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  font-size: var(--text-ui);
+  transition:
+    background-color var(--hover),
+    border-color var(--hover);
+}
+.find-port input[type='text']:hover:enabled {
+  border-color: var(--line-control);
+  background: var(--wash-hover);
+}
+.find-port:has(input:disabled),
+.find-open:disabled {
+  opacity: 0.5;
+}
+.find-port input:disabled,
+.find-open:disabled {
+  cursor: not-allowed;
+}
+@media (any-pointer: coarse) {
+  .find-port input[type='text'] {
+    width: 13rem;
+    height: 44px;
+    font-size: 1rem;
+  }
+}
+
+/* The list crosses the bottom line of the header and lies over the page. */
+.find-panel {
+  position: absolute;
+  z-index: 1100; /* over the controls of a map */
+  top: calc(100% + 8px);
+  right: 0;
+  width: 360px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-popup);
+}
+.find-panel > .loading,
+.find-results > .loading {
+  min-height: 7.5rem;
+}
+.find-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  margin: 0;
+  padding: 4px 16px 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+.find-note {
+  padding: 16px 16px 12px;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.find-note p {
+  margin: 0;
+}
+.find-note > .find-title {
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: var(--text-item);
+  font-weight: 500;
+  line-height: 1.375rem;
+}
+.find-note > .button {
+  margin-top: 10px;
+}
+.find-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.find-row {
+  position: relative; /* holds its hidden words */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 7px 16px;
+  cursor: pointer;
+}
+.find-row[aria-selected='true'] {
+  background: var(--wash-question);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.find-port-text {
+  min-width: 0;
+  line-height: 1.25rem;
+}
+.find-name {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+.find-name > b {
+  font-weight: 700;
+}
+.find-code {
+  margin-left: 8px;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  line-height: 1rem;
+}
+.find-facts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  color: var(--ink);
+}
+/* A lane, so that the marks of all rows stand under each other. */
+.find-region {
+  min-width: 76px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+.find-figure {
+  flex: none;
+  font-size: var(--text-value);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5625rem;
+}
+.find-regions {
+  padding-bottom: 6px;
+}
+.find-regions > .find-row {
+  min-height: 38px;
+  padding-block: 0;
+  border-top: 1px solid var(--line);
+}
+.find-region-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+.find-keys {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin: 0;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+
+/* Beside the button of the navigation. */
+@media (max-width: 959px) {
+  .find-port {
+    margin-right: 0;
+  }
+  .find-open {
+    margin-left: auto;
+  }
+  .find-port ~ .header-tools {
+    margin-left: 8px;
+  }
+  .find-open ~ .header-tools {
+    margin-left: 0;
+  }
+}
+
+/* ── on a phone ─────────────────────────────────────────────────────────────── */
+
+.find-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overscroll-behavior: contain;
+}
+.find-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+/* The page behind the dialog stays where it is. */
+html:has(.find-dialog[open]) {
+  overflow: hidden;
+}
+.find-dialog .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.find-dialog-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 12px 0 var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+.find-field {
+  position: relative;
+  flex: none;
+  margin: 16px var(--gutter) 12px;
+}
+.find-field > .icon {
+  left: 14px;
+}
+/* 16px text: under that, some phones zoom into the field. */
+.find-field input[type='text'] {
+  width: 100%;
+  height: 48px;
+  padding: 11px 48px 11px 37px;
+  background: var(--surface);
+  font-size: var(--text-base);
+  line-height: 1.5rem;
+}
+.find-field > .icon-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.find-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.find-results .find-count {
+  height: 40px;
+  padding: 0 var(--gutter);
+}
+.find-results .find-note {
+  padding: 20px var(--gutter) 12px;
+  font-size: var(--text-sm);
+}
+.find-results .find-title {
+  font-size: var(--text-value);
+  line-height: 1.5625rem;
+}
+.find-results .find-row {
+  min-height: 64px;
+  padding: 11px var(--gutter);
+}
+.find-results .find-regions > .find-row {
+  min-height: 48px;
+  padding-block: 0;
+}
+.find-results .find-port-text {
+  line-height: 1.5rem;
+}
+.find-results .find-name {
+  font-size: var(--text-base);
+  line-height: 1.5rem;
+}
+.find-results .find-region-count {
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+
+/* The tint of the active row is not drawn where the system sets the colours. */
+@media (forced-colors: active) {
+  .find-panel {
+    border: 1px solid CanvasText;
+  }
+  .find-row[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+@media print {
+  .find-port,
+  .find-open {
+    display: none;
+  }
+}

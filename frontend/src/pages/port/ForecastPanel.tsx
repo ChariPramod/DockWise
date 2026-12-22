@@ -1,54 +1,14 @@
 import { isRecord } from '../../api/client';
 import { useForecast } from '../../api/queries';
-import type { ForecastAvailable, HorizonAccuracy } from '../../api/types';
+import type { ForecastAvailable, ForecastSummary, HorizonAccuracy } from '../../api/types';
+import { ChartFrame, ChartLoading } from '../../components/charts/ChartFrame';
+import { DataTableDisclosure } from '../../components/charts/common';
 import { ForecastChart } from '../../components/charts/ForecastChart';
 import { DateText, Missing, Num } from '../../components/Num';
-import { Panel } from '../../components/Panel';
-import { QueryView } from '../../components/QueryView';
-import { EmptyState, Unavailable } from '../../components/States';
-import { formatInteger, formatNumber, formatProbability, formatSigned, formatSkill, intervalName } from '../../lib/display';
-
-function ForecastTable({ forecast }: { forecast: ForecastAvailable }) {
-  const { interval } = forecast;
-  return (
-    <div className="table-scroll" role="region" aria-label="Forecast table" tabIndex={0}>
-      <table className="data-table compact">
-        <caption>
-          Ships waiting forecast from <DateText iso={forecast.origin} /> (daily mean). The {intervalName(interval)} runs from{' '}
-          {interval.lower} to {interval.upper}.
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col" className="num-cell">Days ahead</th>
-            <th scope="col" className="num-cell">p10</th>
-            <th scope="col" className="num-cell">Median (p50)</th>
-            <th scope="col" className="num-cell">p90</th>
-          </tr>
-        </thead>
-        <tbody>
-          {forecast.horizons.map((h) => (
-            <tr key={h.horizon_days}>
-              <th scope="row">
-                <DateText iso={h.date} />
-              </th>
-              <td className="num-cell">{h.horizon_days}</td>
-              <td className="num-cell">
-                <Num value={h.p10} />
-              </td>
-              <td className="num-cell">
-                <Num value={h.p50} />
-              </td>
-              <td className="num-cell">
-                <Num value={h.p90} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+import { ErrorState, Unavailable } from '../../components/States';
+import { formatCount, formatInteger, formatNumber, formatProbability, formatSkill, isMissing } from '../../lib/display';
+import { plainReason } from '../../lib/reasons';
+import { PortSection } from './PortSection';
 
 /** "2026-03-31 to 2026-09-29" as two dates; anything else as sent. */
 function ScoredOn({ text }: { text: string }) {
@@ -79,7 +39,7 @@ function AccuracyTable({ forecast, accuracy }: { forecast: ForecastAvailable; ac
               , <ScoredOn text={onePeriod} />
             </>
           ) : null}
-          . The method was chosen on the whole backtest, which includes that part, so expect slightly larger errors on
+          {forecast.size_group ? `, at ports with a ${forecast.size_group}` : null}. The method was chosen on the whole backtest, which includes that part, so expect slightly larger errors on
           new data. In the method columns, model is the forecasting model and any other name a baseline. MAE is the mean
           absolute error of the median, in ships. Skill is the share of AR(1)&apos;s error the method removes (0
           matches AR(1), below 0 is worse). Coverage is the share of outcomes inside the interval, against{' '}
@@ -138,56 +98,85 @@ function accuracyByHorizon(forecast: ForecastAvailable): [number, HorizonAccurac
     .sort((a, b) => a[0] - b[0]);
 }
 
-function ForecastBody({ forecast, observed }: { forecast: ForecastAvailable; observed: number | null }) {
-  const s = forecast.summary;
-  const accuracy = accuracyByHorizon(forecast);
-  if (forecast.horizons.length === 0) {
-    return <EmptyState title="The forecast has no horizons">The API marked a forecast as published but sent no days.</EmptyState>;
-  }
+const DAYS_IN_WORDS: Record<number, string> = { 1: 'One day', 7: 'Seven days', 14: 'Fourteen days' };
+
+/** What the forecast says, in the words the API chose for its direction. */
+function ForecastLede({ summary }: { summary: ForecastSummary }) {
+  const { horizon_days: days, direction, p50, change_vs_today: change, waiting_on_origin: before } = summary;
+  const flat = direction === 'about flat';
   return (
     <>
-      {s ? (
-        <p className="summary-line">
-          {s.horizon_days} days after the data date the queue is expected to be <strong>{s.direction}</strong>: a median of{' '}
-          <Num value={s.p50} /> ships waiting, <Num value={s.change_vs_today} format={formatSigned} /> against the data date.
-        </p>
+      {DAYS_IN_WORDS[days] ?? `${days} days`} after the data date the queue is expected to be {direction}: a median of <Num value={p50} /> ships
+      waiting
+      {flat && !isMissing(before) ? <>, against {formatCount(before)} on the data date</> : null}
+      {!flat && !isMissing(change) ? (
+        <>
+          , {formatCount(Math.abs(change))} {change < 0 ? 'fewer' : 'more'} than on the data date
+        </>
       ) : null}
-      <ForecastChart forecast={forecast} observed={observed} />
-      <ForecastTable forecast={forecast} />
-      <p className="fine-print">
-        Method by forecast day: {forecast.model}. Target: {forecast.target}. Forecasts start from the data date, not
-        from today.
-      </p>
-      {accuracy.length > 0 ? (
-        <details className="table-disclosure">
-          <summary>
-            Backtest accuracy of the served method
-            {forecast.size_group ? ` at ports with a ${forecast.size_group}` : ''}, scored on its later part
-          </summary>
-          <AccuracyTable forecast={forecast} accuracy={accuracy} />
-        </details>
-      ) : null}
+      .
     </>
   );
 }
 
-export function ForecastPanel({ slug, observed }: { slug: string; observed: number | null }) {
-  const forecast = useForecast(slug);
+const LEDE = 'Ships waiting on each of the 14 days after the data date.';
+
+function Accuracy({ forecast }: { forecast: ForecastAvailable }) {
+  const accuracy = accuracyByHorizon(forecast);
+  const method = (
+    <p className="fine-print forecast-method">
+      Method by forecast day: {forecast.model}. Target: {forecast.target}. Forecasts start from the data date.
+    </p>
+  );
+  if (accuracy.length === 0) return method;
   return (
-    <Panel title="Forecast: ships waiting, 1 to 14 days ahead" dataDate={forecast.data?.origin} dataDateLabel="Forecast from">
-      <QueryView query={forecast} loadingLabel="Loading forecast">
-        {(f) =>
-          f.available ? (
-            <ForecastBody forecast={f} observed={observed} />
-          ) : (
-            <Unavailable title="No forecast is published for this port" reason={f.reason}>
-              <p className="state-hint">
-                Once published, forecasts give a median and an interval for each of the 14 days after the data date.
-              </p>
-            </Unavailable>
-          )
-        }
-      </QueryView>
-    </Panel>
+    <DataTableDisclosure summary="Backtest accuracy of the served method">
+      <AccuracyTable forecast={forecast} accuracy={accuracy} />
+      {method}
+    </DataTableDisclosure>
+  );
+}
+
+interface ForecastPanelProps {
+  slug: string;
+  /** Ships waiting on the data date, for the first point of the chart. */
+  observed: number | null;
+  /** For the title of the chart until the forecast itself has arrived. */
+  portName?: string;
+}
+
+/** Ships waiting on the days after the data date: the median, and the interval around it. */
+export function ForecastPanel({ slug, observed, portName }: ForecastPanelProps) {
+  const forecast = useForecast(slug);
+  const { data } = forecast;
+
+  if (data?.available && data.horizons.length > 0) {
+    return (
+      <PortSection title="Forecast" lede={data.summary ? <ForecastLede summary={data.summary} /> : LEDE}>
+        <ForecastChart forecast={data} observed={observed} />
+        <Accuracy forecast={data} />
+      </PortSection>
+    );
+  }
+  if (data) {
+    return (
+      <PortSection title="Forecast" lede={LEDE}>
+        <Unavailable
+          title="No forecast for this port"
+          reason={data.available ? 'A forecast was published for this port, but without any days' : plainReason(data.reason)}
+        />
+      </PortSection>
+    );
+  }
+  return (
+    <PortSection title="Forecast" lede={LEDE}>
+      <ChartFrame title={portName ? `${portName}, 14-day forecast` : '14-day forecast'}>
+        {forecast.isPending ? (
+          <ChartLoading label="Loading the forecast" />
+        ) : (
+          <ErrorState error={forecast.error} title="The forecast could not be loaded" onRetry={() => void forecast.refetch()} />
+        )}
+      </ChartFrame>
+    </PortSection>
   );
 }

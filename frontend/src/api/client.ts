@@ -261,8 +261,11 @@ export interface WaitTimeParams {
 
 export interface AnomalyFilter {
   port?: string | null;
+  region?: string | null;
   since?: string | null;
   limit?: number;
+  /** Skip this many of the newest periods: the start of the next page. */
+  offset?: number;
 }
 
 export const api = {
@@ -324,7 +327,13 @@ export const api = {
   anomalies: (filter: AnomalyFilter = {}, signal?: AbortSignal) =>
     request<AnomaliesResponse>('/anomalies', {
       signal,
-      params: { port: filter.port, since: filter.since, limit: filter.limit },
+      params: {
+        port: filter.port,
+        region: filter.region,
+        since: filter.since,
+        limit: filter.limit,
+        offset: filter.offset,
+      },
       what: 'list of flagged periods',
       validate: (p) => hasArray(p, 'items') && hasBoolean(p, 'available'),
     }),

@@ -546,7 +546,7 @@ FastAPI, `src/dockwise/api/app.py`, prefix `/api/v3`, OpenAPI docs at `/docs`.
 | `GET /ports/{port}/forecast` | 1-14 day forecast with interval, or why there is none |
 | `GET /ports/{port}/wait-time?vessel_class=&length_m=` | waiting-time estimate |
 | `GET /ports/{port}/vessels`, `GET /vessels` | ships waiting, idle or at berth in the last observed hour, or why there are none |
-| `GET /anomalies?port=&since=&limit=` | flagged periods still running on or after `since` |
+| `GET /anomalies?port=&region=&since=&limit=&offset=` | flagged periods still running on or after `since`; `total` counts all that fit |
 | `GET /compare?ports=a,b` | side by side |
 | `GET /rank?metric=&region=&n=&ascending=` | top or bottom ports |
 | `GET /models` | model cards and gate decisions |
@@ -662,11 +662,12 @@ recorded responses.
 
 ## Frontend
 
-`frontend/`, Vite + React 19 + strict TypeScript, React Router, TanStack Query,
-Leaflet and Recharts. Pages: national overview with a map, one page per port
-(queue history, forecast, waiting time, ships present), comparison, flagged days,
-the advisor, and a methods page. It computes no figure or status itself; the
-data-date banner comes from the API's freshness block. `npm test` runs the unit
+`frontend/`, Vite + React 19 + strict TypeScript, React Router, TanStack Query and
+Leaflet; the charts are plain SVG. Pages: national overview with a map, a way to find
+a port, one page per port (queue history, forecast, waiting time, ships present),
+comparison, flagged days, the advisor, and a methods page. The look is written down in
+`docs/DESIGN.md`. It computes no figure or status itself; the
+data date and its age come from the API's freshness block. `npm test` runs the unit
 tests; `DOCKWISE_LIVE_API=<url> npm run test:live` checks the contract against a
 running API. See `frontend/README.md`.
 

@@ -1,0 +1,319 @@
+/* Alerts. The flagged period itself is shared with the port page: see components.css. */
+
+/* ── how to read a flag ─────────────────────────────────────────────────────── */
+
+.flag-guide {
+  padding-block: 3rem 2.75rem;
+}
+.flag-guide-refresh {
+  margin-bottom: 2.5rem;
+}
+.flag-guide-note {
+  margin: 1rem 0 0;
+  max-width: 38rem;
+  color: var(--ink-2);
+}
+.flag-lessons {
+  display: grid;
+  gap: 2rem 2.75rem;
+}
+@media (min-width: 768px) {
+  .flag-lessons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.flag-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.flag-lesson h3 {
+  margin: 0;
+  font-size: var(--text-item);
+  font-weight: 500;
+  line-height: 1.375rem;
+  letter-spacing: 0;
+}
+.flag-lesson-text {
+  margin: 0;
+  color: var(--ink-2);
+}
+/* Three lines, so that both examples start on one line. */
+@media (min-width: 1024px) {
+  .flag-lesson-text {
+    min-height: 3.875rem;
+  }
+}
+.flag-example {
+  margin: 0;
+  padding-block: 14px 15px;
+  border-bottom: 1px solid var(--line);
+}
+.flag-example-loading {
+  min-height: 7.5rem;
+}
+.fold .flag-lesson:last-child .flag-example {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* ── the list and its filters ───────────────────────────────────────────────── */
+
+.flagged-periods {
+  padding-block: 3rem 3.5rem;
+}
+.period-list-head {
+  align-items: end;
+  padding-bottom: 1.25rem;
+}
+.period-list-head .section-heading {
+  margin-bottom: 6px;
+}
+.period-summary {
+  margin: 0;
+  min-height: 1.25rem;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.period-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 200px) minmax(0, 200px) auto;
+  justify-content: start;
+  align-items: end;
+  gap: 1rem;
+}
+.period-filters :is(select, input, .date-field) {
+  width: 100%;
+  min-width: 0;
+}
+.clear-filters {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  font-size: var(--text-ui);
+}
+.period-state {
+  padding-inline: var(--inset);
+}
+.period-state > .loading {
+  min-height: 20rem;
+}
+
+/* An empty date field reads "mm/dd/yyyy", which looks like something to fill in. */
+.date-field {
+  position: relative;
+  display: block;
+}
+.date-any {
+  display: none;
+}
+@supports selector(::-webkit-datetime-edit) {
+  .date-field[data-empty]:not(:focus-within) ::-webkit-datetime-edit {
+    opacity: 0;
+  }
+  .date-field[data-empty]:not(:focus-within) .date-any {
+    position: absolute;
+    inset: 0 2.5rem 0 11px;
+    display: flex;
+    align-items: center;
+    color: var(--ink-2);
+    font-size: var(--text-ui);
+    pointer-events: none;
+  }
+}
+
+/* ── the table, where its columns have room ─────────────────────────────────── */
+
+.period-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 58px;
+  padding: 8px var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.period-row > * {
+  min-width: 0;
+}
+/* The dash of a missing figure opens its reason, so it lies above the link of the row. */
+.period-row .term-wrap {
+  position: relative;
+  z-index: 1;
+}
+.period-row > .period-dates {
+  flex: 0 1 208px;
+}
+.period-row > .period-port {
+  flex: 0 1 190px;
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+.period-row > .period-peak {
+  flex: 0 0 64px;
+  font-weight: 500;
+}
+.period-row > .period-bar {
+  flex: 3 1 160px;
+}
+.period-row > .period-threshold {
+  flex: 0 0 84px;
+}
+.period-row > .period-event {
+  flex: 4 1 200px;
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+/* In place of the peak, the bar, the threshold and the event. */
+.period-row > .period-explained {
+  flex: 7 1 568px;
+}
+.period-peak,
+.period-threshold {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.period-note {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.period-head {
+  min-height: 36px;
+  padding-block: 0;
+  border-bottom-color: var(--ink-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.25rem;
+}
+.period-head > .period-dates ~ * {
+  font-size: inherit;
+  font-weight: 400;
+}
+@media (hover: hover) {
+  .period-row:not(.period-head):hover {
+    background: var(--wash-hover);
+  }
+}
+.period-row:not(.period-head):active,
+.flagged-list > li:active {
+  background: var(--wash-row);
+}
+
+/* ── months, in the table and in the blocks ─────────────────────────────────── */
+
+.month-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 28px var(--inset) 12px;
+  border-bottom: 1px solid var(--line);
+}
+.month-head h3 {
+  margin: 0;
+  font-size: var(--figure-sm);
+  font-weight: 400;
+  line-height: 1.75rem;
+  letter-spacing: var(--tracking-display);
+}
+.month-head p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.month-more {
+  padding: 14px var(--inset);
+}
+.month > .month-head {
+  padding: 20px 0 14px;
+  border-bottom-color: var(--ink-2);
+}
+.month + .month > .month-head {
+  padding-top: 44px;
+}
+.month > .button {
+  margin-top: 20px;
+}
+
+/* ── the foot ───────────────────────────────────────────────────────────────── */
+
+.period-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 24px var(--inset) 0;
+}
+.period-foot p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.period-foot > .state {
+  margin: 0;
+}
+
+/* ── phones ─────────────────────────────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  .flag-guide {
+    padding-block: 2rem 2.25rem;
+  }
+  .flag-rule {
+    margin: 0;
+    font-size: var(--text-base);
+    line-height: 1.5rem;
+  }
+  .flag-rule + .fold {
+    margin-top: 20px;
+  }
+  .flag-guide-open {
+    display: grid;
+    gap: 20px;
+  }
+  .flag-lesson h3 {
+    font-size: var(--text-base);
+    line-height: 1.5rem;
+  }
+  .flagged-periods {
+    padding-block: 2.75rem 3rem;
+  }
+  .period-list-head {
+    gap: 24px 0;
+  }
+  .period-list-head .section-heading {
+    margin-bottom: 10px;
+  }
+  .period-summary {
+    font-size: var(--text-base);
+    line-height: 1.5rem;
+  }
+  .period-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .period-filters > :first-child,
+  .period-filters > .clear-filters {
+    grid-column: 1 / -1;
+  }
+  .clear-filters {
+    min-height: 44px;
+    margin-block: -8px;
+    font-size: var(--text-sm);
+  }
+  .date-field[data-empty]:not(:focus-within) .date-any {
+    left: 15px;
+    font-size: 1rem;
+  }
+  .month > .button,
+  .period-foot > .button {
+    width: 100%;
+    min-height: 46px;
+    font-size: var(--text-base);
+  }
+}

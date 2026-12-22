@@ -1,0 +1,418 @@
+/* Advisor: the conversation beside the help, and on a phone the ask bar at the bottom. */
+
+.advisor {
+  display: grid;
+  align-content: start;
+  /* On a phone the ask bar, not this band, is the last thing on the page. */
+  flex: 1 0 auto;
+}
+.advisor-talk {
+  min-width: 0;
+  padding: 3rem calc(2 * var(--inset)) 3.5rem var(--inset);
+}
+.advisor-help {
+  display: grid;
+  gap: 3rem;
+  align-content: start;
+  min-width: 0;
+  padding: 0 var(--inset) 3.5rem;
+}
+@media (min-width: 1024px) {
+  .advisor {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .advisor-talk {
+    border-right: 1px solid var(--line);
+  }
+  .advisor-help {
+    padding-top: 3.25rem;
+  }
+}
+.advisor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.advisor-head > .section-heading {
+  margin: 0;
+}
+
+/* ── the conversation ───────────────────────────────────────────────────────── */
+
+.messages {
+  padding-top: 2rem;
+}
+.messages > p {
+  margin: 0;
+}
+.turns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.turn {
+  min-width: 0;
+  max-width: 100%;
+  scroll-margin-top: 24px;
+}
+.turn-user {
+  align-self: flex-end;
+  max-width: min(538px, 88%);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--wash-question);
+  font-size: var(--text-item);
+  line-height: 1.375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.turn-user:focus-visible {
+  outline-offset: 0;
+}
+.turn ~ .turn-user {
+  margin-top: 12px;
+}
+.turn-error .state {
+  margin: 0;
+}
+/* The waiting words stand where the answer will. */
+.messages > .loading {
+  justify-content: start;
+  min-height: 0;
+  margin-top: 28px;
+  padding: 0;
+  text-align: left;
+}
+
+.answer {
+  max-width: 728px;
+}
+.answer-text {
+  font-size: var(--text-value);
+  line-height: 1.6875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.answer-text > p,
+.answer-text > ul {
+  margin: 0;
+}
+.answer-text > * + * {
+  margin-top: 6px;
+}
+.answer-text > ul {
+  padding-left: 1.125rem;
+  list-style: disc;
+}
+.answer-text li::marker {
+  color: var(--ink-2);
+}
+.answer-held {
+  white-space: nowrap;
+}
+.answer-check {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.answer-check p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.check-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-weight: 500;
+}
+.check-line > .icon {
+  flex: none;
+  margin-top: 2.5px;
+}
+.answer-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+.check-advice ~ .answer-source {
+  margin-top: 6px;
+}
+
+/* ── the question field ─────────────────────────────────────────────────────── */
+
+.ask-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 48px;
+}
+.ask-form > .field-hint {
+  margin-top: -4px;
+}
+.ask-field {
+  position: relative;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent);
+}
+.ask-field:focus-within:has(textarea:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ask-field[data-waiting] {
+  opacity: 0.5;
+}
+.ask-field > textarea {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  max-height: calc(8 * 1.375rem + 12px);
+  padding: 12px 14px 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-item);
+  line-height: 1.375rem;
+  overflow-y: auto;
+  resize: none;
+}
+.ask-field > textarea:focus-visible {
+  outline: none;
+}
+.ask-form .ask-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  min-height: 88px;
+  padding: 0 10px 10px 0;
+}
+.ask-form .ask-field > textarea {
+  grid-column: 1 / -1;
+}
+.ask-hint {
+  margin: 0;
+  padding: 0 0 4px 14px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.25rem;
+}
+.ask-send {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: background-color var(--hover);
+}
+.ask-send > .icon {
+  stroke-width: 2;
+}
+.ask-send:hover {
+  background: var(--accent-hover);
+}
+.ask-send[aria-disabled] {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+@media (min-width: 768px) and (any-pointer: coarse) {
+  .ask-send {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ── the help ───────────────────────────────────────────────────────────────── */
+
+.advisor-help .section-heading {
+  margin-bottom: 14px;
+}
+.example-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.example {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.example > .icon {
+  flex: none;
+  color: var(--ink-2);
+}
+.example:active {
+  background: var(--wash-row);
+}
+@media (hover: hover) {
+  .example:hover {
+    background: var(--wash-row);
+  }
+  .example:hover > .icon {
+    color: var(--ink);
+  }
+}
+.example[aria-disabled] {
+  background: none;
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+.how-checked {
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+.how-checked dt {
+  font-weight: 500;
+}
+.how-checked dd {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+}
+
+/* ── phones ─────────────────────────────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  .advisor {
+    gap: 40px;
+    padding-block: 36px 40px;
+  }
+  .advisor-talk {
+    padding: 0;
+  }
+  .advisor-head > .button {
+    border-color: var(--line-card);
+  }
+  .advisor-head > p {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+  .messages {
+    padding-top: 28px;
+  }
+  .turn-user {
+    max-width: min(300px, 100%);
+  }
+  .advisor-first .section-heading {
+    margin-bottom: 20px;
+  }
+  .advisor-first p {
+    margin: 0;
+  }
+  .advisor-first .example {
+    min-height: 52px;
+    padding-block: 10px;
+    gap: 16px;
+    font-size: var(--text-base);
+    line-height: 1.5rem;
+  }
+  .how-checked dt {
+    font-size: var(--text-base);
+    line-height: 1.5rem;
+  }
+
+  .ask-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 16px var(--gutter);
+    border-top: 1px solid var(--ink-2);
+    background: var(--page);
+  }
+  .ask-bar:has(.ask-examples) {
+    padding-top: 4px;
+  }
+  .ask-bar .ask-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    padding-right: 4px;
+    border-radius: var(--radius-md);
+  }
+  .ask-bar .ask-field > textarea {
+    flex: 1 1 0;
+    width: 0;
+    min-height: 52px;
+    max-height: calc(4 * 1.5rem + 28px);
+    padding: 14px 8px 14px 14px;
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  .ask-bar .ask-hint {
+    order: 3;
+    flex: 1 0 100%;
+    padding-bottom: 8px;
+  }
+  .ask-bar .ask-send {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 4px;
+  }
+  .ask-examples-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-ui);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ask-examples-toggle > .icon {
+    color: var(--ink-2);
+  }
+  /* With the row and the field under it, at most 60% of the screen. */
+  .ask-examples-list {
+    max-height: calc(60vh - 7.5rem);
+    max-height: calc(60dvh - 7.5rem);
+    margin-top: 8px;
+    overflow-y: auto;
+  }
+  .ask-examples-list .example-list {
+    margin: 0;
+  }
+  .ask-examples-list li:first-child .example {
+    border-top: 0;
+  }
+  /* What gets the focus must not hide behind the bar. */
+  html:has(.ask-bar) {
+    scroll-padding-bottom: 136px;
+  }
+}

@@ -1,0 +1,571 @@
+/*
+ * What every page shares: skip link, header, bands with their ruled
+ * margins, page head, section heading, footer.
+ *
+ * A band is as wide as the window. Its inner box ends at the two rails. Text starts one
+ * --inset inside them: put it in .inset, .split-side, .split-main or a panel.
+ */
+
+:root {
+  /* Window edge to rail. The page stops growing at 1920px. */
+  --gutter: max(var(--margin), 50% - 881px);
+  /* Rail to text. */
+  --inset: var(--cell);
+}
+@media (max-width: 1023px) {
+  :root {
+    --gutter: var(--margin-phone);
+    --inset: 0px;
+  }
+}
+@media (max-width: 389px) {
+  :root {
+    --gutter: 1rem;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -100px;
+  z-index: 2000;
+  background: var(--surface-lift);
+  color: var(--accent);
+  padding: 12px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+/* ── header ─────────────────────────────────────────────────────────────────── */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 47px;
+  padding-left: 1.5rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand:hover {
+  color: var(--ink);
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: var(--tracking-display);
+}
+.wordmark svg {
+  flex: none;
+}
+.wordmark-lg {
+  gap: 12px;
+  font-size: 2.25rem;
+  line-height: 2.75rem;
+}
+.site-nav {
+  padding-left: 1.75rem;
+}
+.nav-list {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nav-list a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 47px;
+  padding: 0 12px;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  text-decoration: none;
+  transition: color var(--hover);
+}
+.nav-list a:hover {
+  color: var(--ink);
+}
+.nav-list a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.nav-list a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+.nav-list a:focus-visible {
+  outline-offset: -2px;
+}
+.header-tools {
+  display: none;
+  margin-left: auto;
+}
+.header-date {
+  margin: 0 0 0 auto;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  line-height: 1.0625rem;
+}
+@media (max-width: 959px) {
+  .site-header {
+    padding-right: 12px;
+  }
+  .brand {
+    min-height: 55px;
+    padding-left: var(--gutter);
+  }
+  .header-tools {
+    display: flex;
+  }
+  .header-date,
+  .site-nav {
+    display: none;
+  }
+  .site-header[data-open='menu'] .site-nav {
+    display: block;
+    flex: 1 0 100%;
+    margin: 0;
+    padding: 0 calc(var(--gutter) - 12px) 1rem var(--gutter);
+  }
+  .nav-list {
+    flex-direction: column;
+  }
+  .nav-list a {
+    height: 48px;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    font-size: 1rem;
+  }
+  .nav-list a[aria-current='page']::after {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: calc(-1 * var(--gutter));
+    width: 2px;
+    height: auto;
+  }
+}
+
+/* ── bands and rails ────────────────────────────────────────────────────────── */
+
+.main:focus,
+.main:focus-visible {
+  outline: none;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  min-height: 60vh;
+}
+/* On a short page the last band reaches the footer, and its ruled lines with it. */
+.main > .band:last-child {
+  flex: 1 0 auto;
+}
+/* A notice that stands alone: a page that failed or is still loading. */
+.main > .state {
+  margin: 3rem calc(var(--gutter) + var(--inset));
+}
+.band > .state,
+.band > .query-view > .state {
+  margin: 3rem var(--inset);
+}
+.band {
+  position: relative;
+  padding-inline: var(--gutter);
+  overflow-x: clip;
+}
+.band-tool {
+  padding-block: 3rem;
+}
+.band-section {
+  padding-block: var(--section);
+}
+.band-line {
+  border-bottom: 1px solid var(--line-band);
+}
+@media (max-width: 767px) {
+  .band-tool {
+    padding-block: 2.75rem 2.5rem;
+  }
+  .band-section {
+    padding-block: 3.75rem;
+  }
+}
+/*
+ * The latitude scale of a chart border: a tick every 36px, a longer one every fifth. The
+ * scale is a mask, so its colour is a token like any other.
+ */
+.band-rails::before,
+.band-rails::after,
+.split-ruled::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background: var(--rail);
+  pointer-events: none;
+}
+/* Between the two columns of a .split, a quarter of the way across, as high as the band. */
+.split-ruled::before {
+  left: calc(var(--gutter) + (100% - 2 * var(--gutter)) / 4 - 9px);
+}
+.band-rails::before {
+  left: calc(var(--gutter) - 9px);
+}
+.band-rails::before,
+.split-ruled::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='180' fill='none' stroke='%23000'%3E%3Cpath d='M9.5 0V180'/%3E%3Cpath d='M4 35.5h5M4 71.5h5M4 107.5h5M4 143.5h5M0 179.5h9'/%3E%3C/svg%3E")
+    0 0 / 10px 180px repeat-y;
+}
+.band-rails::after {
+  right: calc(var(--gutter) - 9px);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='180' fill='none' stroke='%23000'%3E%3Cpath d='M.5 0V180'/%3E%3Cpath d='M1 35.5h5M1 71.5h5M1 107.5h5M1 143.5h5M1 179.5h9'/%3E%3C/svg%3E")
+    0 0 / 10px 180px repeat-y;
+}
+@media (max-width: 1023px) {
+  .band-rails::before,
+  .band-rails::after,
+  .split-ruled::before {
+    display: none;
+  }
+}
+
+.inset,
+.split-side,
+.split-main {
+  min-width: 0;
+  padding-inline: var(--inset);
+}
+/* First column a quarter, main column three quarters. One column below 1024px. */
+.split {
+  display: grid;
+  gap: 1.75rem 0;
+}
+@media (min-width: 1024px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  }
+}
+
+/* ── headings ───────────────────────────────────────────────────────────────── */
+
+.page-head {
+  padding-block: 3.5rem 3rem;
+  border-bottom: 1px solid var(--line);
+}
+.page-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-inline: var(--inset);
+}
+.page-head-text {
+  min-width: 0;
+}
+/* What lies behind the head: under its text, and cut off at its edges. */
+.depth-drawing {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.depth-drawing > svg {
+  display: block;
+  max-width: none;
+  /* It starts behind the header, which covers its first 48px. */
+  margin-top: -48px;
+}
+.depth-lines {
+  stroke-width: 1px;
+  opacity: 0.5;
+}
+.depth-soundings {
+  fill: var(--ink-2);
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.45;
+}
+.depth-drawing + .page-head-row {
+  position: relative;
+}
+.page-head h1 {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.page-head-lg h1 {
+  font-size: var(--text-page);
+  line-height: 1;
+  letter-spacing: var(--tracking-page);
+}
+.page-head-aside {
+  flex: none;
+}
+.page-head-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.25rem;
+}
+.eyebrow {
+  margin: 0 0 1rem;
+  color: var(--ink-2);
+}
+.eyebrow a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+.lede {
+  max-width: 36rem;
+  margin: 1rem 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-body);
+  line-height: 1.42;
+}
+/* On a phone every page title is as large as a port's name, unless it is a long one. */
+@media (max-width: 767px) {
+  .lede {
+    line-height: 1.5rem;
+  }
+  .section-heading > .lede {
+    margin-top: 10px;
+  }
+  .page-head {
+    padding-block: 2.25rem 2rem;
+  }
+  .page-head h1 {
+    font-size: var(--text-page);
+    line-height: 1.0667;
+    letter-spacing: var(--tracking-page);
+  }
+  .page-head-long h1 {
+    font-size: 2.5rem;
+    line-height: 1.1;
+  }
+}
+
+.section-heading {
+  min-width: 0;
+}
+.section-heading > :is(h2, h3, h4) {
+  margin: 0;
+}
+.heading-h1 {
+  font-size: var(--text-h1);
+  font-weight: var(--weight-display);
+  line-height: 1.02;
+  letter-spacing: var(--tracking-display);
+}
+.heading-h2 {
+  font-size: var(--text-section);
+  font-weight: var(--weight-display);
+  line-height: 1.02;
+  letter-spacing: var(--tracking-display);
+}
+.heading-h3 {
+  font-size: var(--text-h3);
+  font-weight: var(--weight-display);
+  line-height: 1.15;
+  letter-spacing: var(--tracking-display);
+}
+.heading-lead {
+  font-size: var(--figure-sm);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-display);
+}
+/* In one column a section title of a tool area is as large as any other. */
+@media (max-width: 1023px) {
+  .heading-h2,
+  .heading-h3 {
+    font-size: var(--text-section);
+    line-height: 1.125;
+  }
+}
+/* The thick mark on the rail beside a heading. It reaches back over the --inset around it. */
+.ticked {
+  position: relative;
+}
+.ticked::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--inset) - 1px);
+  width: 3px;
+  background: var(--ink);
+  opacity: 0.5;
+}
+@media (max-width: 1023px) {
+  .ticked::before {
+    display: none;
+  }
+}
+
+/* ── footer ─────────────────────────────────────────────────────────────────── */
+
+.site-footer {
+  position: relative;
+  display: grid;
+  gap: 1.75rem 0;
+  padding: 2.75rem var(--gutter) 3rem;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-ui);
+  line-height: 1.125rem;
+}
+.footer-brand {
+  display: contents;
+}
+.footer-date {
+  order: 1;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.footer-date p {
+  margin: 0;
+}
+.footer-date p + p {
+  margin-top: 0.5rem;
+}
+.footer-date strong {
+  color: var(--ink);
+  font-weight: 400;
+}
+.footer-through::before {
+  content: '';
+  display: inline-block;
+  width: 7.5px;
+  height: 7.5px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: var(--status-normal);
+}
+.footer-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 130px) minmax(0, 1fr);
+  gap: 1.75rem 1.5rem;
+}
+.footer-title {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+}
+.footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ink-2);
+}
+.footer-list li {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.footer-list a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--hover);
+}
+.footer-list a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+/* On a phone the four sections of Methods are behind the page's own link. */
+@media (max-width: 767px) {
+  .footer-methods {
+    display: none;
+  }
+  .footer-through::before {
+    display: none;
+  }
+  .footer-date {
+    font-size: var(--text-ui);
+    line-height: 1.25rem;
+  }
+  .footer-date strong {
+    font-size: var(--text-sm);
+  }
+  .footer-list {
+    font-size: var(--text-sm);
+  }
+  .footer-list a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (min-width: 768px) {
+  .site-footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    padding-block: 3.5rem;
+  }
+  .footer-brand {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding-inline: var(--inset);
+  }
+  .footer-date {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .footer-columns {
+    display: flex;
+    justify-content: space-between;
+    padding-inline: var(--inset);
+  }
+  .footer-title {
+    margin-bottom: 0.8125rem;
+  }
+  .footer-list li {
+    min-height: 26px;
+  }
+}
+/* The second quarter stays empty, so the links line up with the page's columns. */
+@media (min-width: 1024px) {
+  .site-footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .footer-columns {
+    grid-column: 3;
+  }
+}
+
+@media print {
+  .site-header nav,
+  .header-tools,
+  .skip-link,
+  .ask-form {
+    display: none;
+  }
+}
