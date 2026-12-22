@@ -65,23 +65,19 @@ describe('header', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('puts the cursor in the search field, and opens the page of the port that was typed', async () => {
+  it('finds a port, and closes the navigation when the search opens', async () => {
     const router = open('/');
-    fireEvent.click(screen.getByRole('button', { name: 'Find a port' }));
-    const field = screen.getByRole('combobox', { name: 'Port name' });
-    expect(field).toHaveFocus();
-    const search = screen.getByRole('search', { name: 'Find a port' });
-    await waitFor(() => expect(search.querySelectorAll('option').length).toBe(portsResponse.ports.length));
-    fireEvent.change(field, { target: { value: ' Port of Virginia ' } });
-    fireEvent.submit(search);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/ports/Port%20of%20Virginia'));
+    const button = screen.getByRole('button', { name: 'Menu' });
+    fireEvent.click(button);
+    const field = screen.getByRole('combobox', { name: 'Find a port' });
+    act(() => field.focus());
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.change(field, { target: { value: ' Savannah ' } });
+    await screen.findByRole('option', { name: /^Savannah/ });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ports/savannah'));
     expect(field).toHaveValue('');
-  });
-
-  it('stays on the page when nothing was typed', () => {
-    const router = open('/');
-    fireEvent.submit(screen.getByRole('search', { name: 'Find a port' }));
-    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('names the data date', async () => {

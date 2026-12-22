@@ -2,65 +2,62 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { useMeta } from '../api/queries';
 import { PAGES } from '../lib/site';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import { FindPort } from './FindPort';
 import { Icon } from './Icon';
 import { DateText } from './Num';
 import { Wordmark } from './Wordmark';
 
-type Drawer = 'menu' | 'search';
+/** Under this width the navigation opens from a button. */
+const COMPACT = '(max-width: 959px)';
 
 /**
- * Wide: name, navigation, data date, port search. Narrow: a button each opens the
- * navigation and the search, and the head of the page has the date (<PageDate>).
+ * Wide: name, navigation, data date, port search. Narrow: a button opens the navigation, the
+ * search stands before it, and the head of the page has the date (<PageDate>).
  */
 export function SiteHeader() {
   const meta = useMeta();
   const { key } = useLocation();
   // Remembering the page it was opened on closes it as soon as another one is visited.
-  const [opened, setOpened] = useState<{ drawer: Drawer; on: string } | null>(null);
-  const open = opened?.on === key ? opened.drawer : null;
-  const buttons = useRef<Partial<Record<Drawer, HTMLButtonElement | null>>>({});
-  const header = useRef<HTMLElement>(null);
-  const ids: Record<Drawer, string> = { menu: useId(), search: useId() };
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const open = openedOn === key;
+  const button = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const compact = useMediaQuery(COMPACT);
+  // One element for two places: the key keeps what was typed when the window changes.
+  const search = <FindPort key="search" onOpen={() => setOpenedOn(null)} />;
 
   useEffect(() => {
     if (!open) return;
-    if (open === 'search') header.current?.querySelector('input')?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      setOpened(null);
-      buttons.current[open]?.focus();
+      setOpenedOn(null);
+      button.current?.focus();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const toggle = (drawer: Drawer, label: string) => (
-    <button
-      type="button"
-      className="icon-button"
-      ref={(el) => {
-        buttons.current[drawer] = el;
-      }}
-      aria-expanded={open === drawer}
-      aria-controls={ids[drawer]}
-      onClick={() => setOpened(open === drawer ? null : { drawer, on: key })}
-    >
-      <Icon name={open === drawer ? 'close' : drawer} size={20} />
-      <span className="visually-hidden">{label}</span>
-    </button>
-  );
-
   return (
-    <header ref={header} className="site-header" data-band="dark" data-open={open ?? undefined}>
+    <header className="site-header" data-band="dark" data-open={open ? 'menu' : undefined}>
       <Link to="/" className="brand" aria-label="DockWise home">
         <Wordmark />
       </Link>
+      {compact ? search : null}
       <div className="header-tools">
-        {toggle('search', 'Find a port')}
-        {toggle('menu', 'Menu')}
+        <button
+          type="button"
+          className="icon-button"
+          ref={button}
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => setOpenedOn(open ? null : key)}
+        >
+          <Icon name={open ? 'close' : 'menu'} size={20} />
+          <span className="visually-hidden">Menu</span>
+        </button>
       </div>
-      <nav id={ids.menu} className="site-nav" aria-label="Main">
+      <nav id={menuId} className="site-nav" aria-label="Main">
         <ul className="nav-list">
           {PAGES.map((page) => (
             <li key={page.to}>
@@ -82,7 +79,7 @@ export function SiteHeader() {
           'Data date unknown'
         )}
       </p>
-      <FindPort id={ids.search} />
+      {compact ? null : search}
     </header>
   );
 }

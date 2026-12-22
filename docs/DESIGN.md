@@ -85,8 +85,8 @@ there is one column and no ruled lines.
 | Width | Changes |
 |---|---|
 | under 1024 px | one column, 24 px side margin, no ruled lines |
-| under 960 px | the navigation and the port search open from buttons |
-| under 768 px | larger page titles, 46 px fields, 44 px buttons |
+| under 960 px | the navigation opens from a button |
+| under 768 px | larger page titles, 46 px fields, 44 px buttons, the port search opens from a button |
 | under 390 px | 16 px side margin |
 
 ## Shared parts
@@ -119,6 +119,7 @@ there is one column and no ruled lines.
 | `.table-scroll`, `.data-table`, `.compact`, `.num-cell`, `.sticky-first`, `.is-selected` | Tables |
 | `<Loading>`, `<ErrorState>`, `<Unavailable>`, `<EmptyState>`, `<RefreshBar>`, `<Outage>` | The states, see [States](#states). `<QueryView>` picks the right one for a request |
 | `<ErrorNotice>`, `<Callout>` | A failure that did not come from a request; a note that belongs with the figures |
+| `<FindPort onOpen>` | "Find a port" in the header: a field with its list, on a phone a button with a dialog. Its parts are in `components/find/`, the matching rules in `matchPorts.ts`. It has no key of its own, because a single-key shortcut that cannot be turned off fails WCAG 2.1.4 |
 | `<Icon name size>` | Line icons. Decoration only: the words beside it say what it means |
 
 The header and the footer come from `Layout.tsx`. Their links, and the ids
@@ -154,6 +155,7 @@ None of them is red or amber. Those colours are for the status of a port.
 | `states.css` | Loading, empty, not available, failed, and the note of a word |
 | `shell.css` | Header, bands, page head, headings, footer |
 | `components.css` | Shared parts |
+| `find-port.css` | The port search of the header |
 | `charts.css`, `maps.css` | Charts and maps. `coast.css` draws the land and comes with the map component |
 | `pages/<page>.css` | What only that page uses |
 
