@@ -244,9 +244,10 @@ describe('VesselPanel', () => {
     mockApi({
       '/ports/savannah/vessels': {
         as_of_hour: '2025-03-18 23:00:00',
-        count: 4,
+        count: 5,
         port: 'Savannah',
         items: [
+          { ...ship, mmsi: 5, name: 'BACK', state: 'waiting', waited_hours: 9, p_berth_24h: null, no_estimate_reason: 'waiting again after a berth; the model covers less' },
           { ...ship, mmsi: 1, name: 'QUEUED', state: 'waiting', waited_hours: 30, p_berth_24h: 0.4 },
           { ...ship, mmsi: 2, name: 'LONG', state: 'waiting', waited_hours: 400, p_berth_24h: null, no_estimate_reason: 'waited 400 h' },
           { ...ship, mmsi: 3, name: 'LAID UP', state: 'idle', waited_hours: null, p_berth_24h: null },
@@ -258,10 +259,13 @@ describe('VesselPanel', () => {
     });
     renderPage(<VesselPanel slug="savannah" portName="Savannah" />);
     const panel = screen.getByRole('region', { name: 'Ships at the port in the last observed hour' });
-    await waitFor(() => expect(panel).toHaveTextContent('2 waiting and 1 at berth'));
+    await waitFor(() => expect(panel).toHaveTextContent('3 waiting and 1 at berth'));
     expect(panel).toHaveTextContent('1 more has been waiting for over 30 days: idle rather than queueing, and not counted.');
     expect(within(panel).getByRole('row', { name: /LAID UP/, hidden: true })).toHaveTextContent('Idle (over 30 days)');
     expect(within(panel).getByRole('row', { name: /LONG/, hidden: true })).toHaveTextContent('waited too long to judge');
+    const back = within(panel).getByRole('row', { name: /BACK/, hidden: true });
+    expect(back).toHaveTextContent('waiting again after a berth');
+    expect(back).not.toHaveTextContent('the model covers less');
   });
 
   it('still says when the archive shows no ships', async () => {

@@ -443,7 +443,7 @@ def test_ships_the_model_cannot_judge_are_counted_apart(snapshot_env):
     rewrite(snapshot_env, "vessels", pd.DataFrame(ships))
     now = service.wait_estimate("savannah")["waiting_now"]
     assert (now["ships"], now["ships_without_estimate"], now["expected_to_berth"]) == (2, 1, 0.4)
-    assert "leaves out 1 ship waiting longer than the model can judge" in offline.wait_time("Savannah").text
+    assert "leaves out 1 ship the model cannot judge" in offline.wait_time("Savannah").text
     items = {v["mmsi"]: v for v in service.vessels(port="savannah")["items"]}
     assert items[2]["no_estimate_reason"] == "waited 400 h" and items[3]["state"] == "idle"
     assert items[366000001]["no_estimate_reason"] is None

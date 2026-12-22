@@ -222,16 +222,47 @@ def test_the_gate_resamples_blocks_of_consecutive_start_days(monkeypatch):
     assert seen == [(rw.BOOT_BLOCK_DAYS, "M")] and rw.BOOT_BLOCK_DAYS == 28
 
 
-def test_snapshot_attaches_the_estimate_to_waiting_ships_only(monkeypatch):
+def test_snapshot_attaches_the_estimate_to_waiting_ships_only(monkeypatch, tmp_path):
     from datetime import date
 
+    from dockwise.labels import episodes
     from dockwise.serving import snapshot
 
     latest = pd.DataFrame({"mmsi": [1, 2], "waited_hours": [30.0, 5.0], "p_berth_24h": [0.4, 0.9],
                            "hours_to_even": [36.0, 6.0]})
     monkeypatch.setattr(rw, "latest_for", lambda as_of: latest)
-    snap = pd.DataFrame({"mmsi": [1, 2, 3], "state": ["waiting", "berth", "waiting"]})
+    monkeypatch.setattr(snapshot, "_model_cards", lambda: {rw.NAME: {"data": {"modelled_ports": ["P"]}}})
+    monkeypatch.setattr(episodes, "EPISODES_FILE", tmp_path / "episodes.parquet")
+    back = [episode(3, "berth", "2024-05-30 00:00", 24, "P"), episode(3, "waiting", "2024-05-31 14:00", 10, "P")]
+    pd.DataFrame(back).to_parquet(episodes.EPISODES_FILE, index=False)
+    snap = pd.DataFrame({"mmsi": [1, 2, 3], "state": ["waiting", "berth", "waiting"],
+                         "hour": pd.Timestamp("2024-05-31 23:00")})
     out = snapshot._with_remaining_wait(snap, date(2024, 5, 31)).set_index("mmsi")
     assert out.loc[1, "p_berth_24h"] == 0.4
     assert np.isnan(out.loc[2, "p_berth_24h"])  # at berth: no remaining wait
-    assert np.isnan(out.loc[3, "waited_hours"])  # waiting but not in the model's output
+    # waiting but not in the model's output: how long, and why there is no chance
+    assert out.loc[3, "waited_hours"] == 10.0 and np.isnan(out.loc[3, "p_berth_24h"])
+    assert out.loc[3, "no_estimate_reason"].startswith("waiting again after a berth")
+
+
+def test_waiting_ships_the_model_leaves_out_get_a_length_and_a_reason():
+    end = pd.Timestamp("2025-07-01")
+
+    def spell(mmsi, state, port, hours_ago, until=0, left=False):
+        start = end - pd.Timedelta(hours=hours_ago)
+        stop = end - pd.Timedelta(hours=until)
+        return {"mmsi": mmsi, "state": state, "port": port, "port_final": port, "start": start, "end": stop,
+                "hours": hours_ago - until, "wait_hours_before": 0.0, "vessel_class": "cargo", "length_m": 250,
+                "large": True, "left_censored": left, "right_censored": until == 0}
+
+    ep = pd.DataFrame([
+        spell(1, "berth", "P", 60, 20), spell(1, "waiting", "P", 20),  # back at anchor after a berth
+        spell(2, "waiting", "Q", 30),                                  # a port outside the training panel
+        spell(3, "waiting", "P", 500, left=True),                      # there when its record began
+        spell(4, "waiting", "P", 40),                                  # not asked about
+    ])
+    out = rw.waiting_without_estimate(ep, {1, 2, 3}, {"P"}, end).set_index("mmsi")
+    assert out["waited_hours"].to_dict() == {1: 20.0, 2: 30.0, 3: 500.0}
+    assert out.loc[1, "no_estimate_reason"].startswith("waiting again after a berth;")
+    assert out.loc[2, "no_estimate_reason"].startswith("port not modelled;")
+    assert out.loc[3, "no_estimate_reason"].startswith("start of wait not known;")

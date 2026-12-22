@@ -233,7 +233,7 @@ export type VesselClass = 'cargo' | 'tanker';
 /** Ships of the class waiting at the port in the last observed hour, with the remaining-wait estimate. */
 export interface WaitingNow {
   ships: number;
-  /** Waiting longer than the model can judge; left out of the expected figures. */
+  /** Waiting too long for the model to judge, or again after a berth; left out of the expected figures. */
   ships_without_estimate: number;
   median_hours_waited: number | null;
   /** Of those ships, how many are expected to reach a berth within `horizon_hours`. */
@@ -293,7 +293,7 @@ export interface Vessel {
   p_berth_24h?: number | null;
   /** Hours until that chance passes one half; null if not within 14 days. */
   hours_to_even?: number | null;
-  /** Why some chances are missing for a waiting ship (it has waited longer than the model can judge). */
+  /** Why some chances are missing for a waiting ship (too long already, again after a berth, or a port not modelled). */
   no_estimate_reason?: string | null;
 }
 

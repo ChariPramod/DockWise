@@ -487,6 +487,30 @@ def describe_waiting(model: HazardModel | LifeTable, state: pd.DataFrame) -> pd.
     return out
 
 
+def waiting_without_estimate(ep: pd.DataFrame, mmsi: set[int], modelled_ports: set[str],
+                             data_end: pd.Timestamp) -> pd.DataFrame:
+    """For ships waiting at `data_end` that `describe_waiting` leaves out: how long, and why no chance.
+
+    The model describes the wait before the first berth of a call at a port it was
+    trained on. A ship waiting again after a berth, or at another port, is still
+    waiting, so it is reported with the length of its present wait and a reason.
+    """
+    ep = attributed(ep[ep["mmsi"].isin(mmsi)])
+    calls = wait_time.build_calls(ep).sort_values(["mmsi", "arrival"]).drop_duplicates("mmsi", keep="last")
+    berthed, port = calls.set_index("mmsi")["berthed"], calls.set_index("mmsi")["port"]
+    now = ep[(ep["state"] == "waiting") & (ep["start"] < data_end) & (ep["end"] >= data_end)]
+    now = now.drop_duplicates("mmsi", keep="last")
+    def reason(ship: int) -> str:
+        if port.get(ship) not in modelled_ports:
+            return "port not modelled; the model was not trained on waits at this port"
+        if berthed.get(ship, False):
+            return "waiting again after a berth; the model covers only the wait before the first berth of a visit"
+        return "start of wait not known; the ship was already there when its record began"
+    return pd.DataFrame({"mmsi": now["mmsi"].to_numpy(),
+                         "waited_hours": ((data_end - now["start"]) / pd.Timedelta(hours=1)).to_numpy(float),
+                         "no_estimate_reason": [reason(m) for m in now["mmsi"]]})
+
+
 def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boot: int = 300) -> Path:
     panel = common.daily_panel() if panel is None else panel
     w, rows, ctx = prepare(panel, ep)

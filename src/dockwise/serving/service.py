@@ -347,7 +347,7 @@ def _waiting_now(s: snap.Snapshot, key: str, vessel_class: str) -> dict | None:
     """Ships of the class waiting at the port in the last observed hour, with the remaining-wait
     estimate: how long they have waited, and how many are expected to reach a berth within a day.
     The expectation covers the ships the model can judge; `ships_without_estimate` have waited
-    longer than the waits it learned from."""
+    longer than the waits it learned from, or are waiting again after a berth."""
     v = s.vessels
     if v.empty or "p_berth_24h" not in v.columns:
         return None

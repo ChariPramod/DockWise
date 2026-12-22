@@ -13,7 +13,9 @@ import { formatHourUtc, formatHours, formatLength, formatProbability } from '../
 function noEstimate(v: Vessel): string | undefined {
   if (v.state === 'berth') return 'at berth';
   if (v.state === 'idle') return 'idle';
-  return v.no_estimate_reason ? 'waited too long to judge' : undefined;
+  if (!v.no_estimate_reason) return undefined;
+  // the API gives a short reason, then the detail after a semicolon
+  return v.no_estimate_reason.startsWith('waited ') ? 'waited too long to judge' : v.no_estimate_reason.split(';')[0];
 }
 
 function VesselTable({ data }: { data: VesselsResponse }) {

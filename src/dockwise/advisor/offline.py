@@ -196,8 +196,8 @@ def _waiting_now(r: dict) -> str:
             f"are expected to reach a berth within {now['horizon_hours']} hours.")
     left_out = now.get("ships_without_estimate")
     if left_out:
-        text += (f" That leaves out {left_out} {'ship' if left_out == 1 else 'ships'} waiting longer than the "
-                 "model can judge.")
+        text += (f" That leaves out {left_out} {'ship' if left_out == 1 else 'ships'} the model cannot judge: "
+                 "waiting too long already, or waiting again after a berth.")
     return text
 
 

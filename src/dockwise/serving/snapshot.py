@@ -6,7 +6,7 @@
         manifest.json      data date, build time, sources, model versions, row counts
         ports.parquet      registry + monitored flag + normal levels + current status
         queue.parquet      port-day queue metrics (every built day up to as_of)
-        forecasts.parquet  latest queue forecast per monitored port and horizon
+        forecasts.parquet  latest queue forecast per modelled port and horizon
         wait_grid.parquet  waiting-time estimates by port, vessel class and length
         anomalies.parquet  flagged port-days
         vessels.parquet    ships waiting, idle or at berth in the last observed hour,
@@ -173,8 +173,10 @@ REMAINING_WAIT_COLUMNS = ("waited_hours", "p_berth_24h", "hours_to_even", "no_es
 
 
 def _with_remaining_wait(snap: pd.DataFrame, as_of: date) -> pd.DataFrame:
-    """Add how long each waiting ship has waited and its chance of a berth within a day,
-    when the remaining-wait model describes this data date."""
+    """Add how long each waiting ship has waited and its chance of a berth within a day, when the
+    remaining-wait model describes this data date. A waiting ship the model leaves out gets the
+    length of its wait and the reason it has no chance, never blanks."""
+    from dockwise.labels import episodes
     from dockwise.models import remaining_wait
 
     latest = remaining_wait.latest_for(as_of)
@@ -182,7 +184,16 @@ def _with_remaining_wait(snap: pd.DataFrame, as_of: date) -> pd.DataFrame:
         return snap
     est = latest.reindex(columns=["mmsi", *REMAINING_WAIT_COLUMNS]).drop_duplicates("mmsi")
     out = snap.merge(est, on="mmsi", how="left")
+    out["no_estimate_reason"] = out["no_estimate_reason"].astype(object)
     out.loc[out["state"] != "waiting", list(REMAINING_WAIT_COLUMNS)] = None
+    left_out = (out["state"] == "waiting") & out["waited_hours"].isna()
+    if left_out.any() and episodes.EPISODES_FILE.exists():
+        modelled = set(((_model_cards().get(remaining_wait.NAME) or {}).get("data") or {}).get("modelled_ports") or [])
+        rest = remaining_wait.waiting_without_estimate(
+            pd.read_parquet(episodes.EPISODES_FILE), set(out.loc[left_out, "mmsi"]), modelled,
+            pd.Timestamp(out["hour"].max()) + pd.Timedelta(hours=1)).set_index("mmsi")
+        for col in ("waited_hours", "no_estimate_reason"):
+            out.loc[left_out, col] = out.loc[left_out, "mmsi"].map(rest[col])
     return out
 
 

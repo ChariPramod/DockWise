@@ -108,7 +108,8 @@ ENTRIES: tuple[Entry, ...] = (
           "its class were waiting before it, the port's recent queue and berth activity, the ship's class and "
           "length, and the time of day and week. It is checked against each port's own record of past waits. "
           "A ship is listed under the port its anchorage belongs to; its wait ends when it berths, at that "
-          "port or a neighbouring one.",
+          "port or a neighbouring one. The model covers the wait before the first berth of a visit, for its "
+          "first 14 days; other waiting ships are listed without a chance, and the list says why.",
           "docs/experiments/EXP-08-remaining-wait.md"),
     Entry("anomaly_method", "How unusual events are flagged", "anomaly surge alert unusual detection flag "
           "strike closure disruption threshold percentile",
@@ -146,11 +147,12 @@ ENTRIES: tuple[Entry, ...] = (
           "type tag register",
           "Ships are split by their AIS type: 70-79 cargo (container ships, bulk carriers, general cargo, car "
           "carriers) and 80-89 tankers. Vessels known to be shorter than 100 metres, mostly offshore supply "
-          "and harbour craft that report the same types, are left out. AIS does not say which cargo ships carry containers, so a register "
-          "tags them from where they berth: a dock is a container dock when ships named for container lines "
-          "spend at least 20% of its cargo berth hours there, and a ship is a container ship when at least "
-          "half of its berth hours next to a dock are at container docks. 'Large cargo' (at least 200 "
-          "metres) is the older, cruder proxy.",
+          "and harbour craft that report the same types, are left out. AIS does not say which cargo ships "
+          "carry containers, so a register tags them from where they berth: a dock is a container dock when "
+          "ships named for container lines account for a large enough share of its cargo berth hours, and a "
+          "ship is a container ship when enough of its berth hours next to a dock are at container docks. "
+          "Both shares are set each time the register is built, on ships whose names give their type. "
+          "'Large cargo' (at least 200 metres) is the older, cruder proxy.",
           "docs/experiments/EXP-01-label-validation.md"),
 )
 
