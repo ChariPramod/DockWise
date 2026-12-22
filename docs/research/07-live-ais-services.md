@@ -4,7 +4,7 @@
 
 ## Executive summary
 
-1. **The owner's list of 15 services is mostly a list of places to send AIS data to.** Only seven give data back through an API that can list the ships around a port. Three of those are free with terms that allow public counts: AISHub and AIS-catcher, both only for people who run a receiver, and Open Waters, which is about to lose most of its US coverage.
+1. **The list of 15 services under review is mostly a list of places to send AIS data to.** Only seven give data back through an API that can list the ships around a port. Three of those are free with terms that allow public counts: AISHub and AIS-catcher, both only for people who run a receiver, and Open Waters, which is about to lose most of its US coverage.
 2. **AISHub is the best source left,** free, with the widest US coverage measured here, and with terms that allow public counts. It needs a receiver of our own that hears at least 10 ships.
 3. **Open Waters AIS, which the plan named as the replacement for aisstream.io, is no longer enough by itself.** On 17 December it announced that it loses both AISHub and aisstream.io on 1 January 2027.
 4. **Measured on 22 December:** Open Waters heard 537 large cargo ships and tankers around the 76 monitored ports. Volunteer receivers and government feeds were seen as the source for 106 of them (20%), and reach at least half of NOAA's usual level at 11 of the 76 ports.
@@ -100,7 +100,7 @@ NOAA's average hour has 738 such ships.
 | **C. Pay** VesselFinder or Kpler | from hundreds of euros a month | Wide coverage without hardware | Over budget; needs written permission for public counts |
 | **D. No live feed** | $0 | What v3 has now: measured queues from NOAA's archive, 3 to 5 months behind | Complete and checked against official counts, but not today's queue |
 
-**Recommendation.** Route A if someone the owner knows (a marina, a university, a friend) can host a receiver that hears 10 or more ships, with D and a clear date label until it works. Without a site, D plus B's live counts, shown only at the ports it covers and labelled as such.
+**Recommendation.** Route A if someone near a busy port (a contributor, a marina, a university) can host a receiver that hears 10 or more ships, with D and a clear date label until it works. Without a site, D plus B's live counts, shown only at the ports it covers and labelled as such.
 
 Receiver prices: Raspberry Pi Zero 2 W $15, and an RTL-SDR V4L radio at $37.95, or $47.95 with a small antenna. A ready-made receiver board (dAISy HAT) is $79.
 

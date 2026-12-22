@@ -1,3 +1,8 @@
+> **Earlier version, kept for comparison.** This is the capstone project (v2) that
+> DockWise v3 replaces. It is not maintained or deployed. Its forecasts are compared
+> with simple rules in [EXP-02](../docs/experiments/EXP-02-v2-vs-baselines.md). Start at
+> the [main README](../README.md).
+
 # DockWise AI: Multi-Agent Port Congestion Prediction System
 
 > **Full technical report:** [REPORT.md](REPORT.md)
@@ -34,7 +39,7 @@ Three specialized agents (Weather, Congestion, Vessel) run in parallel via **Lan
 
 ## Demo
 
-**Live:** https://dockwise-frontend-322700197744.us-central1.run.app
+**Live:** (offline)
 
 **Run locally:**
 ```bash
@@ -61,9 +66,9 @@ Open http://localhost:3000, first load takes ~1 min while V2 scores are computed
 
 | Service | URL |
 |---------|-----|
-| **Frontend** | https://dockwise-frontend-322700197744.us-central1.run.app |
-| **Main Backend** | https://dockwise-backend-322700197744.us-central1.run.app |
-| **AIS Backend** | https://capstoneproject-322700197744.us-central1.run.app |
+| **Frontend** | (offline) |
+| **Main Backend** | (offline) |
+| **AIS Backend** | (offline) |
 
 ---
 

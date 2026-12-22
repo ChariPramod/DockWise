@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Set up DockWise on your machine
+    url: https://github.com/ChariPramod/DockWise/blob/main/CONTRIBUTING.md
+    about: Setup, data downloads and the checks to run.

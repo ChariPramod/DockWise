@@ -1,0 +1,28 @@
+name: Propose an experiment
+description: A model, a feature or a rule you think does better.
+labels: ["research", "needs triage"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: The question, in one sentence
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: What must it beat?
+      description: The simple rule or model it is compared with, and the score.
+    validations:
+      required: true
+  - type: textarea
+    id: split
+    attributes:
+      label: Which data chooses the settings, and which gives the final score?
+      description: See "Rules for models and measurements" in CONTRIBUTING.md.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why do you expect it to work?

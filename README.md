@@ -1,4 +1,4 @@
-# DockWise v3: US port queue monitor
+# DockWise: US port queue monitor
 
 DockWise measures how many cargo ships and tankers are waiting for a berth at
 each US seaport, how long they wait, and where that is heading. It works from
@@ -7,7 +7,7 @@ anchorage areas and USACE dock locations for geography, IMF PortWatch for the
 port list and disruption records, and the US DOT BTS count of container ships
 awaiting a berth as an independent check.
 
-This is the v3 rebuild of the DockWise capstone project. v2 forecast daily port
+This is version 3, a rebuild of a capstone project. v2 forecast daily port
 *calls* and scored ports against that forecast. An audit found that its models
 did no better than a simple weekday rule and that its tier accuracy matched
 answering "MEDIUM" every time
@@ -60,15 +60,30 @@ data/              local data lake, git-ignored, rebuilt from public sources
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer; the
-frontend needs Node 22.12 or newer.
+Requires [uv](https://docs.astral.sh/uv/) (it installs Python for you) and, for the
+web app, Node 22.12 or newer. No account or key is needed.
 
 ```bash
+git clone https://github.com/ChariPramod/DockWise.git && cd DockWise
 uv sync                                    # create .venv with the locked dependencies
-uv run pytest -q                           # unit tests, offline
+uv run dockwise demo                       # a ready-made snapshot, about 2 MB
+uv run dockwise serve api                  # http://127.0.0.1:8000/docs
+cd frontend && npm ci && npm run dev       # in a second terminal: http://localhost:5173
+```
+
+`uv run dockwise advisor ask "How many ships are waiting at Savannah?"` asks the
+advisor from the terminal, and `uv run pytest -q` runs the tests, offline.
+
+To work on the models, `uv run dockwise data-pack` installs the label tables they
+train on (about 12 MB), and `uv run dockwise models compare` checks your scores
+against the published ones. [CONTRIBUTING.md](CONTRIBUTING.md) explains both.
+
+## Build it from the sources
+
+```bash
 uv run dockwise --help                     # every pipeline step is a CLI command
 
-# a small build: one month of AIS
+# a small build: one month of AIS, about 8 GB downloaded
 uv run dockwise ingest portwatch --full    # IMF PortWatch daily port calls
 uv run dockwise ingest geofences           # NOAA anchorages, USACE docks
 uv run dockwise ingest neighbour-ports     # ports of Canada, Mexico and the Caribbean
@@ -77,12 +92,7 @@ uv run dockwise ingest bts                 # BTS freight indicators
 uv run dockwise ingest noaa-ais 2025-01-01 2025-01-31 --workers 4
 uv run dockwise labels build 2025-01-01 2025-01-31
 uv run dockwise labels validate            # agreement with the BTS series
-
-# serve it
 uv run dockwise serve publish --as-of 2025-01-31
-uv run dockwise serve api                  # http://127.0.0.1:8000/docs
-uv run dockwise advisor ask "How many ships are waiting at Savannah?"
-cd frontend && npm install && npm run dev  # http://localhost:5173
 ```
 
 The models need a long history: they are trained and gated with
@@ -117,15 +127,34 @@ The frontend's options, including the API's CORS setting
 
 ## Status
 
-Work in progress on the `v3` branch, local only. Nothing has been pushed,
-deployed or made public. There is no live AIS feed yet: the
-free sources thin out on 1 January 2027, and the options are compared in
-[docs/research/07](docs/research/07-live-ais-services.md). There is no rate limit
-or spend cap on the API, which must exist before it is public or a language
-model is configured. The decisions waiting on the owner are listed in
-[docs/PLAN.md, section 12](docs/PLAN.md#12-what-i-need-from-you).
+In development, and open to contributions. It runs on your own machine: there is
+no public website yet. Two things are missing before there can be one:
+
+* **A live ship feed.** NOAA's archive is 3 to 5 months behind. The free live
+  sources thin out on 1 January 2027, and the best one left needs a receiver near
+  a busy port ([the options](docs/research/07-live-ais-services.md)). If you live
+  near one, you can help.
+* **A rate limit and a spending cap** on the API.
+
+Open decisions are in [docs/PLAN.md, section 12](docs/PLAN.md#12-open-decisions).
+
+## Contributing
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[good first issues](https://github.com/ChariPramod/DockWise/labels/good%20first%20issue).
+Maintained by [@ChariPramod](https://github.com/ChariPramod).
+
+## Credits
+
+DockWise began as a capstone project by
+[Darsini Lakshmiah](https://github.com/DarsiniLakshmiahGWU),
+[Jasreen06](https://github.com/Jasreen06) and
+[Pramod Krishnachari](https://github.com/ChariPramod). Their version (v2) is in
+[`legacy/`](legacy/), with its history, and comes from
+[Jasreen06/CapstoneProject](https://github.com/Jasreen06/CapstoneProject).
 
 ## Licence
 
-MIT; see [LICENSE](LICENSE). The data sources keep their own terms, listed in
-[docs/PLAN.md, section 6](docs/PLAN.md#6-data-sources).
+The code is under the MIT licence; see [LICENSE](LICENSE). The data keeps the terms
+of its sources, and some of it is for non-commercial use only; see
+[DATA_LICENSES.md](DATA_LICENSES.md).

@@ -422,7 +422,7 @@ class Snapshot:
 
 def current_path() -> Path:
     if not CURRENT_FILE.exists():
-        raise FileNotFoundError("no serving snapshot yet: run `dockwise serve publish`")
+        raise FileNotFoundError("no serving snapshot yet: run `dockwise demo` for a ready-made one, or `dockwise serve publish`")
     return SERVING_DIR / json.loads(CURRENT_FILE.read_text())["path"]
 
 

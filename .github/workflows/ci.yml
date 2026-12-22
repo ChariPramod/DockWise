@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, v3, "v3-**"]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   python:
-    name: Lint and test (v3 package)
+    name: Python lint and test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

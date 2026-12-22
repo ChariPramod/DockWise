@@ -1,0 +1,24 @@
+# Data sources and their terms
+
+The MIT licence in [LICENSE](LICENSE) covers the code and documents of this
+project. It does not cover the data, which keeps the terms of its source.
+
+| Data | Source | Terms |
+|---|---|---|
+| Ship positions, names and sizes; everything counted from them (queues, waits, berth calls) | NOAA Office for Coastal Management and US Coast Guard, [MarineCadastre AIS](https://hub.marinecadastre.gov/pages/vesseltraffic) | US government work, free to reuse. Please credit the source |
+| Anchorage areas | NOAA charts | US government work |
+| Docks | US Army Corps of Engineers | US government work |
+| Container ships awaiting a berth or anchored | US DOT Bureau of Transportation Statistics, [Freight Indicators](https://data.bts.gov/d/y5ut-ibwt) | US government work |
+| Port names, ids and coordinates; names of some disruption events; daily port calls (only if you download them yourself) | [IMF PortWatch](https://portwatch.imf.org/) | [IMF terms](https://www.imf.org/en/about/copyright-and-terms): reuse with credit for non-commercial purposes. Commercial reuse needs the IMF's permission, and these terms pass on to whoever receives the data |
+| Country outlines | [Natural Earth](https://www.naturalearthdata.com/) | public domain |
+| Disruption events in `src/dockwise/models/data/port_disruptions.json` | compiled for this project from public notices; each entry cites its source | MIT, like the code |
+| Ship counts in `docs/research/data/` | counted from [Open Waters AIS](https://openwaters.io/ais/) and its sources, including [AISHub contributors](https://www.aishub.net/) | counts only; credit both |
+| Map tiles shown by the frontend | [CARTO](https://carto.com/attributions), from [OpenStreetMap](https://www.openstreetmap.org/copyright) | credited on the map; CARTO's own terms apply to the tile service |
+
+The downloads made by `dockwise demo` and `dockwise data-pack` hold data from
+the first four rows, and PortWatch's port names, ids and coordinates. So the
+downloads as a whole are for non-commercial use unless you replace the
+PortWatch fields.
+
+None of this is legal advice. If you find a source described wrongly, please
+open an issue.

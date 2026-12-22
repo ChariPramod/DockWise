@@ -43,6 +43,50 @@ def _parse_day(value: str) -> date:
     return datetime.strptime(value, "%Y-%m-%d").date()
 
 
+# ── ready-made data ───────────────────────────────────────────────────────────
+
+SOURCE_HELP = "A folder or base URL to read the archive from, instead of the GitHub release."
+
+
+@app.command("demo")
+def demo(
+    force: bool = typer.Option(False, help="Serve the demo even if you have a snapshot of your own."),
+    source: str = typer.Option(None, help=SOURCE_HELP),
+) -> None:
+    """Install a ready-made snapshot (about 2 MB), so the API and frontend run without a build."""
+    from dockwise import downloads
+
+    try:
+        path = downloads.install_demo(source, force=force)
+    except (downloads.DownloadError, downloads.ExistingDataError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"{path} is installed. Next: `dockwise serve api`, then `npm run dev` in frontend/.")
+
+
+@app.command("data-pack")
+def data_pack(
+    force: bool = typer.Option(False, help="Overwrite label tables that are already there."),
+    source: str = typer.Option(None, help=SOURCE_HELP),
+) -> None:
+    """Install the label tables (about 12 MB) and fetch PortWatch's port list, to work on models."""
+    from dockwise import downloads
+    from dockwise.ingest import portwatch
+
+    try:
+        written = downloads.install_data_pack(source, force=force)
+    except (downloads.DownloadError, downloads.ExistingDataError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    for path in written:
+        typer.echo(path)
+    if not portwatch.PORTS_DB_FILE.exists() or force:
+        typer.echo(portwatch.pull_ports_database())
+    if not portwatch.DISRUPTIONS_FILE.exists() or force:
+        typer.echo(portwatch.pull_disruptions())
+    typer.echo("Next: `dockwise models run`, then `dockwise models compare`.")
+
+
 # ── ingest ────────────────────────────────────────────────────────────────────
 
 
@@ -251,6 +295,27 @@ def models_run(
             path = anomaly.run(panel)
         card = common.read_card(path.parent.name)
         typer.echo(f"{step}: {path}\n  {card.get('summary', '')}")
+
+
+@models_app.command("compare")
+def models_compare(
+    rows: int = typer.Option(15, help="Differences listed per model."),
+) -> None:
+    """List where your model run differs from the published one (needs `dockwise data-pack`)."""
+    from dockwise.models import common, compare
+
+    try:
+        results = compare.compare(common.MODELS_DIR)
+    except FileNotFoundError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    for name, diff in results.items():
+        if diff is None:
+            typer.echo(f"{name}: not run yet")
+        elif diff.empty:
+            typer.echo(f"{name}: same as the reference")
+        else:
+            typer.echo(f"{name}: {len(diff)} numbers differ\n{common.md_table(diff.head(rows), digits=4)}")
 
 
 # ── serve ─────────────────────────────────────────────────────────────────────

@@ -416,7 +416,7 @@ one part, and the fix is to answer each part.
   code needs a third blind set.
 * **The language-model route.** No model provider was called; the model loop is
   tested against recorded responses only. Measuring it needs an API key and a
-  spending decision by the owner. The same test sets and checks apply, plus a
+  spending decision by the maintainer. The same test sets and checks apply, plus a
   key-fact check per answer (report 04 suggests release thresholds of 100%
   verified numbers, at least 95% correct tool choice and refusals, and at least
   90% key facts).

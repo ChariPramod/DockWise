@@ -18,6 +18,8 @@ __pycache__/
 *.pkl
 *.h5
 model_comparison_results.json
+# archives for a data release (docs/RELEASING.md)
+/release/
 
 # Frontend build output (frontend/ and legacy/frontend/)
 node_modules/

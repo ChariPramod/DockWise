@@ -28,7 +28,7 @@ PREFIX = "/api/v3"
 DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
 # What a client is told when no snapshot can be read. The cause, with its file path, goes to the
 # log only: paths describe the server, not the data.
-NO_SNAPSHOT_DETAIL = "no serving snapshot is available: publish one with `dockwise serve publish`"
+NO_SNAPSHOT_DETAIL = "no serving snapshot is available: install the demo with `dockwise demo`, or publish one with `dockwise serve publish`"
 
 
 class ChatRequest(BaseModel):

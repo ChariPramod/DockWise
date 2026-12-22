@@ -1,9 +1,7 @@
 # DockWise v3: audit, evidence and plan
 
-Written 10 December 2026 and brought up to date on 22 December 2026. The work is
-on the `v3` branch of a local repository with no remote. It is committed, but
-nothing has been pushed, deployed or made public, and nothing will be until
-the owner approves it (section 12).
+Written 10 December 2026 and brought up to date on 22 December 2026, when the
+project was opened to contributors. Nothing is deployed yet (section 12).
 
 Sections 2 to 4 are the audit of v2 as written on 10 December. Sections 5 to 11
 describe v3 as it is now. Where a measurement changed the plan, the section
@@ -77,8 +75,8 @@ be re-checked before money is committed.
   advisor that answers from tool calls and checks every number it writes
   ([EXP-07](experiments/EXP-07-nlp.md)). It runs on a laptop; no language
   model is called unless one is configured.
-* **Waiting on the owner:** the live-feed account, the cloud, approval to push
-  and publish, and whether to pay for a language model (section 12).
+* **Still to decide:** the live feed, the hosting, and whether to pay for a
+  language model (section 12).
 
 **The December 2026 review.** Independent reviewers audited v3 and found defects
 in the labels, the models, the advisor's checks and the disruption table. Those
@@ -148,7 +146,7 @@ Fixed on this branch:
 | `api.py` weekly model comparison | `run_comparison(top_n=5)` omitted a required argument, so the weekly job failed every run | Passes the argument |
 | `api.py` `/api/chat` | Read `row["date"]` where the column is `ds`, inside a bare `except`; the advisor never received a forecast | Reads `ds`, logs failures |
 | `ais_consumer.py` | Stream URL hardcoded to a service that is shutting down | URL and key are configuration (`AIS_WSS_URL`, `AIS_API_KEY`) |
-| `daily_pipeline.yml` | A teammate's personal email address hardcoded in a public repo | Moved to a secret (`NOTIFY_EMAIL_TO`) |
+| `daily_pipeline.yml` | A personal email address hardcoded in a public repo | Moved to a secret (`NOTIFY_EMAIL_TO`) |
 
 Found and not yet fixed (they go away with the v3 API and frontend, section 10):
 
@@ -611,7 +609,7 @@ The plan said "keep Groq". With the number check in place, grounding no longer
 depends on the provider, so the choice is about cost, terms and quality.
 No provider has been called live in this work; the provider loops are tested
 against recorded responses. A live run against the gates in research note 04
-needs a key and a spending limit from the owner.
+needs a key and a spending limit from the maintainer.
 
 ---
 
@@ -858,7 +856,7 @@ Done unless marked otherwise.
 - [x] Port registry
 - [x] Eight defects fixed in the existing app (section 3.3)
 
-**Phase 1. Label history (done) and live feed (waiting on the owner)**
+**Phase 1. Label history (done) and live feed (open)**
 
 - [x] NOAA backfill for 1 January 2024 to 30 September 2026: about 260 GB
       downloaded, 14 GB kept
@@ -921,7 +919,7 @@ Done unless marked otherwise.
       present), comparison, flagged days, advisor, methods
 - [ ] Live map (needs the live feed)
 
-**Phase 5. Operations (waiting on the owner)**
+**Phase 5. Operations (waits for the hosting decision)**
 
 - [ ] Infrastructure as code; scheduler and jobs; VM for the collector
 - [ ] Dead-man's switches, Sentry, budget alerts, runbook
@@ -940,18 +938,17 @@ Done unless marked otherwise.
 
 ---
 
-## 12. What I need from you
+## 12. Open decisions
 
-| Decision | My recommendation |
-|---|---|
-| **Live ship feed.** Sign-ups are in your name, so I cannot do them | Options, in [research note 07](research/07-live-ais-services.md): **(a)** put a receiver ($53-63 plus power, card and cable) where it hears a busy port, which opens AISHub, AIS-catcher and Open Waters' contributor tier; **(b)** use Open Waters' free token alone and show only the ports it still covers after 1 January; **(c)** pay for a commercial feed; **(d)** stay on NOAA's archive, 3 to 5 months behind. I would take (a) if a site exists, and (d) with a clear date label until then |
-| **Cloud** | Google Cloud Run ($0 for the site, about $0-9 a month with a live collector), a static site only ($0, no live advisor), one small server (Lightsail $12, or Hetzner about €18), Fly.io (about $7-11), or stay local. I would take Cloud Run (section 7) |
-| **Push and publish** | Everything is committed on the local `v3` branch, with no remote. Options: a private GitHub repository first, a branch and pull request on your fork, a new public repository, or no push yet. I would start private. Nothing goes on a cloud service before you approve it |
-| **Language model** | The advisor works without one. Options: keep the template answers ($0, tested), a local model through Ollama ($0, needs a machine running), a small hosted model (about $1-2 per 1,000 questions), or a large one ($16-32). I would keep the templates for launch. If you choose a hosted model, set a monthly limit, and I will add the rate limit and spend cap first, then run the advisor's test set against it |
-| **Telling the team** | The fixes in section 3.3 and the aisstream deadline affect the upstream repo too. A pull request upstream for those is worth sending soon |
-| **Scope** | The 76 monitored ports have at least one large ship present on an average day. Options: 94 or 83 ports with a lower bar, 45 or 22 with a higher one, or port complexes that share an anchorage (section 5.4). I would keep 76 |
-| **Unusual days** | The served rule is a 95th-percentile threshold on ships waiting. Options, with their recall and alert rates, are in [EXP-05](experiments/EXP-05-anomalies.md#other-rules-that-could-be-served) |
-| **Downloaded data** | The 14 GB kept under `data/` can be rebuilt from public sources (about 260 GB of downloads). Keep it locally, or move it to object storage once a cloud is chosen |
+The maintainer decides these. Views are welcome in the matching issues.
+
+| Decision | Options | Leaning |
+|---|---|---|
+| **Live ship feed** ([research note 07](research/07-live-ais-services.md)) | a receiver ($53-63 plus power, card and cable) hosted by a contributor near a busy port, which opens AISHub, AIS-catcher and Open Waters' contributor tier; Open Waters' free token alone, for the few ports it still covers after 1 January 2027; a commercial feed; or NOAA's archive only, 3 to 5 months behind | The maintainer has no site for a receiver, so: the archive with a clear date label, and a call for hosts |
+| **Hosting** (section 7) | Google Cloud Run ($0 for the site, about $0-9 a month with a live collector); a static site only ($0, no live advisor); one small server (Lightsail $12, or Hetzner about €18); Fly.io (about $7-11); or local only | Cloud Run. Nothing is deployed yet |
+| **Language model** | template answers ($0, tested); a local model through Ollama ($0, needs a machine running); a small hosted model (about $1-2 per 1,000 questions); a large one ($16-32) | Templates for launch. A hosted model needs the rate limit and spend cap first, then a run of the advisor's test set |
+| **Ports covered** (section 5.4) | 94 or 83 ports with a lower bar, the present 76, 45 or 22 with a higher one, or port complexes that share an anchorage | 76 |
+| **Unusual days** ([EXP-05](experiments/EXP-05-anomalies.md#other-rules-that-could-be-served)) | the threshold on ships waiting (served), the detectors, either, or both | the threshold |
 
 ---
 
@@ -959,7 +956,7 @@ Done unless marked otherwise.
 
 ```bash
 uv sync                                   # Python 3.11+, creates .venv
-uv run pytest -q                          # 188 tests, offline, on synthetic data
+uv run pytest -q                          # offline, on synthetic data
 uv run ruff check src tests
 uv run dockwise ingest portwatch --full   # 341,610 rows on 10 December 2026, about 10 s
 uv run dockwise ingest geofences          # docks and anchorages

@@ -1,0 +1,11 @@
+name: Question or setup problem
+description: You are stuck, or something isn't clear.
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: For a setup problem, paste the command and its full output.
+    validations:
+      required: true

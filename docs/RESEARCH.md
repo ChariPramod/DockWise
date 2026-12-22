@@ -14,7 +14,7 @@ to `src/dockwise/` unless they start with `frontend/`, `tests/`, `legacy/`,
 
 A seventh note, [07 Live AIS services](research/07-live-ais-services.md), was
 added on 22 December. It answers one question (which live feed to use) and
-waits for the owner's choice, so it has no rows here.
+waits for the maintainer's choice, so it has no rows here.
 
 | Status | Meaning |
 |---|---|
@@ -30,8 +30,8 @@ waits for the owner's choice, so it has no rows here.
   and the labels, models and experiments have been run on it (the full
   build). Results quoted below are from the build after the December 2026
   review ([REVIEW.md](REVIEW.md)) unless a row says otherwise.
-* No live AIS feed is connected, and nothing is deployed or public. Everything
-  runs on one laptop until the owner approves more
+* No live AIS feed is connected, and nothing is deployed. Everything
+  runs on one laptop
   ([ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs)).
 * All eight experiments are done. In EXP-05 the four unusual-day detectors
   did not beat a 95th-percentile threshold on the queue: on independent
@@ -52,8 +52,8 @@ waits for the owner's choice, so it has no rows here.
 
 Most of what was adopted is in the measurement, the models and their
 evaluation (reports 01, 03 and 04). The deferred rows fall into two groups:
-those that wait for a live feed, for money, or for the owner's approval to
-deploy or publish, and methods that have not been tried yet.
+those that wait for a live feed, for money, or for the decision to
+deploy, and methods that have not been tried yet.
 
 ## 01 Competitive landscape
 
@@ -204,7 +204,7 @@ summary, §6 (recommended advisor architecture) and §7 (evaluation plan).
 | Exec 10, §7.2 | Release gates: no unverified numbers, all seeded errors caught, ≤2% false alarms, ≥95% tool choice and refusals, ≥90% key facts | partly adopted | EXP-07 | Model answers must pass the check, and no correct answer was flagged. 80–92% of seeded errors are caught on the development snapshot, 75–88% in run 3 and 78–89% in run 4 (the misses equal other evidence values); key facts are not measured; no gate is adopted |
 | §7.3 | No paid calls in CI: replay recorded outputs, run a local model nightly | partly adopted | `tests/test_advisor.py`, `.github/workflows/ci.yml` | The provider loops are tested against scripted responses. No nightly local-model run |
 | §7.4 | Wilson intervals, release-to-release comparison, versioned test set, published verification rate | partly adopted | EXP-07, [experiments/results/](experiments/results/) | Bootstrap intervals; runs 1, 2 and 4 compared on the first set and runs 3 and 4 on the second, with frozen reports. Nothing published |
-| §6.5 step 5, §7.3 | Choose the model by running the tests on a local and a hosted candidate; read 30 transcripts per release | deferred | EXP-07 §10 | Needs an API key and a spending decision by the owner |
+| §6.5 step 5, §7.3 | Choose the model by running the tests on a local and a hosted candidate; read 30 transcripts per release | deferred | EXP-07 §10 | Needs an API key and a spending decision by the maintainer |
 
 ## 05 Scope expansion
 
@@ -213,7 +213,7 @@ summary, §2.5 and the §5 roadmap.
 
 | Rec. | Recommendation | Status | Where | Why |
 |---|---|---|---|---|
-| Exec 1, §2.5 | Secure the US live feed first; get Open Waters' written answer on AISHub after 1 January 2027; price one receiver | partly adopted | [research note 07](research/07-live-ais-services.md) | Answered on 17 December: Open Waters loses AISHub and aisstream on 1 January 2027. A receiver has been priced; whether to install one is the owner's decision (PLAN.md §12) |
+| Exec 1, §2.5 | Secure the US live feed first; get Open Waters' written answer on AISHub after 1 January 2027; price one receiver | partly adopted | [research note 07](research/07-live-ais-services.md) | Answered on 17 December: Open Waters loses AISHub and aisstream on 1 January 2027. A receiver has been priced; a contributor near a port could host one (PLAN.md §12) |
 | #1 | Disruption alerts with subscriptions: queue above the 80th percentile, USCG port status, NWS marine warnings, NHC cone; archive status changes | deferred | `models/anomaly.py` | Queue flags and a percentile status exist (report 02 R9). No federal notices, archive or subscriptions |
 | #2 | Read-only public API and CSV or RSS of derived metrics | partly adopted | `api/app.py` | A JSON API on localhost only; no CSV or RSS |
 | #3 | Carbon-at-anchor estimates by the EPA method, with low, central and high values | deferred | none | The waiting hours exist; no emissions code |
@@ -259,12 +259,12 @@ executive summary and the practices of §8 (numbered 1–61).
 | #44–#45 | ETags and Cache-Control; page tokens on list endpoints | deferred | `api/app.py` | Local use only so far |
 | #47 | Public products as aggregates: no AISHub, volunteer or aisstream positions; attribution strings | deferred | `serving/service.py` (`vessels`) | Nothing is public. `/vessels` serves NOAA per-ship positions, to review before any launch |
 | #48, #50–#52 | GeoJSON layers; PMTiles; H3 grids; an MCP server | deferred | none | Not needed for local use |
-| #53–#61 | Cloud Scheduler triggers, healthchecks, a $10 budget alert, instance caps, JSON logs, Sentry, UptimeRobot, spend caps, an own receiver | deferred | none | Nothing is deployed until the owner approves it |
+| #53–#61 | Cloud Scheduler triggers, healthchecks, a $10 budget alert, instance caps, JSON logs, Sentry, UptimeRobot, spend caps, an own receiver | deferred | none | Waits for the hosting decision (PLAN.md §12) |
 
 ## Most important deferred items
 
 1. **A live AIS feed** (01 #1; 03 R0.6, R6.3; 05 exec 1; 06 #1–#19). Needs the
-   owner to choose a source from
+   maintainer to choose a source from
    [research note 07](research/07-live-ais-services.md); the best free one
    needs a receiver near a busy port. Then a collector built to report 06 §8, a period of live
    and NOAA labels side by side, and a check of live counts against NOAA
@@ -293,7 +293,7 @@ executive summary and the practices of §8 (numbered 1–61).
    report 04's §7.2 gates, which needs an API key and a spending decision.
 6. **Open data and a public scorecard** (01 #4–#6; 02 R6–R7; 05 #2). CSV
    downloads, a data licence and citation text, a definitions crosswalk and a
-   confirmed PortWatch licence. Needs the owner's approval to publish.
+   confirmed PortWatch licence.
 7. **Weather, notices and port complexes** (03 R4, R6.6; 04 §6.5 step 2;
    05 #1). NWS alerts must be archived as they are issued, because the API
    keeps 7 days. Complexes need a definition in `ports/registry.py` and a rule

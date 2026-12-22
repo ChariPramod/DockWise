@@ -1,0 +1,27 @@
+name: Suggest a change
+description: A feature, an improvement or a new data source.
+labels: ["enhancement", "needs triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you do?
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: New data source?
+      description: If so, link to it and to its terms of use.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: Yes, I'd like to work on this

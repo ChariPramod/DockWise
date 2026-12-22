@@ -15,6 +15,9 @@ data, credited on the map).
 You need Node 22.12 or later and the backend's `uv` environment.
 
 ```sh
+# 0. Once, from the repository root: a ready-made snapshot, if you have not built one
+uv run dockwise demo
+
 # 1. The API, from the repository root (http://127.0.0.1:8000, docs at /docs)
 uv run dockwise serve api
 

@@ -593,3 +593,22 @@ def test_the_exp05_rule_cut_keeps_its_strongest_episodes_down_to_the_detectors_v
                                      "Francis Scott Key Bridge collapse - restricted channel",
                                      "Philadelphia fog", "Hurricane Milton"]})
     assert exp05.big_2024(events)["event"].tolist() == events["event"].tolist()[:3]
+
+
+def test_compare_lists_only_the_numbers_that_moved(tmp_path):
+    from dockwise.models import compare
+
+    card = {"trained_at": "2026-12-22", "scores": {"model": {"brier": 0.1712}, "rows": [10, 20]}, "gate": {"passed": True}}
+    for folder, changed in (("reference", card), ("models", {**card, "trained_at": "2027-01-01"})):
+        (tmp_path / folder / "wait_time").mkdir(parents=True)
+        (tmp_path / folder / "wait_time" / "card.json").write_text(json.dumps(changed))
+    (tmp_path / "reference" / "anomaly").mkdir()
+    (tmp_path / "reference" / "anomaly" / "card.json").write_text("{}")
+    result = compare.compare(tmp_path / "models", tmp_path / "reference")
+    assert result["anomaly"] is None  # not run
+    assert result["wait_time"].empty
+
+    moved = compare.differences(card, {**card, "scores": {"model": {"brier": 0.1650, "extra": 1.0}, "rows": [10, 20]}})
+    assert moved["number"].tolist() == ["scores.model.brier", "scores.model.extra"]
+    with pytest.raises(FileNotFoundError, match="data-pack"):
+        compare.compare(tmp_path / "models", tmp_path / "empty")

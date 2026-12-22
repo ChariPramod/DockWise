@@ -7,8 +7,8 @@ code that implements it. The reasons behind the design are in
 [PLAN.md](PLAN.md); the measurements that test each part are in
 [experiments/](experiments/README.md).
 
-Everything runs on one laptop today. Nothing is deployed and nothing is public
-until the owner approves it (section [Where it runs](#where-it-runs)).
+Everything runs on one laptop today. Nothing is deployed yet (section
+[Where it runs](#where-it-runs)).
 
 ---
 
@@ -54,7 +54,7 @@ Four ideas hold it together:
 
 ## Where it runs
 
-| Part | Today | Planned (PLAN.md section 7), after approval |
+| Part | Today | Planned (PLAN.md section 7) |
 |---|---|---|
 | Batch pipeline | laptop, `uv run dockwise ...` | a scheduled job (GitHub Actions or a small VM) |
 | Raw and interim data (about 260 GB of downloads for 2024 to September 2026, reduced to about 12 MB a day) | `data/` on the laptop | object storage (R2 or S3); raw files can be re-downloaded |
@@ -106,8 +106,8 @@ docs/               PLAN.md, this file, experiments/, research/
 The archive is published quarterly, so the newest day available is about two and
 a half to five months old. Every answer says which day it describes (see
 [Freshness](#freshness)). A live feed (`docs/research/06-implementation-patterns.md`,
-section 3) is the planned way to close that gap; it needs an account decision by
-the owner.
+section 3) is the planned way to close that gap; its source is still open
+([PLAN.md, section 12](PLAN.md#12-open-decisions)).
 
 ---
 
@@ -674,14 +674,13 @@ running API. See `frontend/README.md`.
 
 ## Testing and CI
 
-* `uv run pytest`: 188 tests on synthetic data (a 4-port snapshot in
+* `uv run pytest`: unit tests on synthetic data (a 4-port snapshot in
   `tests/conftest.py`, synthetic panels for the models), so a clean checkout needs
   no downloads. An autouse fixture clears the process-wide caches between tests.
 * `uv run ruff check src tests`: lint.
 * `.github/workflows/ci.yml` runs the Python lint and tests, compiles the
   legacy backend, and type-checks, lints, tests and builds the frontend. It is
-  set to run on every pull request and on pushes to `main`, `v3` and `v3-**`.
-  Nothing has been pushed yet, so it has not run on GitHub.
+  set to run on every pull request and on pushes to `main`.
 * The NLP test sets in `tests/data/nlp_eval*` were written by separate agents
   that never saw the code; they are not used for training (see EXP-07 for which
   runs were blind).

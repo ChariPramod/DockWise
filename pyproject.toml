@@ -1,10 +1,11 @@
 [project]
 name = "dockwise"
 version = "3.0.0a1"
-description = "DockWise v3: port congestion data platform, ground-truth labels and honest forecast evaluation"
+description = "How many ships are waiting for a berth at US ports, how long they wait, and where that is heading"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
+keywords = ["ais", "shipping", "ports", "congestion", "forecasting"]
 dependencies = [
     "duckdb>=1.1",
     "fastapi>=0.168.1",
@@ -18,6 +19,10 @@ dependencies = [
     "typer>=0.12",
     "uvicorn[standard]>=0.57.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/ChariPramod/DockWise"
+Issues = "https://github.com/ChariPramod/DockWise/issues"
 
 [project.optional-dependencies]
 # Only needed to re-run the v2 models (Prophet / XGBoost / ARIMA) inside the
