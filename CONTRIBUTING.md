@@ -32,7 +32,7 @@ advisor something too:
 uv run dockwise advisor ask "How many ships are waiting at Savannah?"
 ```
 
-No account, key or paid service is needed for any of this.
+No account, key or paid service is needed for any of this. CI runs the Python tests on Linux, Windows and macOS.
 
 ## Pick the data you need
 
