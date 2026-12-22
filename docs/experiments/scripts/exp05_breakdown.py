@@ -2,7 +2,7 @@
 
 The main result (`dockwise models run anomaly`) scores the flags on the independent
 event table, with the breakdowns fixed beforehand (kind, severity, confidence). This
-script adds eight views that were chosen after seeing it, so they are descriptive:
+script adds nine views that were chosen after seeing it, so they are descriptive:
 
 1. Recall by how long the event lasted. The detectors read daily means, so a closure
    of a few hours can leave no trace in them.
@@ -21,6 +21,8 @@ script adds eight views that were chosen after seeing it, so they are descriptiv
    flagged.
 8. The 2024 events the detectors were built around: the hurricanes Beryl, Debby,
    Francine, Helene and Milton, the ILA strike and the Key Bridge collapse.
+9. Two combined rules, as options for what to serve: flag when either the rule or a
+   detector does, and keep only the rule's runs that touch a detector's.
 
 Runs and alert volume are counted as the model counts them: for the detectors, the
 four kinds' flagged days together (`anomaly.alert_episodes`, union), and alert
@@ -147,6 +149,15 @@ def episodes_outside(runs: pd.DataFrame, events: list[anomaly.Event], first_day:
     return len(ep), outside / (ports * ((last_day - first_day).days + 1) / 365.25)
 
 
+def agreed(runs: pd.DataFrame) -> pd.DataFrame:
+    """The rule's runs that share at least one day with a detector's run at the same port."""
+    rule = runs[runs["kind"] == anomaly.BASELINE]
+    flags = runs.loc[runs["kind"].isin(anomaly.KINDS), ["port", "date", "end_date"]]
+    m = rule.reset_index().merge(flags, on="port", suffixes=("", "_flag"))
+    touch = (m["date"] <= m["end_date_flag"]) & (m["end_date"] >= m["date_flag"])
+    return rule.loc[sorted(set(m.loc[touch, "index"]))]
+
+
 def by_event(pairs: pd.DataFrame, hits: pd.Series) -> tuple[int, int]:
     """Events with any of their ports flagged, and events scored."""
     caught = hits.groupby(pairs["event"].to_numpy()).any()
@@ -242,6 +253,15 @@ def main(model_dir: Path = MODEL_DIR) -> None:
     print(f"\n## 2024: Beryl, Debby, Francine, Helene, Milton, the ILA strike and the Key Bridge "
           f"({big['event'].nunique()} listed events)\n")
     print(common.md_table(pd.DataFrame(recall_rows(big, "the 2024 big events"))))
+
+    # 9: the rule and the detectors combined
+    print("\n## Test pairs, combined rules\n")
+    rows = []
+    for label, own in (("either", runs), ("both agree", agreed(runs))):
+        n, outside = episodes_outside(own, independent, test_from, last_day, int(data["ports"]))
+        rows.append({"rule": label, **recall(detected(flags, own)), "episodes": n,
+                     "episodes_per_port_year_outside_events": outside})
+    print(common.md_table(pd.DataFrame(rows)))
 
 
 if __name__ == "__main__":

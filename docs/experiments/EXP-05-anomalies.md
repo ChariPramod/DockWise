@@ -156,7 +156,7 @@ that later data can test them again.
 
 ### Views chosen after the run
 
-The supplement computes eight views, all chosen after seeing the first result,
+The supplement computes nine views, all chosen after seeing the first result,
 so descriptive only:
 
 * recall by how long the event lasted;
@@ -167,7 +167,8 @@ so descriptive only:
   detectors;
 * a stricter match that counts a flag only if it starts inside the window;
 * counts by event: an event is caught if any of its ports was flagged;
-* the large events of 2024 that the detectors were built around.
+* the large events of 2024 that the detectors were built around;
+* two rules that combine the threshold and the detectors.
 
 ## Results
 
@@ -225,6 +226,25 @@ Two of the views chosen after the run check that its lead is not just volume:
 
 So the test shows that the threshold catches more while alerting more. It does
 not show that the threshold picks better days.
+
+### Other rules that could be served
+
+The gate picks between the threshold and the detectors. These are the other
+choices, scored on the same 109 pairs:
+
+| Rule | Pairs caught | Recall (95% interval) | Alert episodes | Episodes per port-year outside events |
+|---|---|---|---|---|
+| Either the threshold or a detector | 59 | 54.1% (44.3-63.7) | 620 | 4.49 |
+| **The threshold (served)** | 48 | 44.0% (34.5-53.9) | 505 | 3.65 |
+| The threshold's 297 strongest episodes | 38 | 34.9% (26.0-44.6) | 297 | 2.11 |
+| The four detectors | 34 | 31.2% (22.7-40.8) | 297 | 2.12 |
+| Both agree (the threshold's runs that touch a detector's) | 23 | 21.1% (13.9-30.0) | 151 | 1.04 |
+
+They form one trade: more alerts, more events caught. None catches more with
+fewer alerts, apart from the 4 pairs between the cut threshold and the
+detectors, which are within noise. The two combined rules were added after the
+test had been seen, so choosing one is a choice of alert volume, not a finding
+that it is better.
 
 ### Where the flags fail
 
@@ -365,7 +385,7 @@ The decision is the same. The evidence for the threshold is weaker.
   intervals are somewhat too narrow and the p-values too small. Counted by
   event, only the detectors caught 3 and only the threshold 12 (p = 0.035),
   which points the same way with the same modest strength.
-* **The gate and the eight views came after the first run.** The gate follows
+* **The gate and the nine views came after the first run.** The gate follows
   the project's written rule, and its outcome was already visible when it was
   written. The views, the comparison of gaps and the by-event test above are
   descriptive and decide nothing.

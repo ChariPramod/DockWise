@@ -13,6 +13,7 @@ __pycache__/
 # Data. The local lake under data/ is rebuilt from public sources (docs/PLAN.md, appendix A).
 /data/
 *.csv
+!docs/research/data/*.csv
 *.parquet
 *.pkl
 *.h5

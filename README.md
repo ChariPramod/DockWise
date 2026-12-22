@@ -111,15 +111,16 @@ The frontend's options, including the API's CORS setting
   with its method, results and limits.
 * [docs/REVIEW.md](docs/REVIEW.md): the December 2026 review, finding by finding,
   with what each fix changed and what is still open.
-* [docs/RESEARCH.md](docs/RESEARCH.md): what was taken from the six research
+* [docs/RESEARCH.md](docs/RESEARCH.md): what was taken from the research
   notes in [docs/research/](docs/research/) (similar services, users, methods,
   language models, scope and implementation).
 
 ## Status
 
 Work in progress on the `v3` branch, local only. Nothing has been pushed,
-deployed or made public. There is no live AIS feed yet: the replacement for
-aisstream.io needs an account in the owner's name, and there is no rate limit
+deployed or made public. There is no live AIS feed yet: the
+free sources thin out on 1 January 2027, and the options are compared in
+[docs/research/07](docs/research/07-live-ais-services.md). There is no rate limit
 or spend cap on the API, which must exist before it is public or a language
 model is configured. The decisions waiting on the owner are listed in
 [docs/PLAN.md, section 12](docs/PLAN.md#12-what-i-need-from-you).

@@ -42,12 +42,15 @@ be re-checked before money is committed.
    count with a correlation of **0.94** and a bias of +1.3 ships, and
    Savannah's with a correlation of **0.95** and a bias of +0.2 (*measured*,
    [EXP-01](experiments/EXP-01-label-validation.md)).
-6. **The live vessel feed is about to disappear.** aisstream.io, which feeds
-   v2's live map, has stopped issuing keys, and Open Waters, the likeliest
-   replacement, reports that it closes on **31 December 2026** (aisstream's own
-   site shows no date). The replacement needs an account in the owner's name,
-   and its US coverage after that date leans on AISHub, whose new terms forbid
-   passing raw positions on (section 6).
+6. **The free live vessel feeds are about to thin out.** aisstream.io, which
+   feeds v2's live map, has stopped issuing keys, and Open Waters reports that
+   it closes on **31 December 2026** (aisstream's own site shows no date).
+   Open Waters, which this plan first named as the replacement,
+   announced on 17 December that on 1 January it loses aisstream and AISHub
+   too, which leaves its US coverage to volunteers. The best source left is
+   AISHub itself, which is free but gives access only to people who run a
+   receiver near a busy port
+   ([research note 07](research/07-live-ais-services.md)).
 7. **Recommendation.** Change the target from "arrivals vs forecast" to "ships
    waiting and hours waited", keep PortWatch for the port list and its
    disruption records, serve precomputed results from one Parquet snapshot (no
@@ -629,7 +632,9 @@ needs a key and a spending limit from the owner.
 
 | Source | Gives | Notes |
 |---|---|---|
-| Open Waters AIS | live positions, destination and ETA; replaces aisstream.io | free personal tier, for non-commercial use: 2 streams, 400 square degrees each, 50 messages a second. The documented endpoints and limits are confirmed, not a live connection: that needs a token in the owner's name (section 12). After 31 December its US coverage rests mostly on AISHub, whose terms from 1 January 2027 forbid passing raw positions on, so a public product should serve counts, not positions ([research note 05](research/05-scope-expansion.md)) |
+| AISHub | live positions, status, type, size, draught, destination and ETA; the widest free US coverage found | free, commercial use included, for members whose own receiver hears 10 or more ships at 90% uptime. One request a minute. Its terms allow maps and derived counts with credit and forbid passing raw positions on ([research note 07](research/07-live-ais-services.md)) |
+| AIS-catcher community network | live positions with status, type, length and destination | free for people who run a station and feed it for two weeks; 30 requests an hour, enough for about one pass over the ports an hour |
+| Open Waters AIS | the only feed of the three that works without a receiver | free personal tier, for non-commercial use. Loses AISHub and aisstream on 1 January 2027; measured that month's likely US coverage in [research note 07](research/07-live-ais-services.md). Useful as one source among several, not as the base |
 | Open-Meteo | wind, waves, visibility; history and forecast | free for non-commercial use, 10,000 calls a day |
 | NOAA CO-OPS, NDBC, NWS alerts, NHC | water levels, buoys, port closures, storms | free |
 | Global Fishing Watch port visits | an independent set of port-visit events to cross-check berth detection | free, non-commercial, 72-hour delay |
@@ -639,7 +644,6 @@ needs a key and a spending limit from the owner.
 | Source | Reason |
 |---|---|
 | Kpler, MarineTraffic, Spire | enterprise pricing |
-| AISHub | requires contributing your own receiver |
 | Port of LA Signal, Marine Exchange of Southern California | login and bot protection |
 | BTS dwell-time datasets | national only, end in 2023 |
 | Census port-level trade | monthly, two months late; useful for a report, not for operations |
@@ -868,9 +872,9 @@ Done unless marked otherwise.
 - [x] Feed-gap rule: hours the NOAA feed missed are left out of the means
 - [x] Label corrections from the December 2026 review: foreign ports and waters,
       craft under 100 m, idle ships, ports without coverage (section 5.2)
-- [ ] Open Waters token; confirm the stream format against `ais_consumer.py`;
-      redraw the subscription as port-approach boxes (the current five boxes
-      total about 890 square degrees, over the free tier's 800)
+- [x] Fifteen live AIS services compared and their US port coverage measured
+      ([research note 07](research/07-live-ais-services.md))
+- [ ] Live source chosen and its access arranged (section 12)
 - [ ] Collector that archives hourly Parquet and keeps nothing only in memory;
       a period of live and NOAA labels side by side
 - [ ] Port complexes (section 5.4)
@@ -940,12 +944,13 @@ Done unless marked otherwise.
 
 | Decision | My recommendation |
 |---|---|
-| **AIS provider token.** Sign-up is in your name, so I cannot do it | Open Waters free personal tier, this week: aisstream closes on 31 December. Also ask Open Waters in writing what may be done with AISHub-sourced data after 1 January 2027 |
-| **Cloud** | Stay on Google Cloud (section 7). Say so if AWS experience is the goal and I will build the lean AWS variant instead |
-| **Push and publish** | Everything is committed on the local `v3` branch, with no remote. When you approve, push it to your fork as a branch and open a pull request to the fork's `main`. Nothing goes on a cloud service before that |
-| **Language model** | The advisor works without one. If you want model-written answers, choose a provider and a monthly spending limit, and I will add the rate limit and spend cap first, then run the advisor's test set against it |
+| **Live ship feed.** Sign-ups are in your name, so I cannot do them | Options, in [research note 07](research/07-live-ais-services.md): **(a)** put a receiver ($53-63 plus power, card and cable) where it hears a busy port, which opens AISHub, AIS-catcher and Open Waters' contributor tier; **(b)** use Open Waters' free token alone and show only the ports it still covers after 1 January; **(c)** pay for a commercial feed; **(d)** stay on NOAA's archive, 3 to 5 months behind. I would take (a) if a site exists, and (d) with a clear date label until then |
+| **Cloud** | Google Cloud Run ($0 for the site, about $0-9 a month with a live collector), a static site only ($0, no live advisor), one small server (Lightsail $12, or Hetzner about €18), Fly.io (about $7-11), or stay local. I would take Cloud Run (section 7) |
+| **Push and publish** | Everything is committed on the local `v3` branch, with no remote. Options: a private GitHub repository first, a branch and pull request on your fork, a new public repository, or no push yet. I would start private. Nothing goes on a cloud service before you approve it |
+| **Language model** | The advisor works without one. Options: keep the template answers ($0, tested), a local model through Ollama ($0, needs a machine running), a small hosted model (about $1-2 per 1,000 questions), or a large one ($16-32). I would keep the templates for launch. If you choose a hosted model, set a monthly limit, and I will add the rate limit and spend cap first, then run the advisor's test set against it |
 | **Telling the team** | The fixes in section 3.3 and the aisstream deadline affect the upstream repo too. A pull request upstream for those is worth sending soon |
-| **Scope** | Confirm the 76 monitored ports, with the other 42 listed as not monitored (section 5.4) |
+| **Scope** | The 76 monitored ports have at least one large ship present on an average day. Options: 94 or 83 ports with a lower bar, 45 or 22 with a higher one, or port complexes that share an anchorage (section 5.4). I would keep 76 |
+| **Unusual days** | The served rule is a 95th-percentile threshold on ships waiting. Options, with their recall and alert rates, are in [EXP-05](experiments/EXP-05-anomalies.md#other-rules-that-could-be-served) |
 | **Downloaded data** | The 14 GB kept under `data/` can be rebuilt from public sources (about 260 GB of downloads). Keep it locally, or move it to object storage once a cloud is chosen |
 
 ---

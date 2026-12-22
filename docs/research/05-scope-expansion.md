@@ -2,6 +2,8 @@
 
 *Research note, 14 December 2026. This is input to the plan of record ([PLAN.md](../PLAN.md)), not a decision. Sources were accessed on 14 December 2026 unless marked otherwise.*
 
+> **Update, 22 December 2026.** On 17 December Open Waters announced that it loses both AISHub and aisstream.io on 1 January 2027, and its paid plans now cost $14, $24 and $49 a month. Where this note treats Open Waters as the main US live feed (points 1, 4 and 9, §2.2, §2.4, §2.5 and §6), read [note 07](07-live-ais-services.md) instead. The text below is left as written.
+
 ## Executive summary
 
 1. **Secure the US live feed first.** Once aisstream.io closes on 31 Dec 2026, Open Waters' US coverage rests mostly on AISHub; today aisstream still supplies the latest report for 14-42% of vessels in five US port areas (measured), and AISHub's new terms (binding on existing members from 1 Jan 2027) ban passing raw positions on, with Open Waters calling the handling of stored data after the change "unresolved".

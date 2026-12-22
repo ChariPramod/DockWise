@@ -544,8 +544,8 @@ def exp05_script():
 
 def test_the_exp05_supplement_lists_its_views_and_counts_a_strict_start():
     exp05 = exp05_script()
-    assert re.findall(r"^(\d+)\. ", exp05.__doc__, flags=re.M) == [str(i) for i in range(1, 9)]
-    assert "eight views" in exp05.__doc__
+    assert re.findall(r"^(\d+)\. ", exp05.__doc__, flags=re.M) == [str(i) for i in range(1, 10)]
+    assert "nine views" in exp05.__doc__
     d = date(2025, 3, 10)
     pairs = pd.DataFrame({"event": ["storm", "storm", "fog"], "port": ["P0", "P1", "P0"],
                           "start": [d, d, d + timedelta(days=40)], "end": [d, d, d + timedelta(days=40)]})
@@ -559,6 +559,20 @@ def test_the_exp05_supplement_lists_its_views_and_counts_a_strict_start():
     assert exp05.paired(exp05.detected(pairs, flags), rule) == {"both": 0, "first_only": 1, "second_only": 1,
                                                                 "neither": 1, "p_value": 1.0}
     assert exp05.by_event(pairs, rule) == (1, 2)  # events with any port flagged, events scored
+
+
+def test_the_exp05_agreed_rule_keeps_only_runs_that_share_a_day_with_a_detector():
+    exp05 = exp05_script()
+    d = date(2025, 3, 10)
+    runs = pd.DataFrame([
+        flag_run("queue_surge", d, d + timedelta(days=2)),
+        flag_run("berth_activity_drop", d + timedelta(days=1), d + timedelta(days=1)),  # a second match: kept once
+        flag_run("p95_rule", d + timedelta(days=1), d + timedelta(days=4)),  # overlaps
+        flag_run("p95_rule", d + timedelta(days=5), d + timedelta(days=5)),  # same port, other days
+        flag_run("p95_rule", d, d, port="P1"),  # same day, other port
+    ])
+    kept = exp05.agreed(runs)
+    assert kept[["port", "kind", "date"]].values.tolist() == [["P0", "p95_rule", d + timedelta(days=1)]]
 
 
 def test_the_exp05_rule_cut_keeps_its_strongest_episodes_down_to_the_detectors_volume():

@@ -2,6 +2,8 @@
 
 *Research note, 14 December 2026. This is input to the plan of record ([PLAN.md][plan]), not a decision. It complements [note 05][note05], which covers data sources and licensing. Sources were accessed on 14 December 2026.*
 
+> **Update, 22 December 2026.** This note plans the collector around Open Waters, which loses AISHub and aisstream.io on 1 January 2027. [Note 07](07-live-ais-services.md) compares the sources again. The collector's design still holds; its source is open. The text below is left as written.
+
 ## Executive summary
 
 1. **Batch is how AIS analytics is built.** GFW, IMF PortWatch, EMODnet and NOAA all publish from scheduled batch pipelines [[A1]][r-A1] [[A6]][r-A6] [[A19]][r-A19] [[A17]][r-A17]; Kafka-style streaming appears where the product *is* the live feed (MarineTraffic, Kpler) [[A14]][r-A14] [[A12]][r-A12]. The team's batch-first design matches practice.

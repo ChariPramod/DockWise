@@ -12,6 +12,10 @@ and the first column gives the report's own numbering. Code paths are relative
 to `src/dockwise/` unless they start with `frontend/`, `tests/`, `legacy/`,
 `.github/` or `data/`.
 
+A seventh note, [07 Live AIS services](research/07-live-ais-services.md), was
+added on 22 December. It answers one question (which live feed to use) and
+waits for the owner's choice, so it has no rows here.
+
 | Status | Meaning |
 |---|---|
 | adopted | built, or fixed in an experiment's protocol, as recommended; small changes of method are noted |
@@ -42,9 +46,9 @@ to `src/dockwise/` unless they start with `frontend/`, `tests/`, `legacy/`,
 | [02 Users and use cases](#02-users-and-use-cases) | 2 | 13 | 3 | 1 | 1 | 20 |
 | [03 Methods literature](#03-methods-literature) | 18 | 17 | 12 | 0 | 0 | 47 |
 | [04 LLMs and NLP](#04-llms-and-nlp) | 7 | 13 | 12 | 0 | 1 | 33 |
-| [05 Scope expansion](#05-scope-expansion) | 0 | 3 | 11 | 0 | 0 | 14 |
+| [05 Scope expansion](#05-scope-expansion) | 0 | 4 | 10 | 0 | 0 | 14 |
 | [06 Implementation patterns](#06-implementation-patterns) | 4 | 10 | 11 | 0 | 0 | 25 |
-| **Total** | **37** | **64** | **52** | **1** | **2** | **156** |
+| **Total** | **37** | **65** | **51** | **1** | **2** | **156** |
 
 Most of what was adopted is in the measurement, the models and their
 evaluation (reports 01, 03 and 04). The deferred rows fall into two groups:
@@ -209,7 +213,7 @@ summary, §2.5 and the §5 roadmap.
 
 | Rec. | Recommendation | Status | Where | Why |
 |---|---|---|---|---|
-| Exec 1, §2.5 | Secure the US live feed first; get Open Waters' written answer on AISHub after 1 January 2027; price one receiver | deferred | none | Waits for the owner's account decision (PLAN.md §12) |
+| Exec 1, §2.5 | Secure the US live feed first; get Open Waters' written answer on AISHub after 1 January 2027; price one receiver | partly adopted | [research note 07](research/07-live-ais-services.md) | Answered on 17 December: Open Waters loses AISHub and aisstream on 1 January 2027. A receiver has been priced; whether to install one is the owner's decision (PLAN.md §12) |
 | #1 | Disruption alerts with subscriptions: queue above the 80th percentile, USCG port status, NWS marine warnings, NHC cone; archive status changes | deferred | `models/anomaly.py` | Queue flags and a percentile status exist (report 02 R9). No federal notices, archive or subscriptions |
 | #2 | Read-only public API and CSV or RSS of derived metrics | partly adopted | `api/app.py` | A JSON API on localhost only; no CSV or RSS |
 | #3 | Carbon-at-anchor estimates by the EPA method, with low, central and high values | deferred | none | The waiting hours exist; no emissions code |
@@ -244,7 +248,7 @@ executive summary and the practices of §8 (numbered 1–61).
 | #43 | Version in the path, with a written deprecation window | partly adopted | `api/app.py` (`/api/v3`) | Versioned path; no deprecation policy |
 | #46 | `as_of`, `source`, `label_version` and `complete` on every row | partly adopted | `serving/service.py` | Most responses carry a freshness block. No label version or completeness flag |
 | #49 | Four or five typed, read-only LLM tools that share the REST functions; units, `as_of` and caveats in results; validation, rate limits, token caps, call logs | partly adopted | `advisor/tools.py`, `advisor/providers.py` | Ten typed tools over `serving/service.py`, most results dated, arguments checked against each tool's schema and errors returned as data; tool loops stop after 6 steps. No units, rate limits or call logs |
-| #1–#12 | Collector: Open Waters `/v1`, a minimal receive loop, jittered backoff, silence watchdog, session log, two timestamps, idempotent uploads, one process per token | deferred | none | No live feed. The legacy consumer has not been rewritten |
+| #1–#12 | Collector, planned on Open Waters `/v1` (the source is now open, see [note 07](research/07-live-ais-services.md)): a minimal receive loop, jittered backoff, silence watchdog, session log, two timestamps, idempotent uploads, one process per token | deferred | none | No live feed. The legacy consumer has not been rewritten |
 | #13–#19 | Live processing: NOAA's grain with a `source` column, trailing rebuilds, dedup, static joins, coverage flags, live checked against NOAA, hysteresis | deferred | `labels/episodes.py` | Waits for the collector. Episodes have gap and jump rules but no separate enter and exit thresholds |
 | #20, #23 | DuckDB's spatial join; `geometry_always_xy` | deferred | `labels/reference.py` | Geometry uses shapely and a BallTree, not DuckDB GEOMETRY |
 | #25–#26, #29 | Supabase as a projection rebuilt from Parquet; connection poolers; monthly partitions | deferred | [PLAN.md](PLAN.md) §8, [ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs) | There is no database: the API serves a Parquet snapshot, which is also what would be copied to object storage. A database projection waits for a hosting decision and for features that need one (accounts, saved alerts) |
@@ -260,8 +264,9 @@ executive summary and the practices of §8 (numbered 1–61).
 ## Most important deferred items
 
 1. **A live AIS feed** (01 #1; 03 R0.6, R6.3; 05 exec 1; 06 #1–#19). Needs the
-   owner's Open Waters account and a written answer on AISHub data after
-   1 January 2027. Then a collector built to report 06 §8, a period of live
+   owner to choose a source from
+   [research note 07](research/07-live-ais-services.md); the best free one
+   needs a receiver near a busy port. Then a collector built to report 06 §8, a period of live
    and NOAA labels side by side, and a check of live counts against NOAA
    before any live number is shown. It is the only route to today's queue,
    inbound ships, destinations and ETAs.
