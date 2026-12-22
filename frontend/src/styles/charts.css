@@ -1,27 +1,102 @@
 /* Charts, their legends and tooltips. Series colours come from src/lib/display.ts. */
 
 .chart {
-  margin: 0 0 8px;
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
   min-width: 0;
 }
-.chart-frame {
-  width: 100%;
+.chart > * {
+  min-width: 0;
+  margin-block: 0;
+}
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 1.5rem;
+}
+.chart-heading {
+  display: grid;
+  gap: 5px;
   min-width: 0;
 }
-.chart figcaption {
-  max-width: 39rem;
-  margin-top: 0.75rem;
+.chart-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.chart-body {
+  transition: opacity var(--hover);
+}
+.chart[aria-busy='true'] > .chart-body {
+  opacity: 0.5;
+}
+.chart-body > .state {
+  margin-bottom: 0;
+}
+/* As high as a chart with its legend, note and table row, so that nothing below moves when it arrives. */
+.chart-wait {
+  min-height: 482px;
+}
+.chart-note {
+  max-width: 620px;
   color: var(--ink-2);
   font-size: var(--text-ui);
   line-height: 1.25rem;
 }
-.chart-title {
-  margin: 0 0 0.75rem;
-  letter-spacing: var(--tracking-display);
+.chart > .table-disclosure[open] > summary {
+  margin-bottom: 1px;
+}
+/* The head and seven rows, and half of the next one to show that there is more. */
+.chart-table {
+  max-height: 272px;
+  overflow: auto;
+  margin-bottom: 0;
+}
+.chart-table .data-table {
+  /* Collapsed borders would scroll away under the head that stays. */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.chart-table .data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom-color: var(--line);
+  background: var(--table-bg, var(--page));
+}
+.chart-table .data-table thead th:first-child {
+  z-index: 2;
+}
+.chart-table .data-table tbody th {
+  white-space: nowrap;
+}
+.chart-table-narrow {
+  max-width: 480px;
+}
+.chart-table-note {
+  margin: 10px 0 0;
+  max-width: 620px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+@media (max-width: 767px) {
+  .chart {
+    gap: 1rem;
+  }
+  .chart-control {
+    flex: 1 1 100%;
+  }
+  .chart-wait {
+    min-height: 400px;
+  }
 }
 .chart-legend {
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
@@ -45,6 +120,61 @@
 .chart-legend li:has(.legend-value) {
   color: var(--ink-2);
 }
+/* The words and lines of a drawing. Its colours come from src/lib/display.ts. */
+.plot {
+  position: relative;
+  width: 100%;
+  touch-action: manipulation;
+}
+.plot:focus-visible {
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+.plot-text,
+.plot-end,
+.plot-date {
+  fill: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-xs);
+}
+.plot-step {
+  font-variant-numeric: tabular-nums;
+}
+.plot-date {
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
+.plot-date-picked,
+.plot-end-value,
+.plot-end-port {
+  fill: var(--ink);
+}
+.plot-end-value {
+  font-weight: 500;
+}
+.plot-end-light .plot-end-value {
+  font-weight: 400;
+}
+/* The figure leans when it counts waiting ships. */
+.plot-end-waiting .plot-end-value,
+.plot-end-lean {
+  font-style: italic;
+}
+.plot-readout {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+/* In a legend or a readout the key has the colour, and the figure keeps the ink. */
+.chart-legend .figure-waiting,
+.chart-tooltip .figure-waiting {
+  color: inherit;
+}
+
 .chart-tooltip {
   min-width: 188px;
   max-width: 260px;
@@ -91,6 +221,32 @@
 @media (max-width: 767px) {
   .chart-legend {
     gap: 6px 16px;
+  }
+}
+
+/* Beside the queue chart of a port. */
+.queue-figures {
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin: 28px 0 0;
+}
+/* Under a chart: the next row to open lies against the one before. Its words can wrap. */
+.chart + .table-disclosure {
+  margin-top: 0;
+}
+.chart + .table-disclosure > summary {
+  padding-block: 11px;
+}
+.chart ~ .fine-print {
+  margin: 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1023px) {
+  .queue-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin-top: 1.25rem;
   }
 }
 

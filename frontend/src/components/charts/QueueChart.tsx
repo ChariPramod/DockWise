@@ -1,170 +1,201 @@
-import { useMemo } from 'react';
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
+import { memo, useMemo, type ReactNode } from 'react';
 import type { QueuePoint, QueueResponse } from '../../api/types';
-import { breakGaps, DAILY_FROM, gapThresholdDays, includesSampledDays, niceMax, timeTicks, windowDays } from '../../lib/chart';
-import { formatCount, formatInteger, formatTick, INK, parseIsoDate, SERIES } from '../../lib/display';
+import { archiveJoins, byDay, countScale, DAILY_FROM, includesSampledDays, lineRuns, spreadLabels, timeTicks, windowDays } from '../../lib/chart';
+import { formatCount, formatDateRange, formatInteger, parseIsoDate, SERIES } from '../../lib/display';
 import { DateText, Num } from '../Num';
-import { AXIS_TICK, CHART_MARGIN, ChartLegend, DataTableDisclosure, TooltipBox, TooltipRow } from './common';
+import { ChartFrame, ChartTable, type ChartFrameProps } from './ChartFrame';
+import { ChartLegend, TooltipBox, TooltipRow } from './common';
+import { EndLabel, Plot, PlotLine, PlotPoint, usePick, usePlotBox, usePlotScale } from './Plot';
 
-interface Row {
-  t: number;
-  waiting: number | null;
-  at_berth: number | null;
-  /** A blank inserted inside a long gap so the lines break there. */
-  gap?: true;
-}
+const NOT_MEASURED = 'not measured for this day';
 
-function QueueTooltip({ active, payload, label }: TooltipContentProps) {
-  const row = payload?.[0]?.payload as Row | undefined;
-  if (!active || !row || row.gap) return null;
+/** Every figure of the window, with those that the chart has no room for. */
+export const QueueTable = memo(function QueueTable({ series, port }: { series: QueuePoint[]; port: string }) {
   return (
-    <TooltipBox t={label as number}>
-      <TooltipRow color={SERIES.waiting} label="Ships waiting" value={formatCount(row.waiting)} waiting />
-      <TooltipRow color={SERIES.atBerth} label="At berth" value={formatCount(row.at_berth)} />
-    </TooltipBox>
-  );
-}
-
-export function QueueTable({ series }: { series: QueuePoint[] }) {
-  return (
-    <div className="table-scroll" role="region" aria-label="Queue history table" tabIndex={0}>
-      <table className="data-table compact">
-        <caption>Daily averages on each day with data. Peak is the most ships waiting in any hour.</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col" className="num-cell">Ships waiting</th>
-            <th scope="col" className="num-cell">Peak waiting</th>
-            <th scope="col" className="num-cell">Cargo waiting</th>
-            <th scope="col" className="num-cell">Tankers waiting</th>
-            <th scope="col" className="num-cell">At berth</th>
-            <th scope="col" className="num-cell">Berth arrivals</th>
-            <th scope="col" className="num-cell">Mean wait (h)</th>
+    <ChartTable
+      wide
+      label={`Queue history of ${port}, day by day`}
+      note={
+        <>
+          Daily averages, newest first. {formatInteger(series.length)} days in all. Peak is the most ships waiting in any hour of the day.
+        </>
+      }
+    >
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col" className="num-cell">Ships waiting</th>
+          <th scope="col" className="num-cell">At berth</th>
+          <th scope="col" className="num-cell">Peak waiting</th>
+          <th scope="col" className="num-cell">Cargo waiting</th>
+          <th scope="col" className="num-cell">Tankers waiting</th>
+          <th scope="col" className="num-cell">Berth arrivals</th>
+          <th scope="col" className="num-cell">Mean wait (h)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {[...series].reverse().map((p) => (
+          <tr key={p.date}>
+            <th scope="row">
+              <DateText iso={p.date} />
+            </th>
+            <td className="num-cell">
+              <Num waiting value={p.waiting} />
+            </td>
+            <td className="num-cell">
+              <Num value={p.at_berth} />
+            </td>
+            <td className="num-cell">
+              <Num waiting value={p.waiting_max} />
+            </td>
+            <td className="num-cell">
+              <Num waiting value={p.waiting_cargo} />
+            </td>
+            <td className="num-cell">
+              <Num waiting value={p.waiting_tanker} />
+            </td>
+            <td className="num-cell">
+              <Num value={p.berth_arrivals} format={formatInteger} missing={NOT_MEASURED} />
+            </td>
+            <td className="num-cell">
+              <Num value={p.wait_hours_mean} format={formatInteger} missing={NOT_MEASURED} />
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {[...series].reverse().map((p) => (
-            <tr key={p.date}>
-              <th scope="row">
-                <DateText iso={p.date} />
-              </th>
-              <td className="num-cell">
-                <Num waiting value={p.waiting} />
-              </td>
-              <td className="num-cell">
-                <Num value={p.waiting_max} />
-              </td>
-              <td className="num-cell">
-                <Num value={p.waiting_cargo} />
-              </td>
-              <td className="num-cell">
-                <Num value={p.waiting_tanker} />
-              </td>
-              <td className="num-cell">
-                <Num value={p.at_berth} />
-              </td>
-              <td className="num-cell">
-                <Num value={p.berth_arrivals} format={formatInteger} missing="not measured for this day" />
-              </td>
-              <td className="num-cell">
-                <Num value={p.wait_hours_mean} format={formatInteger} missing="not measured for this day" />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </ChartTable>
   );
+});
+
+interface QueueChartProps extends Pick<ChartFrameProps, 'level' | 'control' | 'busy'> {
+  data: QueueResponse;
+  title?: string;
 }
 
-/** Ships waiting and at berth over a window, one point per day with data. */
-export function QueueChart({ data }: { data: QueueResponse }) {
-  const startMs = parseIsoDate(data.start) ?? 0;
-  const endMs = parseIsoDate(data.end) ?? 0;
+/** Ships waiting and ships at berth at one port, day by day. */
+export function QueueChart({ data, title = `${data.port} queue`, level, control, busy }: QueueChartProps) {
+  const from = parseIsoDate(data.start) ?? 0;
+  const to = parseIsoDate(data.end) ?? 0;
 
-  const { rows, threshold, values } = useMemo(() => {
-    const points: Row[] = data.series
-      .map((p) => ({ t: parseIsoDate(p.date), waiting: p.waiting, at_berth: p.at_berth }))
-      .filter((r): r is Row => r.t !== null)
-      .sort((a, b) => a.t - b.t);
-    const gap = gapThresholdDays(points.map((r) => r.t));
+  const { days, waiting, atBerth, counts, joins, broken } = useMemo(() => {
+    const points = byDay(data.series);
+    const times = points.map((p) => p.t);
+    const wait = points.map((p) => p.waiting);
+    const berth = points.map((p) => p.at_berth);
+    const canJoin = archiveJoins(times);
     return {
-      rows: breakGaps(points, gap, (t): Row => ({ t, waiting: null, at_berth: null, gap: true })),
-      threshold: Math.round(gap),
-      values: points.flatMap((r) => [r.waiting, r.at_berth]),
+      days: times,
+      waiting: wait,
+      atBerth: berth,
+      counts: countScale([...wait, ...berth]),
+      joins: canJoin,
+      broken: lineRuns(times, wait, canJoin).length > 1 || lineRuns(times, berth, canJoin).length > 1,
     };
   }, [data.series]);
 
-  const { ticks, step } = timeTicks(startMs, endMs, 6);
-  const yMax = niceMax(values, 4);
-  const days = data.stats.days ?? data.series.length;
-  const totalDays = windowDays(startMs, endMs);
+  const [boxRef, box] = usePlotBox({ height: [320, 240], right: [104, 6] });
+  const scale = usePlotScale(box, from, to, counts.top);
+  const ticks = useMemo(() => timeTicks(from, to, box.right - box.left), [from, to, box]);
+  const pick = usePick(days);
+
+  // The last figures are those of the last day of the window, never those of an earlier one.
+  const last = days[days.length - 1] === to ? days.length - 1 : null;
+  const shown = pick.index ?? last;
+  const at = (values: (number | null)[], i: number | null) => (i === null ? null : (values[i] ?? null));
+  const legendValue = (values: (number | null)[], isWaiting: boolean): ReactNode =>
+    box.compact ? <Num waiting={isWaiting} value={at(values, shown)} missing="no figure for this day" /> : undefined;
+
+  const lastWaiting = at(waiting, last);
+  const lastBerth = at(atBerth, last);
+  const ends = [
+    { key: 'waiting', name: 'Waiting', value: lastWaiting, className: 'plot-end-waiting plot-end-lean' },
+    { key: 'berth', name: 'At berth', value: lastBerth, className: undefined },
+  ].filter((end): end is typeof end & { value: number } => end.value !== null);
+  const endYs = spreadLabels(
+    ends.map((end) => scale.y(end.value)),
+    box.bottom,
+  );
+
+  const covered = data.stats.days ?? days.length;
+  const total = windowDays(from, to);
+  const dotSize = box.compact ? 1.5 : 2;
+  const points = (i: number, r: number) => (
+    <>
+      <PlotPoint scale={scale} day={days[i] as number} value={atBerth[i]} color={SERIES.atBerth} r={r} />
+      <PlotPoint scale={scale} day={days[i] as number} value={waiting[i]} color={SERIES.waiting} r={r} />
+    </>
+  );
 
   return (
-    <figure className="chart">
-      <ChartLegend
-        label="Series"
-        items={[
-          { label: 'Ships waiting (daily average)', color: SERIES.waiting },
-          { label: 'Ships at berth (daily average)', color: SERIES.atBerth },
-        ]}
-      />
-      <div className="chart-frame" style={{ height: 280 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={CHART_MARGIN}>
-            <CartesianGrid vertical={false} stroke={INK.grid} />
-            <XAxis
-              dataKey="t"
-              type="number"
-              scale="time"
-              domain={[startMs, endMs]}
-              ticks={ticks}
-              tickFormatter={(v: number) => formatTick(v, step)}
-              tick={AXIS_TICK}
-              stroke={INK.axis}
-              tickLine={false}
-              minTickGap={12}
-            />
-            <YAxis domain={[0, yMax]} allowDecimals={false} width={36} tick={AXIS_TICK} stroke={INK.axis} tickLine={false} axisLine={false} />
-            <Tooltip content={QueueTooltip} cursor={{ stroke: INK.pointer }} isAnimationActive={false} />
-            <Line
-              type="linear"
-              dataKey="waiting"
-              name="Ships waiting"
-              stroke={SERIES.waiting}
-              strokeWidth={2}
-              dot={{ r: 4, fill: SERIES.waiting, stroke: INK.surface, strokeWidth: 2 }}
-              activeDot={{ r: 6, stroke: INK.surface, strokeWidth: 2 }}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-            <Line
-              type="linear"
-              dataKey="at_berth"
-              name="At berth"
-              stroke={SERIES.atBerth}
-              strokeWidth={2}
-              dot={{ r: 4, fill: SERIES.atBerth, stroke: INK.surface, strokeWidth: 2 }}
-              activeDot={{ r: 6, stroke: INK.surface, strokeWidth: 2 }}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <figcaption>
-        <DateText iso={data.start} /> to <DateText iso={data.end} />: {days} of {totalDays} days have data, marked by dots.
-        {includesSampledDays(startMs) ? (
+    <ChartFrame
+      title={title}
+      level={level}
+      date={data.end}
+      control={control}
+      busy={busy}
+      legend={
+        <ChartLegend
+          label="Lines"
+          items={[
+            { label: 'Ships waiting', color: SERIES.waiting, value: legendValue(waiting, true) },
+            { label: 'At berth', color: SERIES.atBerth, value: legendValue(atBerth, false) },
+          ]}
+        />
+      }
+      note={
+        <>
+          Daily averages of cargo ships and tankers. A ship that has waited for more than 30 days is idle and is left out.
+          {covered < total ? (
+            <>
+              {' '}
+              {formatInteger(covered)} of the {formatInteger(total)} days have data.
+            </>
+          ) : null}
+          {includesSampledDays(from) ? (
+            <>
+              {' '}
+              Before <DateText iso={DAILY_FROM} /> only sampled days were processed: each one has a dot.
+            </>
+          ) : null}
+          {broken ? ' The line breaks where days are missing.' : null}
+        </>
+      }
+      table={<QueueTable series={data.series} port={data.port} />}
+    >
+      <Plot
+        boxRef={boxRef}
+        box={box}
+        scale={scale}
+        name={`Ships waiting and at berth at ${data.port}, ${formatDateRange(data.start, data.end) ?? ''}`}
+        unit="Ships"
+        counts={counts}
+        ticks={ticks}
+        days={days}
+        pick={pick}
+        words={(i) => `Ships waiting ${formatCount(waiting[i]) ?? 'not available'}, at berth ${formatCount(atBerth[i]) ?? 'not available'}.`}
+        readout={
+          pick.index === null ? null : (
+            <TooltipBox t={days[pick.index]}>
+              <TooltipRow color={SERIES.waiting} label="Ships waiting" value={formatCount(waiting[pick.index])} waiting />
+              <TooltipRow color={SERIES.atBerth} label="At berth" value={formatCount(atBerth[pick.index])} />
+            </TooltipBox>
+          )
+        }
+        front={
           <>
-            {' '}
-            The archive is processed for every day from <DateText iso={DAILY_FROM} />, and for sampled days only before that.
+            {pick.index !== null ? points(pick.index, 5) : last !== null ? points(last, 4) : null}
+            {box.compact
+              ? null
+              : ends.map((end, i) => (
+                  <EndLabel key={end.key} x={box.right + 10} y={endYs[i] as number} name={end.name} value={formatCount(end.value)} className={end.className} />
+                ))}
           </>
-        ) : null}{' '}
-        Lines join neighbouring days up to {threshold} days apart and longer gaps are left blank.
-      </figcaption>
-      <DataTableDisclosure>
-        <QueueTable series={data.series} />
-      </DataTableDisclosure>
-    </figure>
+        }
+      >
+        {/* Ships waiting lie on top: they are what the page is about. */}
+        <PlotLine scale={scale} days={days} values={atBerth} color={SERIES.atBerth} joins={joins} dots="days" dotSize={dotSize} />
+        <PlotLine scale={scale} days={days} values={waiting} color={SERIES.waiting} joins={joins} dots="days" dotSize={dotSize} />
+      </Plot>
+    </ChartFrame>
   );
 }

@@ -1,21 +1,38 @@
 import { useState, type ReactNode } from 'react';
-import { Symbols } from 'recharts';
 import type { SeriesShape } from '../../lib/display';
-import { formatDate, INK, toIsoDate } from '../../lib/display';
+import { CATEGORICAL, CATEGORICAL_SHAPES, formatDate, INK, toIsoDate } from '../../lib/display';
 import { Icon } from '../Icon';
+import { Missing } from '../Num';
 
-export const AXIS_TICK = { fill: INK.secondary, fontSize: 12 } as const;
-export const CHART_MARGIN = { top: 12, right: 16, bottom: 4, left: 0 } as const;
+/** The marker of each port on the Compare page, drawn around (0, 0). */
+const MARKERS: Record<SeriesShape, string> = {
+  square: 'm-4 -4h8v8h-8z',
+  cross: 'm-1.6 -5h3.2v3.4h3.4v3.2h-3.4v3.4h-3.2v-3.4h-3.4v-3.2h3.4z',
+  star: 'm0 -5.8l1.5 4 4.3 .2 -3.4 2.6 1.2 4.1 -3.6 -2.4 -3.6 2.4 1.2 -4.1 -3.4 -2.6 4.3 -.2z',
+  wye: 'm-1.6 5.6v-4.7l-4 -2.3 1.6 -2.8 4 2.3 4 -2.3 1.6 2.8 -4 2.3v4.7z',
+};
+
+/** The outline in the page colour keeps the marker clear of the line it stands on. */
+export function Marker({ shape, color, x, y, ring = 1.25 }: { shape: SeriesShape; color: string; x: number; y: number; ring?: number }) {
+  // Under the fill and twice as wide, so that all of the outline lies outside the shape.
+  return <path d={`M${x} ${y}${MARKERS[shape]}`} fill={color} stroke={INK.surface} strokeWidth={2 * ring} strokeLinejoin="round" paintOrder="stroke" />;
+}
+
+/** The colour and marker that belong to a port's slot on the Compare page. */
+export function portLook(slot: number): { color: string; symbol: SeriesShape } {
+  const i = slot % CATEGORICAL.length;
+  return { color: CATEGORICAL[i] as string, symbol: CATEGORICAL_SHAPES[i] as SeriesShape };
+}
 
 export interface LegendItem {
   label: string;
   color: string;
   /**
-   * line: a stroke; band: an interval; dot: a waiting ship or a single point; square: a
-   * ship at berth; ring: an idle ship; anchorage: a charted outline; guide: a dashed
-   * reference line.
+   * line: a stroke; points: a stroke with a dot on every day; band: an interval; dot: a
+   * waiting ship or a single point; square: a ship at berth; ring: an idle ship; anchorage:
+   * a charted outline; guide: a dashed reference line.
    */
-  kind?: 'line' | 'band' | 'dot' | 'square' | 'ring' | 'anchorage' | 'guide';
+  kind?: 'line' | 'points' | 'band' | 'dot' | 'square' | 'ring' | 'anchorage' | 'guide';
   /** Marker shape drawn on the line, for series told apart by shape as well as colour. */
   symbol?: SeriesShape;
   /** The last figure of the series: a <Num>, with `waiting` for ships waiting. */
@@ -26,6 +43,13 @@ type KeyLook = Pick<LegendItem, 'color' | 'kind' | 'symbol'>;
 
 function keyShape({ kind = 'line', color, symbol }: KeyLook): ReactNode {
   switch (kind) {
+    case 'points':
+      return (
+        <>
+          <path d="M0 7H24" stroke={color} strokeWidth="2" />
+          <circle cx="12" cy="7" r="3.75" fill={color} stroke={INK.surface} strokeWidth="1.5" />
+        </>
+      );
     case 'band':
       return <rect y="1" width="24" height="12" fill={color} />;
     case 'dot':
@@ -43,9 +67,7 @@ function keyShape({ kind = 'line', color, symbol }: KeyLook): ReactNode {
       return (
         <>
           <path d="M0 7H24" stroke={color} strokeWidth="2" />
-          {symbol ? (
-            <Symbols cx={12} cy={7} type={symbol} size={10} sizeType="diameter" fill={color} stroke={INK.surface} strokeWidth={1} />
-          ) : null}
+          {symbol ? <Marker shape={symbol} color={color} x={12} y={7} ring={1} /> : null}
         </>
       );
   }
@@ -99,7 +121,7 @@ export function TooltipRow({ label, value, waiting = false, ...look }: TooltipRo
         <LegendKey item={look} />
         {label}
       </dt>
-      <dd className={waiting && value !== null ? 'figure-waiting' : undefined}>{value ?? 'not available'}</dd>
+      <dd className={waiting && value !== null ? 'figure-waiting' : undefined}>{value ?? <Missing reason="no figure for this day" />}</dd>
     </div>
   );
 }
