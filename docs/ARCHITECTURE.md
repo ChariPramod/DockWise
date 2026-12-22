@@ -546,7 +546,7 @@ FastAPI, `src/dockwise/api/app.py`, prefix `/api/v3`, OpenAPI docs at `/docs`.
 | `GET /ports/{port}/forecast` | 1-14 day forecast with interval, or why there is none |
 | `GET /ports/{port}/wait-time?vessel_class=&length_m=` | waiting-time estimate |
 | `GET /ports/{port}/vessels`, `GET /vessels` | ships waiting, idle or at berth in the last observed hour, or why there are none |
-| `GET /anomalies?port=&since=&limit=` | flagged periods still running on or after `since` |
+| `GET /anomalies?port=&region=&since=&limit=&offset=` | flagged periods still running on or after `since`; `total` counts all that fit |
 | `GET /compare?ports=a,b` | side by side |
 | `GET /rank?metric=&region=&n=&ascending=` | top or bottom ports |
 | `GET /models` | model cards and gate decisions |

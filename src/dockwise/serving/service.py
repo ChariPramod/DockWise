@@ -452,34 +452,55 @@ def vessels(port: str | None = None, state: str | None = None) -> dict:
             "items": items, "freshness": _freshness(s)}
 
 
+def _region(s: snap.Snapshot, region: str) -> str:
+    """The region as the ports table writes it, whatever the case it was typed in."""
+    known = sorted(s.ports["region"].dropna().unique())
+    for name in known:
+        if name.lower() == region.strip().lower():
+            return name
+    raise InvalidInput(f"region must be one of: {', '.join(known)}")
+
+
 def _day(value: object) -> date | None:
     return value if isinstance(value, date) and pd.notna(value) else None
 
 
-def anomalies(port: str | None = None, since: date | None = None, limit: int = 50) -> dict:
+def anomalies(port: str | None = None, since: date | None = None, limit: int = 50,
+              region: str | None = None, offset: int = 0) -> dict:
     """Flagged periods (runs of consecutive flagged days), newest first by first day.
 
     Each has its first and last day (`date`, `end_date`), its length in `days`, and the peak day
     (`peak_date`) that `observed` and `expected` describe; `peak_date` is null when a snapshot
     does not record it for a run of several days. `since` keeps the periods still under way on or
     after it, including those that began earlier. Nothing that begins after the data date is shown.
-    `port` is the display name of the port asked about (null when none was).
+    `port` is the display name of the port asked about (null when none was). `region` keeps one
+    region's ports. `total` counts every period that fits, `count` those in this answer: at most
+    `limit` of them, after the first `offset`.
     """
     s = _current()
     _check_day("since", since)
     _check_count("limit", limit)
+    if offset < 0:
+        raise InvalidInput("offset must be at least 0")
+    area = _region(s, region) if region else None
     row = _port_row(s, port) if port else None
     shown = row["display_name"] if row is not None else None
     a = s.anomalies
     if a.empty:
-        return {"count": 0, "items": [], "available": False, "port": shown, "freshness": _freshness(s)}
+        return {"count": 0, "total": 0, "items": [], "available": False, "port": shown, "region": area,
+                "freshness": _freshness(s)}
     a = a[a["date"] <= s.as_of]
+    if area:
+        a = a[a["port"].isin(s.ports.loc[s.ports["region"] == area, "name"])]
     if row is not None:
         a = a[a["port"] == row["name"]]
     if since:
         ends = a["end_date"].where(a["end_date"].notna(), a["date"]) if "end_date" in a.columns else a["date"]
         a = a[ends >= since]
-    a = a.sort_values(["date", "score"], ascending=[False, False]).head(min(limit, MAX_ANOMALIES))
+    total = len(a)
+    # the port and the kind settle ties, so that pages neither repeat nor skip a period
+    a = a.sort_values(["date", "score", "port", "kind"], ascending=[False, False, True, True])
+    a = a.iloc[offset:offset + min(limit, MAX_ANOMALIES)]
     items = []
     for r in a.to_dict("records"):
         start, end = r["date"], _day(r.get("end_date")) or r["date"]
@@ -493,7 +514,8 @@ def anomalies(port: str | None = None, since: date | None = None, limit: int = 5
             "explanation": r["explanation"] if isinstance(r.get("explanation"), str) else "",
             "event": r.get("event") if isinstance(r.get("event"), str) else None,
         })
-    return {"count": len(items), "items": items, "available": True, "port": shown, "freshness": _freshness(s)}
+    return {"count": len(items), "total": total, "items": items, "available": True, "port": shown, "region": area,
+            "freshness": _freshness(s)}
 
 
 def compare(ports: list[str]) -> dict:

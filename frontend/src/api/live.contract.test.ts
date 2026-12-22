@@ -194,6 +194,7 @@ describe.skipIf(!LIVE)('live API contract', () => {
     expect(typeof a.available).toBe('boolean');
     expect(a.freshness.data_through).toMatch(isoDate);
     expect(a.count).toBe(a.items.length);
+    expect(a.total).toBeGreaterThanOrEqual(a.count);
     for (const item of a.items) {
       expect(item.date).toMatch(isoDate);
       expect(item.end_date).toMatch(isoDate);
@@ -209,6 +210,10 @@ describe.skipIf(!LIVE)('live API contract', () => {
     }
     const byPort = await api.anomalies({ port: 'savannah', limit: 5 });
     expect(byPort.items.every((i) => i.key === 'Savannah')).toBe(true);
+    const secondPage = await api.anomalies({ limit: 2, offset: 2 });
+    expect(secondPage.items).toEqual(a.items.slice(2, 4));
+    const gulf = await api.anomalies({ region: 'Gulf Coast', limit: 5 });
+    expect(gulf.total).toBeLessThanOrEqual(a.total);
     // `since` lists the periods still under way on or after it, also those that started before it.
     const last = a.items.find((i) => i.end_date > i.date);
     if (last) {

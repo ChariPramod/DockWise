@@ -321,6 +321,8 @@ export type VesselsResponse = VesselsAvailable | VesselsUnavailable;
 export interface AnomaliesResponse {
   /** Flagged periods returned (at most the limit asked for), not flagged days. */
   count: number;
+  /** All flagged periods that fit the filter, also those beyond the limit. */
+  total: number;
   /**
    * Newest first by start date. With `since`, the periods still under way on or after it,
    * including those that started earlier.

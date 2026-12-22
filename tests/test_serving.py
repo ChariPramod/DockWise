@@ -299,7 +299,8 @@ def test_bad_dates_and_counts_are_rejected_with_422(snapshot_env):
     client = TestClient(create_app())
     for url in ("/api/v3/ports/savannah/queue?end=0001-01-01", "/api/v3/ports/savannah/queue?start=9999-12-31",
                 "/api/v3/ports/savannah/queue?start=2025-06-30&end=2025-06-01", "/api/v3/anomalies?since=0001-01-01",
-                "/api/v3/anomalies?limit=0", "/api/v3/anomalies?limit=501", "/api/v3/ports/savannah/wait-time?length_m=5"):
+                "/api/v3/anomalies?limit=0", "/api/v3/anomalies?limit=501",
+                "/api/v3/anomalies?offset=-1", "/api/v3/anomalies?region=Gulf", "/api/v3/ports/savannah/wait-time?length_m=5"):
         response = client.get(url)
         assert response.status_code == 422, url
     with pytest.raises(service.InvalidInput):
@@ -412,6 +413,30 @@ def test_anomalies_are_periods_with_their_end_peak_and_length(snapshot_env):
     everything = service.anomalies()["items"]
     assert len(everything) == 3 and everything[-1]["peak_date"] is None
     assert service.anomalies(port="charleston")["port"] == "Charleston"
+
+
+def test_anomalies_can_be_paged_and_kept_to_one_region(snapshot_env):
+    base = {"kind": "queue_build", "score": 3.0, "observed": 15.0, "expected": 6.0, "explanation": "built up",
+            "event": None, "days": 1, "peak_date": None}
+    # the same day and score everywhere, so only the tie-break keeps the pages apart
+    ports = pd.read_parquet(snap_dir(snapshot_env) / "ports.parquet")
+    day = AS_OF - timedelta(days=3)
+    rewrite(snapshot_env, "anomalies", pd.DataFrame(
+        [{**base, "port": name, "date": day, "end_date": day} for name in ports["name"]]))
+    everything = service.anomalies()
+    assert everything["total"] == everything["count"] == len(ports)
+    pages = [service.anomalies(limit=2, offset=n) for n in range(0, len(ports), 2)]
+    assert [a["key"] for p in pages for a in p["items"]] == [a["key"] for a in everything["items"]]
+    assert {p["total"] for p in pages} == {len(ports)}
+    beyond = service.anomalies(offset=len(ports))
+    assert (beyond["count"], beyond["total"], beyond["items"]) == (0, len(ports), [])
+
+    east = service.anomalies(region="east coast", limit=1)
+    names = set(ports.loc[ports["region"] == "East Coast", "name"])
+    assert (east["region"], east["count"], east["total"]) == ("East Coast", 1, len(names))
+    assert {a["key"] for a in service.anomalies(region="East Coast")["items"]} == names
+    with pytest.raises(service.InvalidInput, match="East Coast"):
+        service.anomalies(region="Gulf")
 
 
 # ── forecast accuracy (frontend change 5) ─────────────────────────────────────

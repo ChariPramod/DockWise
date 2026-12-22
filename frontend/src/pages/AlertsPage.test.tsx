@@ -39,7 +39,13 @@ function run(port: PortSummary, date: string, days: number, explanation: string)
   return { ...laRun, port: port.port, key: port.key, date, end_date: endDate, peak_date: endDate, days, explanation };
 }
 
-const flags = (items: Anomaly[]): AnomaliesResponse => ({ count: items.length, items, available: true, freshness });
+const flags = (items: Anomaly[]): AnomaliesResponse => ({
+  count: items.length,
+  total: items.length,
+  items,
+  available: true,
+  freshness,
+});
 
 /** The value a list item gives for one fact ("Peak day", ...). */
 function fact(item: HTMLElement, label: string): string | null | undefined {
