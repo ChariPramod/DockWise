@@ -109,7 +109,7 @@ def install_demo(source: str | None = None, *, force: bool = False) -> Path:
         if target.exists():
             shutil.rmtree(target)
         shutil.move(Path(tmp) / DEMO_DIR, target)
-    snapshot.CURRENT_FILE.write_text(json.dumps({"path": str(target.relative_to(snapshot.SERVING_DIR))}))
+    snapshot.CURRENT_FILE.write_text(json.dumps({"path": target.relative_to(snapshot.SERVING_DIR).as_posix()}))
     return target
 
 
