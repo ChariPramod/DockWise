@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 
 from dockwise.ingest import bts, geofences
-from dockwise.labels import port_day, states, validate, vessels
+from dockwise.labels import episodes, port_day, states, validate, vessels
 from dockwise.models.common import md_table
 
 # Container lines, and owners whose fleets are container ships only, that the
@@ -59,8 +59,17 @@ def tags(hours: pd.DataFrame, names: pd.Series, dock_share: float, ship_share: f
     return out.index[out["container"]]
 
 
-def agreement(bts_states: pd.DataFrame, official: pd.DataFrame, container: pd.Index) -> dict[str, str]:
-    labels = port_day.occupancy(bts_states, container)
+def idle_stretches() -> pd.DataFrame | None:
+    """The stretches of long waits the panel does not count as waiting (`port_day.idle_spells`)."""
+    if not episodes.EPISODES_FILE.exists():
+        return None
+    ep = pd.read_parquet(episodes.EPISODES_FILE, columns=["mmsi", "start", "end", "idle"])
+    return port_day.idle_spells(ep)
+
+
+def agreement(bts_states: pd.DataFrame, official: pd.DataFrame, container: pd.Index,
+              idle: pd.DataFrame | None) -> dict[str, str]:
+    labels = port_day.occupancy(bts_states, container, idle)
     joined = validate.series_joined(labels=labels, official=official)
     out = {}
     for seg in SEGMENTS:
@@ -75,7 +84,9 @@ def main() -> None:
     late_bts = {d for d in official["date"].unique() if date(2024, 10, 1) <= d <= date(2025, 3, 18)}
     dev_days = [d for d in built if d < date(2024, 6, 1) or d in late_bts]
     bts_days = sorted(set(official["date"].unique()) & set(built))
-    bts_states = states.load(bts_days, columns=["mmsi", "hour", "state", "vessel_class", "port", "large"])
+    bts_states = states.load(bts_days, columns=["mmsi", "hour", "state", "vessel_class", "port", "large",
+                                                "near_port"])
+    idle = idle_stretches()
     print(f"{len(built)} built days; development approximation {len(dev_days)}; {len(bts_days)} BTS dates\n")
 
     h_all, n_all = vessels.berth_hours(built)
@@ -98,7 +109,7 @@ def main() -> None:
                                 ("development hours, full-build docks", h_dev, d_all),
                                 ("full-build hours, development docks", h_all, d_dev),
                                 ("full-build hours, full-build docks", h_all, d_all)):
-        a = agreement(bts_states, official, shares(hours, docks))
+        a = agreement(bts_states, official, shares(hours, docks), idle)
         rows.append({"register": label, "LA-LB near shore, 2021": a[SEGMENTS[0]]})
     print(md_table(pd.DataFrame(rows)), "\n")
 
@@ -108,7 +119,7 @@ def main() -> None:
         for dock_share, ship_share in GRID:
             check = with_list(pattern, lambda d=dock_share, s=ship_share: vessels.check(h_all, n_all, d, s))
             container = with_list(pattern, lambda d=dock_share, s=ship_share: tags(h_all, n_all, d, s))
-            a = agreement(bts_states, official, container)
+            a = agreement(bts_states, official, container, idle)
             rows.append({"list": list_name, "dock share": dock_share, "ship share": ship_share,
                          "liner-named": check["liner_named"], "recall": check["liner_recall"],
                          "car carriers and bulkers tagged": check["other_tagged"], "tagged": check["tagged"],
@@ -144,9 +155,10 @@ def main() -> None:
     register = vessels.load().set_index("mmsi")["container"]
     la_lb = official.loc[official["series"] == "LA-LB awaiting berth", "date"]
     near = sorted({d for d in la_lb if d < validate.OFFSHORE_QUEUE_START} & set(bts_days))
-    # the hours the panel counts (feed gaps left out), as in agreement() above
+    # the hours the panel counts (feed gaps and idle stretches left out), as in agreement() above
     good, hours, _ = port_day.hour_coverage(bts_states)
-    w = bts_states[(bts_states["hour"].dt.date.isin(near)) & bts_states["hour"].isin(good)
+    counted = ~port_day.in_spells(bts_states, idle) if idle is not None else True
+    w = bts_states[(bts_states["hour"].dt.date.isin(near)) & bts_states["hour"].isin(good) & counted
                    & (bts_states["state"] == "waiting") & (bts_states["vessel_class"] == "cargo")
                    & (bts_states["port"] == validate.LA_LB)]
     day = w["hour"].dt.date

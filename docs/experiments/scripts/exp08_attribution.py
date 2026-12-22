@@ -22,10 +22,8 @@ described as they would be at prediction time (attributed ports):
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
-from dockwise.evaluation import metrics
 from dockwise.labels import episodes as episodes_mod
 from dockwise.models import common, remaining_wait, wait_time
 
@@ -64,10 +62,7 @@ def main() -> None:
     }
     y = test_a["y"].to_numpy()
     losses = {name: remaining_wait.interval_log_loss(y, *m.hazards(test_a)) for name, m in fitted.items()}
-    clusters = pd.to_datetime(test_a["start_date"]).to_numpy()
-
-    def gain(v: np.ndarray) -> float:
-        return 1.0 - v[:, 0].mean() / max(v[:, 1].mean(), 1e-12)
+    start_days = test_a["start_date"].to_numpy()
 
     rows = [{"scored on attributed ports": k, "interval log loss": round(float(v.mean()), 4)}
             for k, v in losses.items()]
@@ -76,7 +71,7 @@ def main() -> None:
              ("model, trained on berth ports (as served before)", "life table, attributed ports"),
              ("model, trained on attributed ports", "model, trained on berth ports (as served before)")]
     for a, b in pairs:
-        lo, hi = metrics.cluster_bootstrap_ci(np.column_stack([losses[a], losses[b]]), clusters, gain, n_boot=300)
+        lo, hi = remaining_wait.improvement_ci(losses[a], losses[b], start_days, n_boot=300)
         print(f"- {a} against {b}: improvement 95% CI {lo:.1%} to {hi:.1%}")
 
 

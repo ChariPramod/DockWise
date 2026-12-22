@@ -4,8 +4,20 @@ Each classifier threshold is halved and doubled in turn, with every other
 rule left as it is. The BTS dates of the held-out period are reclassified
 from the stored vessel-hours. Every input the rules read is in those files
 (speed, navigation status, the area covered around each hour, position), so
-no AIS has to be re-read. The container-ship register is held fixed, so only
-the classification changes. For each variant the script reports:
+no AIS has to be re-read, with one exception: the files hold no vessel under
+MIN_LENGTH_M, so for a lower MIN_LENGTH_M the day's vessel-hours are rebuilt
+from the AIS positions. The radius variants rebuild the reference geography
+too, since how far the foreign borders are tested depends on the radius. The
+container-ship register is held fixed, so only the classification changes.
+
+MAX_WAIT_DAYS changes no state: it moves the point from which a long wait is
+idle and no longer counted (`port_day.idle_spells`), worked out from the
+stored episodes. Every other variant keeps the idle stretches of the stored
+episodes, since rebuilding episodes would mean reclassifying every day; the
+small craft that the 50 m variant adds have none, so all their waiting hours
+count.
+
+For each variant the script reports:
 
 * the change in the average number of ships waiting and at berth, summed over
   all ports, against the rules as they are;
@@ -20,13 +32,13 @@ which would mean re-reading the raw positions.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 
 from dockwise import config
 from dockwise.ingest import bts
-from dockwise.labels import port_day, reference, states, validate, vessels
+from dockwise.labels import episodes, port_day, reference, states, validate, vessels
 
 OUT_FILE = config.PROCESSED / "labels" / "sensitivity.parquet"
 # (label, {module: {constant: value}}); radii move together so that waiting and attribution agree
@@ -42,6 +54,10 @@ VARIANTS: list[tuple[str, dict]] = [
     ("berth: dock within 1,000 m (double)", {states: {"BERTH_DOCK_M": 1000.0}}),
     ("port radius 30 nm (half)", {reference: {"PORT_RADIUS_NM": 30.0, "ATTRIBUTION_RADIUS_NM": 30.0}}),
     ("port radius 120 nm (double)", {reference: {"PORT_RADIUS_NM": 120.0, "ATTRIBUTION_RADIUS_NM": 120.0}}),
+    ("small craft: under 50 m left out (half)", {states: {"MIN_LENGTH_M": 50}}),
+    ("small craft: under 200 m left out (double)", {states: {"MIN_LENGTH_M": 200}}),
+    ("idle: waiting over 15 days (half)", {episodes: {"MAX_WAIT_DAYS": 15, "MAX_WAIT_HOURS": 15 * 24}}),
+    ("idle: waiting over 60 days (double)", {episodes: {"MAX_WAIT_DAYS": 60, "MAX_WAIT_HOURS": 60 * 24}}),
 ]
 SERIES = ("LA-LB awaiting berth", "Savannah awaiting berth", "All U.S. ports awaiting berth",
           "East Coast anchored", "Gulf Coast anchored", "West Coast anchored")
@@ -59,6 +75,20 @@ def _with(constants: dict, fn):
             setattr(m, k, v)
 
 
+def _idle(ep: pd.DataFrame | None) -> pd.DataFrame | None:
+    """The idle stretches of the stored episodes under the current MAX_WAIT_DAYS."""
+    if ep is None:
+        return None
+    idle = (ep["state"] == "waiting") & (ep["hours"] > episodes.MAX_WAIT_HOURS)
+    return port_day.idle_spells(ep.assign(idle=idle))
+
+
+def _from_positions(day: date) -> pd.DataFrame:
+    """The day's vessel-hours rebuilt from the AIS positions, as `states.build_day` reads them."""
+    vh = states.vessel_hours([day - timedelta(days=1), day, day + timedelta(days=1)])
+    return vh[vh["hour"].dt.date == day]
+
+
 def main() -> None:
     official = bts.container_series()
     built = set(states.built_days())
@@ -67,12 +97,25 @@ def main() -> None:
         raise SystemExit("no classified BTS dates in the held-out period")
     container = vessels.container_ships()
     ref = reference.load()
+    refs = {label: _with(constants, reference.build) if reference in constants else ref
+            for label, constants in VARIANTS}
+    ep = (pd.read_parquet(episodes.EPISODES_FILE, columns=["mmsi", "state", "start", "end", "hours"])
+          if episodes.EPISODES_FILE.exists() else None)
+    idle = {label: _with(constants, lambda: _idle(ep)) for label, constants in VARIANTS}
+    smaller = {label for label, constants in VARIANTS
+               if constants.get(states, {}).get("MIN_LENGTH_M", states.MIN_LENGTH_M) < states.MIN_LENGTH_M}
     frames = {label: [] for label, _ in VARIANTS}
     for i, day in enumerate(days):
-        vh = pd.read_parquet(states.states_path(day))
+        stored = pd.read_parquet(states.states_path(day))
+        positions = _from_positions(day) if smaller else None
+        base = states.classify(stored, ref)
         for label, constants in VARIANTS:
-            out = _with(constants, lambda vh=vh: states.classify(vh, ref))
-            frames[label].append(port_day.occupancy(out, container))
+            if set(constants) <= {episodes}:  # the rules as they are, or MAX_WAIT_DAYS: the same states
+                out = base
+            else:
+                vh = positions if label in smaller else stored
+                out = _with(constants, lambda vh=vh, r=refs[label]: states.classify(vh, r))
+            frames[label].append(port_day.occupancy(out, container, idle[label]))
         if i % 20 == 0:
             print(f"  {i + 1}/{len(days)} days ({day})", flush=True)
 
