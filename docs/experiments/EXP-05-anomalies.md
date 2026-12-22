@@ -1,18 +1,21 @@
 # EXP-05: do the unusual-day flags catch real disruptions?
 
-**Status:** done on the full build. Tested on port disruptions from 1 January
-2025 to 30 September 2026, dated from sources other than AIS. **The four
-detectors did not beat a plain 95th-percentile threshold, so the threshold is
-what is served** (section "The gate").
+**Status:** done on the full build, and rerun after the December 2026 review.
+Tested on port disruptions from 1 January 2025 to 30 September 2026, dated from
+sources other than AIS. **The four detectors did not beat a plain
+95th-percentile threshold, so the threshold is what is served** (section "The
+gate").
 **Code:** [`src/dockwise/models/anomaly.py`](../../src/dockwise/models/anomaly.py)
-(`independent_events`, `evaluate`, `gate`, `event_table`); the event table is
+(`independent_events`, `evaluate`, `alert_episodes`, `gate`, `event_table`); the
+event table is
 [`src/dockwise/models/data/port_disruptions.json`](../../src/dockwise/models/data/port_disruptions.json);
 supplement [`scripts/exp05_breakdown.py`](scripts/exp05_breakdown.py).
 **Command:** `uv run dockwise models run anomaly`, then
 `uv run python docs/experiments/scripts/exp05_breakdown.py`.
 **Writes:** `data/processed/models/anomaly/`: `anomalies.parquet` (the served
-flags), `events.parquet` (every event-port pair, per detector and period),
-`report.md` and `card.json` (with `gate`, `evaluation`, `evaluation_2024` and
+flags), `runs.parquet` (every detector's flag runs), `events.parquet` (every
+event-port pair, per detector and period), `report.md` and `card.json` (with
+`gate`, `evaluation`, `evaluation_2024`, `evaluation_curated_and_portwatch` and
 `by_event`).
 
 ## What
@@ -28,10 +31,10 @@ happening (the alert burden).
 An alert list is only useful if its alerts mean something. Report 03 (R3) asks
 for an event table built from independent sources, thresholds frozen on 2024
 and a test on later events, a per-event table with exact binomial intervals,
-and no single F1. Until now the flags had been scored only on six curated 2024
-events and on IMF PortWatch's disruption list, which PortWatch itself derives
-from AIS, as DockWise does. Both are weak tests: the first is tiny, and the
-second shares the detectors' blind spots.
+and no single F1. Before this experiment the flags had been scored only on six
+curated 2024 events and on IMF PortWatch's disruption list, which PortWatch
+itself derives from AIS, as DockWise does. Both are weak tests: the first is
+tiny, and the second shares the detectors' blind spots.
 
 ## How
 
@@ -47,26 +50,39 @@ advisories, pilot associations' closure logs (published by a ship agent),
 port, union and company statements, and the trade press. Its
 [notes](../../src/dockwise/models/data/port_disruptions_notes.md) record the
 conventions, the searches that found nothing, the events rejected and why, and
-the dates it could not pin down. Three events were checked against their
-sources before use: the W-Sapphire explosion at Baltimore, the Brownsville
-channel closure and Tropical Storm Lala in Hawaii. The sources support all
-three; the Hawaii notice announces the port conditions as scheduled for that
-morning.
+the dates it could not pin down.
 
-The table has 107 events: 51 in 2024, 26 in 2025 and 30 in 2026. 92 are weather
+The table has 112 events: 53 in 2024, 27 in 2025 and 32 in 2026. 97 are weather
 (storms, fog, wind, ice); 8 are closures (a stuck dredge, a vehicle in the
 channel, a terminal fire, a collision, a capsizing, a tsunami warning, an
 explosion and an allision); 3 are strikes, 2 the Key Bridge collapse, 1 a
 software outage and 1 a demand shift (the spring 2025 tariff dip at Los
-Angeles-Long Beach). Each lists its ports by
-registry name, a start and end day (UTC, inclusive), a severity (full closure,
-partial restriction or work stoppage) and a confidence in the dates.
+Angeles-Long Beach). Each lists its ports by registry name, a start and end day
+(UTC, inclusive), a severity (56 full closures, 52 partial restrictions, 3 work
+stoppages and the traffic drop) and a confidence in the dates (28 high, 72
+medium, 12 low).
 
-Coverage is uneven, and the notes say so. Complete pilot logs exist only for
-the Sabine-Neches waterway (Port Arthur, Beaumont, Sabine Pass) and Lake
-Charles, so their short fog and wind closures are all listed. Elsewhere such
-closures are probably under-listed. The Sabine log has a gap from May to
-November 2025.
+**The table was corrected after an audit.** The first version had 107 events.
+The December 2026 review sampled 20 of them against their sources: 14 were
+supported and 6 partly supported. Where several ports were bundled into one
+event, some had taken the lead port's dates or severity. Each port now needs
+its own sources, which split five events and removed ports from others. In
+all, 46 of the 107 events changed in some field (section 7 of the notes). The
+corrections were made after the first test results were known, but from the
+sources, without looking at the flags.
+
+The audit also added a **6-hour rule**. The first and last UTC day of an event
+count only if the restriction covered at least 6 hours of that day. Otherwise
+the event starts a day later or ends a day earlier. A closure that begins
+minutes before the UTC day ends need not show in that day's average.
+
+Coverage is uneven, and the notes say so. A fog or wind closure without a
+named storm is listed only if it was long enough: about 18 hours without a
+break, a series of at least 24 hours in all with one long suspension in it, or
+at least five nights in a row. Complete pilot logs exist only for the
+Sabine-Neches waterway (Port Arthur, Beaumont, Sabine Pass) and Lake Charles,
+so every closure of that length is listed there. Elsewhere such closures are
+probably under-listed. The Sabine log has a gap from May to November 2025.
 
 ### The detectors, frozen
 
@@ -81,28 +97,47 @@ previous 365 days, and at least 2 ships.
 The thresholds were set on 1 January to 31 May 2024, the first days built, from
 the alert rate outside known events. The module was committed on 14 December
 2026, when the daily series the detectors run on covered only those five
-months, and its detectors and thresholds have not changed since. One thing was
-seen in between: the full build's report of the old scoring (34 of 67 curated
-and PortWatch event-ports caught, 4.1 flag runs per port-year). Nothing was
-changed after it. The berth-activity decline detector was added after looking
-at the Key Bridge collapse, so 2024 is not a clean test of it.
+months, and no threshold has changed since. They were not set again when the
+queue counts were rebuilt. One thing in the code did change after the first
+test: the z-score's spread (the MAD) now skips missing days, so the z-scores
+start on 29 January 2024 instead of 26 February. That changes flags in early
+2024, mostly by adding them, and none in the test period. The berth-activity
+decline detector was added after looking at the Key Bridge collapse, so 2024 is
+not a clean test of it.
 
-### Scoring, fixed before the run
+### Scoring
+
+Fixed before the first run, except the choice of ports, the delay and the alert
+burden, whose rules the review changed:
 
 * **Period.** Events starting from 1 January 2025 are the test. 2024 is
   reported separately as the development year.
 * **Pairs.** Each (event, port) pair is scored once, at ports the panel models
-  (77 with real traffic). Of the 257 event-port pairs the table lists for
-  disruptions, 28 are at ports that are not modelled: Calcasieu Pass LNG
-  Terminal, Fernandina, Green Bay, Hilo and Key West.
+  (73, chosen on their 2024 traffic) and with 56 days of history before the
+  event. The table lists 249 pairs for disruptions. 28 are at ports that are
+  not modelled: 17 at Calcasieu Pass LNG Terminal and the rest at Fernandina,
+  Hilo, Key West, Green Bay, Gulfport and the Louisiana Offshore Oil Port. 11
+  more start before 26 February 2024, too early to have the history. That
+  leaves 210 pairs: 101 in 2024 and 109 in the test.
+* **Events scored.** 45 of the 53 events of 2024: five start too early, and
+  three are only at ports that are not modelled. 56 of the 59 of 2025-26: the
+  others are the demand shift, Green Bay and Hilo.
 * **Detected** if any flag of that detector is on at that port at any time from
-  2 days before the event's start to 7 days after its end. Delay is the first
-  flagged day minus the start, counted from the window's start at the earliest.
+  2 days before the event's start to 7 days after its end.
+* **Delay** is the day the alert could first be raised minus the event's start,
+  counted from the window's start at the earliest. A berth-activity drop needs
+  two days running, so it is raised on its second day. The first run counted
+  from the first flagged day.
 * **Demand shifts** mark event windows but are not scored: a fall in demand is
   not a disruption.
-* **Alert burden:** flag runs per port-year that start in the period and overlap
-  no listed event's window. Not all of them are false alarms, since the table
-  misses many short closures. The share of runs inside a window is a lower
+* **Alert burden:** alert episodes per port-year that start in the period and
+  overlap no listed event's window. An episode is a detector's flagged days at
+  one port, with runs fewer than 7 quiet days apart merged. For the four
+  detectors together, all their flagged days are pooled first. The first run
+  counted single runs, and each detector's separately. The 7-day gap was chosen
+  after the counts had been seen, and the comparison depends on it (see
+  "Results"). Not all episodes outside events are false alarms, since the table
+  misses many short closures. The share of episodes inside a window is a lower
   bound on precision.
 * **Intervals:** exact (Clopper-Pearson) 95% intervals on recall.
 * **Breakdowns:** by event kind, severity and confidence.
@@ -121,149 +156,230 @@ that later data can test them again.
 
 ### Views chosen after the run
 
-Also chosen after seeing the main result, so descriptive only:
+The supplement computes eight views, all chosen after seeing the first result,
+so descriptive only:
 
 * recall by how long the event lasted;
 * recall at the ports with complete pilot logs, against the rest;
-* the threshold cut to its strongest runs, to raise as many alerts as the
+* the pairs lost because their port is not modelled;
+* the detectors against the threshold on the same pairs (the gate's test);
+* the threshold cut to its strongest episodes, to raise as many alerts as the
   detectors;
-* a stricter match that counts a flag only if it starts inside the window.
+* a stricter match that counts a flag only if it starts inside the window;
+* counts by event: an event is caught if any of its ports was flagged;
+* the large events of 2024 that the detectors were built around.
 
 ## Results
 
-### The test: 53 events from 2025-01-01, 115 event-port pairs
+### The test: 56 events from 2025-01-01, 109 event-port pairs
 
-| Detector | Pairs caught | Recall (95% interval) | Median delay, days | Flag runs | Runs per port-year outside events | Runs inside an event window |
-|---|---|---|---|---|---|---|
-| queue surge | 21 | 18.3% (11.7-26.5) | 2 | 208 | 1.37 | 11.5% |
-| sustained build-up | 20 | 17.4% (11.0-25.6) | 4.5 | 298 | 2.02 | 8.7% |
-| berth-activity drop | 7 | 6.1% (2.5-12.1) | 2 | 38 | 0.25 | 13.2% |
-| berth-activity decline | 2 | 1.7% (0.2-6.1) | 5.5 | 33 | 0.23 | 6.1% |
-| **the four together** | **31** | **27.0% (19.1-36.0)** | 2 | 577 | 3.87 | 9.9% |
-| **95th-percentile threshold** | **50** | **43.5% (34.3-53.0)** | 2 | 928 | 6.45 | 6.5% |
+| Detector | Pairs caught | Recall (95% interval) | Median delay, days | Flag runs | Alert episodes | Episodes per port-year outside events | Episodes inside an event window |
+|---|---|---|---|---|---|---|---|
+| queue surge | 21 | 19.3% (12.3-27.9) | 2 | 165 | 137 | 0.93 | 13.1% |
+| sustained build-up | 20 | 18.3% (11.6-26.9) | 3.5 | 260 | 201 | 1.44 | 8.5% |
+| berth-activity drop | 11 | 10.1% (5.1-17.3) | 4 | 53 | 50 | 0.33 | 16.0% |
+| berth-activity decline | 2 | 1.8% (0.2-6.5) | 2.5 | 25 | 23 | 0.16 | 8.7% |
+| **the four together** | **34** | **31.2% (22.7-40.8)** | 2 | 385 | 297 | 2.12 | 9.1% |
+| **95th-percentile threshold** | **48** | **44.0% (34.5-53.9)** | 2 | 775 | 505 | 3.65 | 7.7% |
 
 Counted by event rather than by pair (an event counts if any of its ports was
-flagged), the detectors caught 23 of the 53 events and the threshold 32.
+flagged), the detectors caught 24 of the 56 events and the threshold 33.
 
 ### The gate
 
-On the same 115 pairs, both caught 23, only the detectors 8, only the threshold
-27, and neither 57. The exact paired test gives p = 0.002 **in the threshold's
+On the same 109 pairs, both caught 23, only the detectors 11, only the threshold
+25, and neither 50. The exact paired test gives p = 0.029 **in the threshold's
 favour**, so the gate serves the threshold.
 
-The threshold also raises 1.6 times as many alerts, so the two views chosen
-after the run check that its lead is not just volume:
+That lead is not strong evidence. The p-value is close to the 5% level: with 23
+pairs caught only by the threshold instead of 25, it would be 0.058. The test
+also treats ports hit by the same storm as separate trials. But the decision
+does not rest on it. The detectors must win to ship, and they caught fewer
+pairs, so they do not ship whatever the p-value.
 
-* **The same number of alerts.** Cut to its 577 strongest runs in the test
-  period (by robust z), as many as the detectors raise, the threshold still
-  catches 40 pairs (34.8%, 26.1-44.2%), with 3.97 runs per port-year outside
-  events. On the same pairs, only the detectors caught 8 and only the cut
-  threshold 17 (p = 0.11). At equal alert volume the threshold is ahead, but
-  not significantly.
+The threshold also raises more alerts. How many more depends on the gap used to
+merge runs into episodes, so here is the count of test-period episodes at three
+gaps, computed with `anomaly.alert_episodes`:
+
+| Runs merged when fewer than | Detectors | Threshold | Threshold / detectors |
+|---|---|---|---|
+| 1 quiet day apart (single runs) | 385 | 775 | 2.0 |
+| 7 quiet days apart (the rule used) | 297 | 505 | 1.7 |
+| 28 quiet days apart | 248 | 289 | 1.2 |
+
+The ratios are the same when only episodes outside listed events are counted.
+The threshold raises more alerts at all three, but its flags bunch together
+more, so a wide gap hides most of the difference.
+
+Two of the views chosen after the run check that its lead is not just volume:
+
+* **The same number of alerts.** Cut to its 297 strongest episodes in the test
+  period (by robust z), as many as the detectors raise, the threshold catches
+  38 pairs (34.9%, 26.0-44.6%) and 27 events, with 2.11 episodes per port-year
+  outside events. On the same pairs, only the detectors caught 11 and only the
+  cut threshold 15 (p = 0.56). At equal alert volume the two cannot be told
+  apart. That holds at the other gaps too (p = 1.0 at 1 day, 0.26 at 28).
 * **The flag must start inside the window**, so that a flag already on for
-  weeks does not count. The detectors catch 30 pairs and the threshold 50
-  (p < 0.001). Most runs are one day long (median 1 day for both).
+  weeks does not count. The detectors catch 33 pairs and the threshold 48
+  (p = 0.017). Most runs are one day long (median 1 day for both).
+
+So the test shows that the threshold catches more while alerting more. It does
+not show that the threshold picks better days.
 
 ### Where the flags fail
 
-Pre-registered breakdowns (the four detectors together):
+Breakdowns fixed before the run (the four detectors together):
 
 | Group | Pairs | Caught | Recall (95% interval) |
 |---|---|---|---|
-| weather | 106 | 28 | 26.4% (18.3-35.9) |
-| closure (a collision, a capsizing, a tsunami warning, an explosion, an allision) | 7 | 3 | 42.9% (9.9-81.6) |
+| weather | 100 | 32 | 32.0% (23.0-42.1) |
+| closure (a collision, a capsizing, a tsunami warning, an explosion, an allision) | 7 | 2 | 28.6% (3.7-71.0) |
 | strike (ILWU sympathy walkout, July 2026) | 2 | 0 | 0% (0-84.2) |
-| full closure | 56 | 15 | 26.8% (15.8-40.3) |
-| partial restriction | 57 | 16 | 28.1% (17.0-41.5) |
+| full closure | 52 | 15 | 28.8% (17.1-43.1) |
+| partial restriction | 55 | 19 | 34.5% (22.2-48.6) |
 | dates of high confidence | 27 | 9 | 33.3% (16.5-54.0) |
-| dates of medium confidence | 81 | 21 | 25.9% (16.8-36.9) |
-| dates of low confidence | 7 | 1 | 14.3% (0.4-57.9) |
+| dates of medium confidence | 76 | 24 | 31.6% (21.4-43.3) |
+| dates of low confidence | 6 | 1 | 16.7% (0.4-64.1) |
 
 Chosen after the run:
 
 | Group | Pairs | Detectors | Threshold |
 |---|---|---|---|
-| events of 1-2 days | 48 | 8 (16.7%) | 19 (39.6%) |
-| events of 3-6 days | 50 | 15 (30.0%) | 23 (46.0%) |
-| events of 7 days or more | 17 | 8 (47.1%) | 8 (47.1%) |
-| ports with complete pilot logs (Sabine-Neches, Lake Charles) | 63 | 15 (23.8%) | 25 (39.7%) |
-| other ports | 52 | 16 (30.8%) | 25 (48.1%) |
+| events of 1-2 days | 49 | 9 (18.4%) | 18 (36.7%) |
+| events of 3-6 days | 48 | 20 (41.7%) | 24 (50.0%) |
+| events of 7 days or more | 12 | 5 (41.7%) | 6 (50.0%) |
+| ports with complete pilot logs (Sabine-Neches, Lake Charles) | 61 | 20 (32.8%) | 26 (42.6%) |
+| other ports | 48 | 14 (29.2%) | 22 (45.8%) |
 
-The full per-event table is in `report.md`. Among the events caught: the
-W-Sapphire explosion at Baltimore (August 2025), the Brownsville channel
-closure after a capsizing (July 2025), Winter Storm Enzo on the Lower
-Mississippi and at Savannah and Charleston (January 2025), and the December
-2025 fog closures at Houston and the Sabine-Neches waterway. The detectors
-missed, at every port, the summer 2026 storms (Tropical Storms Arthur, Bertha,
-Lala and Edouard and Hurricane Lowell, each listed over 2-4 days; Arthur closed
-Houston and Galveston for under a day), the ILWU walkout and the Delaware River
-ice restrictions. The threshold caught Bertha and Edouard at
-some of their ports and the walkout at one. During the tariff dip at Los
-Angeles-Long Beach (not scored) no detector fired.
+The full per-event table is in `report.md`.
+
+* **Caught by the detectors at every port,** among others: the W-Sapphire
+  explosion at Baltimore (August 2025), the Brownsville channel closure after a
+  capsizing (July 2025), and Winter Storm Enzo at New Orleans and Plaquemines
+  and at Savannah and Charleston (January 2025). The threshold caught all of
+  these but Brownsville.
+* **Caught at some ports,** among others: the December 2025 fog closures, at
+  Houston, Galveston, Port Arthur and Sabine Pass but not at Texas City,
+  Beaumont or Lake Charles; and Tropical Storm Edouard (September 2026), at
+  only one of its four ports, Port Arthur.
+* **Missed by the detectors at every port,** among others: the other summer
+  2026 storms (Tropical Storms Arthur, Bertha and Lala and Hurricane Lowell,
+  each listed over 1-3 days; Arthur closed Houston and Galveston for under a
+  day), Winter Storm Enzo at Houston, Galveston, Texas City and Freeport, the
+  ILWU walkout and the Delaware River ice restrictions. Of these the threshold
+  caught only Bertha, at three of its five ports, and the walkout, at Oakland.
+
+During the tariff dip at Los Angeles-Long Beach (not scored) no detector fired.
 
 ### 2024, the development year, for contrast
 
-| Events | Pairs | Detectors | Threshold | Runs per port-year outside events (detectors, threshold) |
+| Events | Pairs | Detectors | Threshold | Episodes per port-year outside events (detectors, threshold) |
 |---|---|---|---|---|
-| independent table, all of 2024 | 103 | 34, 33.0% (24.1-43.0) | 31, 30.1% (21.5-39.9) | 3.50, 6.07 |
-| of those, the five hurricanes (Beryl, Debby, Francine, Helene, Milton), the ILA strike and the Key Bridge | 71 | 29, 41% | 22, 31% | |
-| curated list and PortWatch (all in 2024) | 67 | 34, 50.7% (38.2-63.2) | 23, 34.3% (23.2-46.9) | 4.08, 6.69 |
+| independent table, all of 2024 | 101 | 37, 36.6% (27.3-46.8) | 30, 29.7% (21.0-39.6) | 1.98, 3.28 |
+| of those, the five hurricanes (Beryl, Debby, Francine, Helene, Milton), the ILA strike and the Key Bridge | 69 | 28, 40.6% (28.9-53.1) | 22, 31.9% (21.2-44.2) | |
+| curated list and PortWatch (events all in 2024, episodes over the whole period) | 65 | 32, 49.2% (36.6-61.9) | 23, 35.4% (23.9-48.2) | 2.25, 3.77 |
 
-In 2024 the detectors were ahead, most clearly on the large events they were
-designed around. But their thresholds were set on January to May 2024, and the
-decline detector was added after the Key Bridge, so this is not a test.
+In 2024 the detectors were ahead, mostly on the large events they were designed
+around (28 against 22 there, 9 against 8 elsewhere). But the lead is not
+significant: the exact paired test gives p = 0.25 on all pairs and p = 0.24 on
+the large events. Their thresholds were also set on January to May 2024, and the
+decline detector was added after the Key Bridge, so this is not a clean test.
 
 ## What it means
 
 * **The detectors do not beat a threshold on new events, so the threshold is
-  served.** On disruptions nobody tuned on, the four detectors caught 27% of
-  event-ports and the 95th-percentile rule 43%. At the same number of alerts
-  the rule is still ahead (35%), though not significantly. Under the project's
-  rule the detectors do not ship. This is the same outcome as for v2's
-  forecasting models ([EXP-02](EXP-02-v2-vs-baselines.md)) and for the queue
-  model at large ports ([EXP-03](EXP-03-queue-forecast.md)).
-* **2025-26 was a different kind of year.** 106 of the 115 test pairs are
-  weather, mostly fog and short storm closures at Gulf ports. A closure of a few
-  hours barely moves a day's average, and when it does, the queue builds. A
-  queue-height threshold is the natural detector for that. The berth
-  detectors were built for long events that empty the berths, such as the 2024
-  strike and the Key Bridge collapse, and 2025-26 had none. On the 2024 events
-  of that kind the detectors were ahead (41% against 31%), but not in a clean
-  test.
-* **Most short disruptions are invisible at daily resolution.** Recall rises
-  with the length of the event, from 17% for the detectors (40% for the
-  threshold) at 1-2 days to 47% for both at a week or more. Catching fog
-  closures would need hourly signals, such as arrivals stopping at the pilot
-  station or ships slowing offshore, not a better daily rule.
-* **Alerts are mostly unexplained.** Only 6.5-10% of flag runs fall inside a
-  listed event's window. That is a lower bound, because the table misses many
-  short closures. But a reader should treat a flag as "look at this day", not
-  as a detected disruption.
+  served.** On disruptions nobody tuned on, the four detectors caught 31% of
+  event-ports and the 95th-percentile rule 44%. The rule's lead is just inside
+  the 5% level, and at the same number of alerts it is not significant (35%,
+  p = 0.56). So this does not prove the threshold the better detector. It shows
+  that the detectors do not beat it, and under the project's rule they must win
+  to ship. v2's forecasting models did not beat a simple rule either
+  ([EXP-02](EXP-02-v2-vs-baselines.md)).
+* **2025-26 was a different kind of year.** 100 of the 109 test pairs are
+  weather, and 88 of those are fog, storm or wind closures at Gulf Coast and
+  lower Mississippi ports. A closure of a few hours barely moves a day's
+  average, and when it does, the queue builds. A queue-height threshold is the
+  natural detector for that. The berth detectors were built for very long or
+  very wide events that empty the berths, such as the Key Bridge collapse and
+  the 2024 strike (4 days at 19 ports). No scored event of 2025-26 is of that
+  size: the longest full closure lasts 7 days, none covers more than five ports,
+  and the only strike lasted 2 days at two ports. On the large events of 2024
+  the detectors were ahead (41% against 32%), but the lead is not significant
+  (p = 0.24) and 2024 is not a clean test.
+* **Most short disruptions are invisible at daily resolution.** At 1-2 days the
+  detectors catch 18% and the threshold 37%. At 3-6 days they catch 42% and
+  50%, and no more at a week or longer, though that group has only 12 pairs.
+  Catching fog closures would need hourly signals, such as arrivals stopping at
+  the pilot station or ships slowing offshore, not a better daily rule.
+* **Alerts are mostly unexplained.** Only 8-9% of alert episodes touch a listed
+  event's window. That is a lower bound, because the table misses many short
+  closures. But a reader should treat a flag as "look at this day", not as a
+  detected disruption.
 * **What comes next:** an hourly closure signal for the Gulf ports with pilot
-  logs, which have complete labels; and re-testing the detectors, through the
-  same gate, on the next AIS release (October to December 2026, which NOAA
-  publishes some months later). The test period starts on the same date, so
+  logs, whose closures are the best documented; and re-testing the detectors,
+  through the same gate, on the next AIS release (October to December 2026,
+  which NOAA publishes some months later). The test period has a fixed start, so
   every new event adds to it.
+
+## What the December 2026 review changed
+
+| | First run | Now |
+|---|---|---|
+| Events in the table | 107 | 112 |
+| Ports modelled | 77 | 73 |
+| Test events and pairs | 53, 115 | 56, 109 |
+| Caught by the detectors | 31 (27.0%) | 34 (31.2%) |
+| Caught by the threshold | 50 (43.5%) | 48 (44.0%) |
+| Caught only by the detectors, only by the threshold | 8, 27 | 11, 25 |
+| Gate: exact paired test | p = 0.002 | p = 0.029 |
+| Threshold cut to the detectors' alert volume | 40 (34.8%), p = 0.11 | 38 (34.9%), p = 0.56 |
+| Alerts per port-year outside events, detectors and threshold | 3.87, 6.45 (runs) | 2.12, 3.65 (episodes) |
+
+The decision is the same. The evidence for the threshold is weaker.
+
+* **Queue counts.** Berthed ships are charged to the nearest port, foreign
+  waters and craft under 100 m are left out, and ships idle for 30 days leave
+  the queue ([EXP-01](EXP-01-label-validation.md)). This moved the result most:
+  with the old event table, the new counts and ports give 35 and 50 of 115
+  (p = 0.020).
+* **Event table.** The corrections alone, on the old counts and ports, give 30
+  and 47 of 109 (p = 0.005).
+* **Ports.** They are now chosen on 2024 alone, before the test starts.
+* **Alert volume.** Episodes replace runs. Counted this way, the first run's
+  alerts would have been 2.27 and 4.06 per port-year. Recall is not affected.
+* **Delay.** It runs to the day the alert can be raised. The median for the
+  berth-activity drop is now 4 days, from 2: one day is this rule, the other
+  the new queue counts and events.
+* **Missing days.** The z-score's spread skips them. This changes nothing in the
+  test period.
 
 ## Caveats
 
-* **Small and correlated samples.** 115 pairs from 53 events. Ports hit by the
+* **The rules were revised after the test had been seen.** The changes above
+  came from the review's findings on geography, ship size, event sources and
+  counting, not from the scores. But the test has now been run more than
+  once, so this is not a first look at unseen data. The gate and its 5% level
+  did not change.
+* **Small and correlated samples.** 109 pairs from 56 events. Ports hit by the
   same storm on the same days are not independent trials, so the pair-level
-  intervals are somewhat too narrow. The event-level counts (23 and 32 of 53)
-  point the same way.
-* **The gate and four of the views came after the first run.** The gate
-  follows the project's written rule, and its outcome was already visible when
-  it was written. The views chosen afterwards are descriptive and decide
-  nothing.
-* **Uneven labels.** Short closures are listed in full only for Sabine-Neches
-  and Lake Charles (with a gap from May to November 2025 on the Sabine). At
-  other ports some flags outside listed events are real, unlisted closures.
+  intervals are somewhat too narrow and the p-values too small. Counted by
+  event, only the detectors caught 3 and only the threshold 12 (p = 0.035),
+  which points the same way with the same modest strength.
+* **The gate and the eight views came after the first run.** The gate follows
+  the project's written rule, and its outcome was already visible when it was
+  written. The views, the comparison of gaps and the by-event test above are
+  descriptive and decide nothing.
+* **Uneven labels.** Only at Sabine-Neches and Lake Charles is every fog and
+  wind closure above the length limit listed (with a gap from May to November
+  2025 on the Sabine). Shorter ones are left out everywhere. So some flags
+  outside listed events are real, unlisted closures.
   Dates from the ship agent's daily status lines can miss a closure that opened
   and shut between two updates.
-* **The labels are an agent's compilation.** Three events were checked against
-  their sources, and every event cites at least one; the rest were not checked
-  one by one. 14 events are marked low confidence (7 of their pairs are in the
-  test).
+* **The labels are an agent's compilation.** Every event cites at least one
+  source. Three were checked before the first run and 20 sampled in the audit,
+  and the faults it found were then corrected across the table. The events
+  outside those checks were not verified one by one. 12 events are marked low
+  confidence (6 of their pairs are in the test).
 * **The threshold's flags overlap the port status.** A day above the 95th
   percentile of the previous 365 days is also above their 90th percentile,
   which is close to the rule for a "high" status. The Alerts page lists the

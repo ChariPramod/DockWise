@@ -9,26 +9,28 @@ awaiting a berth as an independent check.
 
 This is the v3 rebuild of the DockWise capstone project. v2 forecast daily port
 *calls* and scored ports against that forecast. An audit found that its models
-did no better than a weekday average and that its tier accuracy matched
+did no better than a simple weekday rule and that its tier accuracy matched
 answering "MEDIUM" every time
 ([EXP-02](docs/experiments/EXP-02-v2-vs-baselines.md)). Calls measure demand,
-not congestion, so v3 counts ships waiting instead. v2's backend, frontend and
-reports are kept unchanged under [`legacy/`](legacy/).
+not congestion, so v3 counts ships waiting instead. v2 is kept under
+[`legacy/`](legacy/), with its security and correctness defects fixed.
 
 ## What it produces
 
 Every result below is scored on data the models were not trained on: dates
-held out from setting the counting rules, rolling-origin backtests, or
-questions written without access to the code. Each links to its write-up, which
-gives its limits.
+whose official counts set no rule, days after the training period, or questions
+written without access to the code. Each links to its write-up, which gives its
+limits. In December 2026 a review found defects in the counts and the models;
+they were fixed and everything was rebuilt, after the first results had been
+seen ([REVIEW](docs/REVIEW.md)).
 
 | Output | What it is | Measured |
 |---|---|---|
-| Queue counts | ships waiting and at berth, per port and day, for 77 monitored ports, every day from 1 January 2024 to 30 September 2026 | the count of container ships awaiting a berth tracks the official national count with a correlation of 0.94 on 131 dates, and Savannah's with 0.95 ([EXP-01](docs/experiments/EXP-01-label-validation.md)) |
-| Queue forecast | ships waiting 1 to 14 days ahead, with an interval | served per horizon and port size only where it beats simple rules (the model's median at ports with small queues, a baseline's median with the model's interval at large ones). Chosen on the first three refit windows and scored on the last two, the served forecast's error is 0.8-1.2% below that of AR(1), the best simple rule, from 2 days ahead, and its interval loss 13-15% lower on most horizons ([EXP-03](docs/experiments/EXP-03-queue-forecast.md)) |
-| Wait for a ship arriving tomorrow | the chance that it waits, and the median and 90th-percentile wait | Brier score 0.163 against 0.182 for the port's history (9.9-10.7% better) ([EXP-04](docs/experiments/EXP-04-wait-time.md)) |
-| Remaining wait | for each ship already waiting, the chance it gets a berth within 24 hours | log loss 5.0-5.2% lower than a life table by port, class and hours waited ([EXP-08](docs/experiments/EXP-08-remaining-wait.md)) |
-| Unusual days | days on which a port's queue is above the 95th percentile of its previous 365 days, each judged only on earlier days | on 53 disruptions from 2025-26 dated from non-AIS sources, the threshold caught 43.5% of event-ports and the four purpose-built detectors 27.0%, so the threshold is served and the detectors are kept only for retesting ([EXP-05](docs/experiments/EXP-05-anomalies.md)) |
+| Queue counts | ships waiting and at berth, per port and day, for 76 monitored ports, every day from 1 January 2024 to 30 September 2026 | the count of container ships awaiting a berth tracks the official national count with a correlation of 0.94 on 131 dates, and Savannah's with 0.95 ([EXP-01](docs/experiments/EXP-01-label-validation.md)) |
+| Queue forecast | ships waiting 1 to 14 days ahead, with an interval | served per horizon and port size only where it beats simple rules (the model's median at ports with small queues from day 2; a simple rule's median, mostly with the model's interval, elsewhere). Chosen on the first three refit windows and scored on the last two, the served forecast's error is 1.2-1.9% below that of AR(1), the best simple rule, on days 2 to 14 except day 12, and level with it on days 1 and 12. Its interval loss is 9-14% lower on days 1 to 5 and 3-4% lower after ([EXP-03](docs/experiments/EXP-03-queue-forecast.md)) |
+| Wait for a ship arriving tomorrow | the chance that it waits, and the median and 90th-percentile wait | Brier score 0.171 against 0.186 for the port's history (7.7-8.5% better) ([EXP-04](docs/experiments/EXP-04-wait-time.md)) |
+| Remaining wait | for a ship waiting for its first berth at one of the 73 modelled ports, the chance that it gets one within 24 hours, up to day 14 of the wait; other waiting ships get a reason instead | log loss 2.9-3.3% lower than a life table by port, class and hours waited ([EXP-08](docs/experiments/EXP-08-remaining-wait.md)) |
+| Unusual days | days on which a port's queue is above the 95th percentile of its previous 365 days and at least 2 ships, each judged only on earlier days | on 56 disruptions from 2025-26 dated from non-AIS sources, the threshold caught 44.0% of event-port pairs and the four purpose-built detectors 31.2%, so the threshold is served and the detectors are kept only for retesting ([EXP-05](docs/experiments/EXP-05-anomalies.md)) |
 | Advisor | answers questions from typed tool calls, with template answers by default, and checks every number it writes | on a second question set written without access to the code: port names found with F1 0.98, and 36 of 40 questions passing every check ([EXP-07](docs/experiments/EXP-07-nlp.md)) |
 
 All of it is frozen into one Parquet snapshot, served by a read-only API and
@@ -69,6 +71,8 @@ uv run dockwise --help                     # every pipeline step is a CLI comman
 # a small build: one month of AIS
 uv run dockwise ingest portwatch --full    # IMF PortWatch daily port calls
 uv run dockwise ingest geofences           # NOAA anchorages, USACE docks
+uv run dockwise ingest neighbour-ports     # ports of Canada, Mexico and the Caribbean
+uv run dockwise ingest countries           # country outlines, to leave out foreign waters
 uv run dockwise ingest bts                 # BTS freight indicators
 uv run dockwise ingest noaa-ais 2025-01-01 2025-01-31 --workers 4
 uv run dockwise labels build 2025-01-01 2025-01-31
@@ -83,9 +87,10 @@ cd frontend && npm install && npm run dev  # http://localhost:5173
 
 The models need a long history: they are trained and gated with
 `uv run dockwise models run` on the full build. A snapshot published without
-them says so, and the API answers "not published" for those outputs. The
-commands that reproduce every number in the docs are in
-[docs/PLAN.md, Appendix A](docs/PLAN.md#appendix-a-reproduce-everything).
+them says so, and the API marks those outputs as not available. The commands
+behind the current results are in
+[docs/PLAN.md, Appendix A](docs/PLAN.md#appendix-a-reproduce-everything), and in
+each write-up.
 
 Data is written under `data/` (or `$DOCKWISE_DATA_DIR`). One day of NOAA AIS is
 about 250 MB to download and about 11 MB once filtered; the raw file is deleted
@@ -104,6 +109,8 @@ The frontend's options, including the API's CORS setting
   of the code.
 * [docs/experiments/](docs/experiments/README.md): one write-up per question,
   with its method, results and limits.
+* [docs/REVIEW.md](docs/REVIEW.md): the December 2026 review, finding by finding,
+  with what each fix changed and what is still open.
 * [docs/RESEARCH.md](docs/RESEARCH.md): what was taken from the six research
   notes in [docs/research/](docs/research/) (similar services, users, methods,
   language models, scope and implementation).
