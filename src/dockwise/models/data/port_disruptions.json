@@ -3,13 +3,13 @@
     "name": "January 2024 storm (Lake Charles pilots suspended, 8-9 Jan)",
     "kind": "weather",
     "start": "2024-01-08",
-    "end": "2024-01-10",
+    "end": "2024-01-09",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "full closure",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot service suspended for rough weather 0420 CST 8 Jan 2024 (10:20 UTC) and resumed 1810 CST 9 Jan (00:10 UTC 10 Jan), about 38 h, during the 8-9 Jan 2024 Gulf Coast winter storm. Only the first 10 minutes of 10 Jan UTC were restricted. The Sabine log shows no closure on these days.",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot service suspended for rough weather 0420 CST 8 Jan 2024 (10:20 UTC) and resumed 1810 CST 9 Jan (00:10 UTC 10 Jan), about 38 h, during the 8-9 Jan 2024 Gulf Coast winter storm. Only the first 10 minutes of 10 Jan UTC were restricted, so under the 6-hour boundary rule the event ends 9 Jan. The Sabine log shows no closure on these days.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-lake-charles-la-2024-12-31",
       "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-12-31"
@@ -19,7 +19,7 @@
   {
     "name": "January 2024 freeze (Sabine-Neches Waterway)",
     "kind": "weather",
-    "start": "2024-01-15",
+    "start": "2024-01-16",
     "end": "2024-01-16",
     "ports": [
       "Port Arthur",
@@ -27,7 +27,7 @@
       "Sabine Pass"
     ],
     "severity": "full closure",
-    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): pilot service suspended 'due to freezing temps and icy road conditions' 1600 CST 15 Jan to 1400 CST 16 Jan 2024 (22:00 UTC 15 Jan to 20:00 UTC 16 Jan, 22 h), during the mid-January 2024 Arctic outbreak.",
+    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): pilot service suspended 'due to freezing temps and icy road conditions' 1600 CST 15 Jan to 1400 CST 16 Jan 2024 (22:00 UTC 15 Jan to 20:00 UTC 16 Jan, 22 h), during the mid-January 2024 Arctic outbreak. Under the 6-hour boundary rule 15 Jan UTC (2 h restricted) is not counted, so the event is 16 Jan only.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-12-31"
     ],
@@ -85,7 +85,7 @@
   {
     "name": "March 2024 dense fog closures (Sabine-Neches Waterway)",
     "kind": "weather",
-    "start": "2024-03-02",
+    "start": "2024-03-03",
     "end": "2024-03-05",
     "ports": [
       "Port Arthur",
@@ -93,7 +93,7 @@
       "Sabine Pass"
     ],
     "severity": "partial restriction",
-    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): pilot service suspended for fog 1730 CST 2 Mar to 1000 CST 3 Mar (23:30 UTC 2 Mar to 16:00 UTC 3 Mar) and 1740 CST 3 Mar to 1200 CST 5 Mar (23:40 UTC 3 Mar to 18:00 UTC 5 Mar, 42 h), about 58.5 h closed in 66.5 h. Start 2 Mar is the UTC day the first suspension began (23:30 UTC).",
+    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): pilot service suspended for fog 1730 CST 2 Mar to 1000 CST 3 Mar (23:30 UTC 2 Mar to 16:00 UTC 3 Mar) and 1740 CST 3 Mar to 1200 CST 5 Mar (23:40 UTC 3 Mar to 18:00 UTC 5 Mar, 42 h), about 58.5 h closed in 66.5 h. The first suspension began at 23:30 UTC 2 Mar, so under the 6-hour boundary rule 2 Mar UTC (30 min) is not counted and the event starts 3 Mar.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-12-31"
     ],
@@ -102,14 +102,14 @@
   {
     "name": "March 2024 dense fog nightly pilot suspensions (Lake Charles)",
     "kind": "weather",
-    "start": "2024-03-02",
+    "start": "2024-03-03",
     "end": "2024-03-06",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "partial restriction",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot service suspended for fog 1630 CST 2 Mar to 0515 3 Mar, 2010 3 Mar to 0730 4 Mar, 2100 4 Mar to 0600 5 Mar, and 1730 5 Mar to 0400 6 Mar. That is 22:30 UTC 2 Mar to 10:00 UTC 6 Mar, about 43.5 h over four nights. The same fog closed the Sabine-Neches Waterway (separate event).",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot service suspended for fog 1630 CST 2 Mar to 0515 3 Mar, 2010 3 Mar to 0730 4 Mar, 2100 4 Mar to 0600 5 Mar, and 1730 5 Mar to 0400 6 Mar. That is 22:30 UTC 2 Mar to 10:00 UTC 6 Mar, about 43.5 h over four nights. The same fog closed the Sabine-Neches Waterway (separate event). Under the 6-hour boundary rule 2 Mar UTC (1.5 h restricted) is not counted, so the event starts 3 Mar.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-lake-charles-la-2024-12-31"
     ],
@@ -248,25 +248,30 @@
       "Freeport (US-FL)"
     ],
     "severity": "full closure",
-    "evidence": "USCG Sector Houston-Galveston MSIB 19-24: COTP set Port Condition ZULU effective 1600 Sun 7 Jul 2024 for the ports of Houston, Galveston, Freeport and Texas City; all cargo and bunkering operations to cease (trade press reports inbound traffic was already suspended under YANKEE earlier on 7 Jul). Landfall near Matagorda early 8 Jul. USCG news release 9 Jul 2024 (7:34 PM EDT): COTP set Port Condition Recovery on Tuesday 9 Jul for Houston, Texas City, Galveston and Freeport. FreightWaves 9 Jul: ports still closed at 11 a.m. CDT Tuesday; Port Houston said it would resume normal operations Wednesday 10 Jul. End date is the reopening day per the port-condition rule; terminals resumed 10 Jul.",
+    "evidence": "Moran daily updates of 7 Jul 2024 (Houston, Galveston/Texas City and Freeport): 'CLOSED 0800/7 TO IN-BOUND DUE TO WEATHER' (13:00 UTC 7 Jul). USCG Sector Houston-Galveston MSIB 19-24: COTP set Port Condition ZULU effective 1600 Sun 7 Jul 2024 for the ports of Houston, Galveston, Freeport and Texas City; all cargo and bunkering operations to cease. Landfall near Matagorda early 8 Jul; Moran 8 Jul: all four closed to all traffic. Moran 9 Jul: Houston Ship Channel open to inbound traffic only from 1255 (35-ft draft, to be suspended at 1600), Galveston/Texas City open to daylight inbound traffic (30-ft draft), Freeport still closed to all traffic. FreightWaves 9 Jul: Galveston and Freeport still closed at 11 a.m. CDT Tuesday; Port Houston said it would resume normal operations Wednesday 10 Jul. USCG news release 9 Jul 2024 (7:34 PM EDT): COTP set Port Condition Recovery on Tuesday 9 Jul for Houston, Texas City, Galveston and Freeport. End date is the reopening day per the port-condition rule; terminals resumed 10 Jul. Checked port by port in the December 2026 audit: all four ports share these dates.",
     "sources": [
       "https://content.govdelivery.com/attachments/USDHSCG/2024/07/08/file_attachments/2930140/MSIB_19-24_Port_Condition_Zulu_Hurricane_Beryl.pdf",
       "https://content.govdelivery.com/accounts/USDHSCG/bulletins/3a7a7b2",
-      "https://www.freightwaves.com/news/ports-in-houston-and-galveston-remain-closed-in-wake-of-hurricane-beryl"
+      "https://www.freightwaves.com/news/ports-in-houston-and-galveston-remain-closed-in-wake-of-hurricane-beryl",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-07-07",
+      "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2024-07-07",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-07-08",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-07-09",
+      "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2024-07-09"
     ],
     "confidence": "high"
   },
   {
     "name": "Hurricane Beryl (Lake Charles pilots suspended)",
     "kind": "weather",
-    "start": "2024-07-07",
+    "start": "2024-07-08",
     "end": "2024-07-09",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "full closure",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot service suspended for rough weather 1645 CDT 7 Jul 2024 (21:45 UTC), remained suspended on 8 Jul (Beryl's landfall day) and resumed 0400 CDT 9 Jul (09:00 UTC 9 Jul), about 35 h.",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot service suspended for rough weather 1645 CDT 7 Jul 2024 (21:45 UTC), remained suspended on 8 Jul (Beryl's landfall day) and resumed 0400 CDT 9 Jul (09:00 UTC 9 Jul), about 35 h. Under the 6-hour boundary rule 7 Jul UTC (2.25 h) is not counted, so the event starts 8 Jul.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-lake-charles-la-2024-12-31"
     ],
@@ -370,18 +375,19 @@
       "Wilmington, NC"
     ],
     "severity": "full closure",
-    "evidence": "Moran Shipping 7 Aug 2024: port of Wilmington at Modified X-Ray, later the same day in port status YANKEE with no inbound traffic allowed (attached notice 'Closed to all inbound traffic 8/7/24'). FreightWaves 6 Aug: Wilmington Harbor to close to incoming vessels beginning Wednesday 7 Aug. Moran 8 Aug: 'WILMINGTON, NC - ZULU - PORT IS CLOSED'. Reopening date not found; end date is the last day the closure is documented.",
+    "evidence": "Moran Shipping 7 Aug 2024: the notice quoting the 0800 EDT advisory has the port of Wilmington at Modified X-Ray; a later notice quoting the 1700 EDT (21:00 UTC) advisory has it at YANKEE with no inbound traffic allowed (attached notice 'Closed to all inbound traffic 8/7/24'). YANKEE was therefore set between about 12:00 and 21:00 UTC 7 Aug; the exact time is unknown, so the local date is kept. FreightWaves 6 Aug: Wilmington Harbor to close to incoming vessels beginning Wednesday 7 Aug. Moran 8 Aug: 'WILMINGTON, NC - ZULU - PORT IS CLOSED'. Reopening date not found; end date is the last day the closure is documented.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/notice-wilmington-nc-2024-08-07-1",
       "https://www.moranshipping.com/news/bulletins/notice-charleston-sc-2024-08-08",
-      "https://www.freightwaves.com/news/some-ports-remain-closed-as-debby-moves-up-east-coast"
+      "https://www.freightwaves.com/news/some-ports-remain-closed-as-debby-moves-up-east-coast",
+      "https://www.moranshipping.com/news/bulletins/notice-wilmington-nc-2024-08-07"
     ],
     "confidence": "low"
   },
   {
     "name": "Dredge stuck in Sabine-Neches channel",
     "kind": "closure",
-    "start": "2024-09-06",
+    "start": "2024-09-07",
     "end": "2024-09-07",
     "ports": [
       "Port Arthur",
@@ -389,31 +395,48 @@
       "Sabine Pass"
     ],
     "severity": "full closure",
-    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): pilot service suspended 'due to dredge stuck in the channel' 1500 CDT 6 Sep to 1000 CDT 7 Sep 2024 (20:00 UTC 6 Sep to 15:00 UTC 7 Sep, 19 h). Single log source; no other report found.",
+    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): pilot service suspended 'due to dredge stuck in the channel' 1500 CDT 6 Sep to 1000 CDT 7 Sep 2024 (20:00 UTC 6 Sep to 15:00 UTC 7 Sep, 19 h). Moran's Sabine/Neches update of 6 Sep 2024 carries a 'CHANNEL OBSTRUCTION' notice: 'INBOUND/OUTBOUND TRAFFIC SUSPENDED DUE TO DREDGE STUCK IN CHANNEL BETWEEN TEXAS ISLAND AND MESQUITE POINT', which confirms the log. Under the 6-hour boundary rule 6 Sep UTC (4 h) is not counted, so the event is 7 Sep only.",
     "sources": [
-      "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-12-31"
+      "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-12-31",
+      "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-09-06"
     ],
-    "confidence": "low"
+    "confidence": "medium"
   },
   {
-    "name": "Hurricane Francine (Galveston, Texas City and Freeport)",
+    "name": "Hurricane Francine (Freeport)",
     "kind": "weather",
-    "start": "2024-09-09",
-    "end": "2024-09-12",
+    "start": "2024-09-10",
+    "end": "2024-09-11",
     "ports": [
-      "Galveston",
-      "Texas City",
       "Freeport (US-FL)"
     ],
     "severity": "full closure",
-    "evidence": "Inbound boardings suspended for Houston, Galveston and Freeport from 1400 CDT 9 Sep 2024 (19:00 UTC), and Port Condition YANKEE from 1700 9 Sep with ZULU anticipated 1800 10 Sep (Moran). Port of Galveston update (6 PM 9 Sep): USCG suspended inbound traffic and operations could cease Monday night. Moran: Galveston/Texas City 'CLOSED' on 11 Sep and 'opened to all traffic at 0430/12th' (09:30 UTC 12 Sep). Freeport: closed to inbound from 1400 9 Sep, 'CLOSED' on 11 Sep, 'OPEN' on 12 Sep (reopening time not given, so possibly late 11 Sep).",
+    "evidence": "Moran Freeport daily updates: 9 Sep 2024 OPEN; 10 Sep 'CLOSED TO INBOUND TRAFFIC AS OF 1400/9TH. REMAINS OPEN TO OUTBOUND TRAFFIC' (19:00 UTC 9 Sep; the Moran Houston update of 10 Sep reports Port Condition YANKEE from 1700 9 Sep for the Houston-Galveston COTP zone); 11 Sep 'CLOSED'; 12 Sep 'OPEN', with no reopening time. Under the 6-hour boundary rule 9 Sep UTC (5 h) is not counted, so the event starts 10 Sep. The end is 11 Sep, the last day Freeport's own updates show it closed; it may have reopened early on 12 Sep. Split from the former 'Hurricane Francine (Galveston, Texas City and Freeport)' entry after the December 2026 audit; that entry's 12 Sep end came from Galveston's documented 0430 reopening.",
     "sources": [
-      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-09-1",
-      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-11",
-      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-12",
+      "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2024-09-09",
       "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2024-09-10",
       "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2024-09-11",
       "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2024-09-12",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-10"
+    ],
+    "confidence": "medium"
+  },
+  {
+    "name": "Hurricane Francine (Galveston and Texas City)",
+    "kind": "weather",
+    "start": "2024-09-10",
+    "end": "2024-09-12",
+    "ports": [
+      "Galveston",
+      "Texas City"
+    ],
+    "severity": "full closure",
+    "evidence": "Moran Houston daily updates (Galveston/Texas City section): 9 Sep 2024 'OPEN - INTEND TO SUSPEND INBOUNDS AT 1400/9TH'; 10 Sep 'CLOSED TO INBOUND TRAFFIC AS OF 1400/9TH. REMAINS OPEN TO OUTBOUND', with Port Condition YANKEE set at 1700 9 Sep and ZULU anticipated at 1800 10 Sep; 11 Sep 'CLOSED'; 12 Sep 'OPENED TO ALL TRAFFIC AT 0430/12TH' (09:30 UTC 12 Sep). Port of Galveston update (6 PM 9 Sep): USCG suspended inbound traffic and operations could cease Monday night. Inbound traffic was closed from 1400 CDT 9 Sep (19:00 UTC), so under the 6-hour boundary rule 9 Sep UTC (5 h) is not counted and the event starts 10 Sep. Split from the former 'Hurricane Francine (Galveston, Texas City and Freeport)' entry after the December 2026 audit, because Freeport's own updates do not support 12 Sep.",
+    "sources": [
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-09-1",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-10",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-11",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-12",
       "https://www.portofgalveston.com/?p=6102",
       "https://engine.online/news/port-of-galveston-shuts-down-as-tropical-storm-francine-approaches-617d",
       "https://www.freightwaves.com/news/hurricane-francine-expected-to-slam-into-louisiana-coast-by-wednesday-night"
@@ -423,13 +446,13 @@
   {
     "name": "Hurricane Francine (Houston Ship Channel)",
     "kind": "weather",
-    "start": "2024-09-09",
+    "start": "2024-09-10",
     "end": "2024-09-11",
     "ports": [
       "Houston (US-TX)"
     ],
     "severity": "full closure",
-    "evidence": "Moran Houston daily updates: 9 Sep 2024 'USCG is suspending inbound boardings for Houston, Galveston and Freeport as of 1400hrs today' (19:00 UTC); 10 Sep: the COTP set Port Condition YANKEE at 1700 9 Sep, all inbound transits suspended, ZULU anticipated at 1800 10 Sep; 11 Sep: 'CLOSED - Houston Pilots intend to begin boarding inbound vessels at 1200hrs today and outbound vessels at 1330hrs' (17:00/18:30 UTC 11 Sep); 12 Sep: OPEN. Argus (10 Sep): the port of Houston closed to both inbound and outbound traffic at 1 pm ET Tuesday 10 Sep (17:00 UTC), with ZULU expected by 7 pm ET. This replaces an earlier note that Houston saw no inbound suspension.",
+    "evidence": "Moran Houston daily updates: 9 Sep 2024 'USCG is suspending inbound boardings for Houston, Galveston and Freeport as of 1400hrs today' (19:00 UTC); 10 Sep: the COTP set Port Condition YANKEE at 1700 9 Sep, all inbound transits suspended, ZULU anticipated at 1800 10 Sep; 11 Sep: 'CLOSED - Houston Pilots intend to begin boarding inbound vessels at 1200hrs today and outbound vessels at 1330hrs' (17:00/18:30 UTC 11 Sep); 12 Sep: OPEN. Argus (10 Sep): the port of Houston closed to both inbound and outbound traffic at 1 pm ET Tuesday 10 Sep (17:00 UTC), with ZULU expected by 7 pm ET. This replaces an earlier note that Houston saw no inbound suspension. Under the 6-hour boundary rule 9 Sep UTC (inbound closed from 19:00 UTC, 5 h) is not counted, so the event starts 10 Sep.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-09-1",
       "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2024-09-10",
@@ -515,26 +538,6 @@
     "confidence": "high"
   },
   {
-    "name": "Hurricane Francine (Sector Mobile ports)",
-    "kind": "weather",
-    "start": "2024-09-10",
-    "end": "2024-09-12",
-    "ports": [
-      "Mobile",
-      "Pascagoula",
-      "Gulfport"
-    ],
-    "severity": "partial restriction",
-    "evidence": "Port Condition YANKEE (closed to inbound traffic) reported set at 1700 10 Sep 2024 for Sector Mobile ports (GAC report, via search; not opened directly). Crowley 11 Sep: Gulfport remains under YANKEE, terminal closed at 1500 that day; 12 Sep: Gulfport tentatively reopening to vessel traffic that evening, then normal operations fully resumed. Sector Mobile MSIB 44-24 (13 Sep): Mobile, Pascagoula, Gulfport, Pensacola, Panama City all NORMAL, no reported impacts.",
-    "sources": [
-      "https://www.crowley.com/shipping-logistics-announcements/crowley-monitoring-hurricane-francine-update-3/",
-      "https://www.crowley.com/shipping-logistics-announcements/crowley-monitoring-tropical-storm-francine-update-4/",
-      "https://www.crowley.com/shipping-logistics-announcements/crowley-monitoring-tropical-storm-francine-update-5/",
-      "https://www.moranshipping.com/news/bulletins/notice-new-orleans-slash-mississippi-river-2024-09-13"
-    ],
-    "confidence": "medium"
-  },
-  {
     "name": "Hurricane Francine (Louisiana Offshore Oil Port)",
     "kind": "weather",
     "start": "2024-09-11",
@@ -543,12 +546,34 @@
       "United States - Offshore Oil Terminal 1"
     ],
     "severity": "full closure",
-    "evidence": "Argus (10 Sep 2024): the Louisiana Offshore Oil Port (LOOP) said it was following its inclement-weather plan, which includes shutting down ahead of a storm like Francine. Reuters via gCaptain (13 Sep): LOOP and the port of New Orleans were back in service without restrictions on Friday 13 Sep, the USCG reported. The start (Wednesday 11 Sep) comes from search snippets of RBN Energy and S&P Global reports (shipper notice: marine terminal operations suspended), which could not be opened, so the start is low confidence.",
+    "evidence": "Reuters via gCaptain (11 Sep 2024): Port Fourchon 'was closed to vessel traffic as was the Louisiana Offshore Oil Port' on Wednesday 11 Sep, ahead of Francine's landfall that evening. Argus (10 Sep): LOOP said it was following its inclement-weather plan, which includes shutting down ahead of a storm like Francine. A shipper notice reported by RBN Energy, S&P Global and ICIS (search snippets only, not opened) says marine terminal operations were suspended on Wednesday 11 Sep; an S&P snippet had LOOP still open on 10 Sep. A Reuters report of 11 Sep (OE Digital) instead groups LOOP with ports that suspended traffic 'on Tuesday' (10 Sep), so the start could be 10 Sep. Reuters via gCaptain (13 Sep): LOOP and the port of New Orleans were back in service without restrictions on Friday 13 Sep, the USCG reported. No times were found, so local dates are used and the confidence stays low.",
     "sources": [
       "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2606839-francine-shuts-in-24pc-of-us-gulf-oil-output-update",
-      "https://gcaptain.com/gulf-of-mexico-oil-industry-reawakens-after-francine-shut-ins/"
+      "https://gcaptain.com/gulf-of-mexico-oil-industry-reawakens-after-francine-shut-ins/",
+      "https://gcaptain.com/louisiana-energy-hubs-crop-exports-disrupted-ahead-of-francine",
+      "https://www.oedigital.com/news/516953-key-louisiana-energy-port-operations-halted-as-hurricane-francine-approaches"
     ],
     "confidence": "low"
+  },
+  {
+    "name": "Hurricane Francine (Sector Mobile ports)",
+    "kind": "weather",
+    "start": "2024-09-11",
+    "end": "2024-09-12",
+    "ports": [
+      "Mobile",
+      "Pascagoula",
+      "Gulfport"
+    ],
+    "severity": "partial restriction",
+    "evidence": "Port Condition YANKEE (closed to inbound traffic) reported set at 1700 10 Sep 2024 for Sector Mobile ports (GAC report, via search; not opened directly). Crowley 11 Sep: Gulfport remains under YANKEE, terminal closed at 1500 that day; 12 Sep: Gulfport tentatively reopening to vessel traffic that evening, then normal operations fully resumed. Sector Mobile MSIB 44-24 (13 Sep): Mobile, Pascagoula, Gulfport, Pensacola, Panama City all NORMAL, no reported impacts. YANKEE at 1700 CDT 10 Sep is 22:00 UTC, so under the 6-hour boundary rule 10 Sep UTC (2 h) is not counted and the event starts 11 Sep; that time rests on the search snippet.",
+    "sources": [
+      "https://www.crowley.com/shipping-logistics-announcements/crowley-monitoring-hurricane-francine-update-3/",
+      "https://www.crowley.com/shipping-logistics-announcements/crowley-monitoring-tropical-storm-francine-update-4/",
+      "https://www.crowley.com/shipping-logistics-announcements/crowley-monitoring-tropical-storm-francine-update-5/",
+      "https://www.moranshipping.com/news/bulletins/notice-new-orleans-slash-mississippi-river-2024-09-13"
+    ],
+    "confidence": "medium"
   },
   {
     "name": "Vehicle in the water closes Sabine-Neches channel",
@@ -561,11 +586,12 @@
       "Sabine Pass"
     ],
     "severity": "partial restriction",
-    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): 'Channel closed from 709 due to vehicle in the water' 2045 CDT 16 Sep to 1900 CDT 17 Sep 2024 (01:45 UTC 17 Sep to 00:00 UTC 18 Sep, about 22 h). The closed reach ('from 709') is not explained, so this is treated as a partial restriction. Single log source.",
+    "evidence": "Sabine Pilots' '2024 Channel Closures' log (Moran Sabine/Neches daily update of 31 Dec 2024): 'Channel closed from 709 due to vehicle in the water' 2045 CDT 16 Sep to 1900 CDT 17 Sep 2024 (01:45 UTC 17 Sep to 00:00 UTC 18 Sep, about 22 h). Port Arthur News (17 Sep 2024) confirms the incident: a vehicle went off the end of Woodworth Boulevard into the ship channel at the seawall at about 9:45 p.m. Monday 16 Sep and was pulled out at about 5:49 p.m. Tuesday 17 Sep; the article does not mention the channel closure itself. The closed reach ('from 709') is not explained, so this is treated as a partial restriction.",
     "sources": [
-      "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-12-31"
+      "https://www.moranshipping.com/news/bulletins/daily-update-sabine-slash-neches-2024-12-31",
+      "https://panews.com/?p=158834"
     ],
-    "confidence": "low"
+    "confidence": "medium"
   },
   {
     "name": "Hurricane Helene (Tampa Bay)",
@@ -614,9 +640,10 @@
       "Key West"
     ],
     "severity": "full closure",
-    "evidence": "FreightWaves 27 Sep 2024: the Coast Guard reported that ports in Key West, St. Petersburg and Tampa were closed Friday 27 Sep. Sector Key West had set Port Condition X-Ray on 23 Sep (USCG release title in search results). The start of the closure is not documented; 26 Sep is an estimate from Helene's passage through the eastern Gulf.",
+    "evidence": "FreightWaves (Thu 26 Sep 2024): 'Other ports closed Thursday included Canaveral, Fernandina, Jacksonville, Key West, Fort Myers', among others. FreightWaves 27 Sep 2024: the Coast Guard reported that ports in Key West, St. Petersburg and Tampa were closed Friday 27 Sep. Sector Key West had set Port Condition X-Ray on 23 Sep (USCG release title in search results). No YANKEE or ZULU times and no reopening notice were found, so local dates are used; the end is the last day the closure is documented.",
     "sources": [
-      "https://www.freightwaves.com/news/florida-ports-appear-to-have-escaped-major-damage-from-hurricane-helene"
+      "https://www.freightwaves.com/news/florida-ports-appear-to-have-escaped-major-damage-from-hurricane-helene",
+      "https://www.freightwaves.com/news/florida-ports-shutter-as-hurricane-helene-inches-closer"
     ],
     "confidence": "low"
   },
@@ -659,7 +686,7 @@
     "name": "ILA East and Gulf Coast strike",
     "kind": "strike",
     "start": "2024-10-01",
-    "end": "2024-10-03",
+    "end": "2024-10-04",
     "ports": [
       "Boston",
       "Philadelphia",
@@ -681,12 +708,16 @@
       "Houston (US-TX)"
     ],
     "severity": "work stoppage",
-    "evidence": "ILA longshore workers struck from 12:01 a.m. Tue 1 Oct 2024 at ports from Maine to Texas covered by the USMX Master Contract (first coastwide strike since 1977). Kuehne+Nagel lists the 14 major affected ports: Boston, New York/New Jersey, Philadelphia, Wilmington, Baltimore, Norfolk, Charleston, Savannah, Jacksonville, Tampa, Miami, New Orleans, Mobile, Houston (about 36 ports in total). The stoppage hit container and ro-ro terminals; Inchcape notes Gulf bulk/liquid cargo largely unaffected and Houston's Bayport and Barbours Cut container terminals idle; Port Everglades only partly affected. ILA and USMX announced a tentative wage deal on the evening of Thu 3 Oct, work resumed from 4 Oct. Brunswick (GPA ro-ro) included as a GPA facility. New York-New Jersey is a separate entry because its vessel work restarted only at 7 p.m. on 4 Oct. Smaller ILA ports (e.g. Portland ME, Gulfport, Galveston, Freeport, Palm Beach) are not listed because their status was not confirmed.",
+    "evidence": "ILA longshore workers struck from 12:01 a.m. Tue 1 Oct 2024 at ports from Maine to Texas covered by the USMX Master Contract (first coastwide strike since 1977). Kuehne+Nagel lists the 14 major affected ports: Boston, New York/New Jersey, Philadelphia, Wilmington, Baltimore, Norfolk, Charleston, Savannah, Jacksonville, Tampa, Miami, New Orleans, Mobile, Houston (about 36 ports in total). The stoppage hit container and ro-ro terminals; Inchcape notes Gulf bulk/liquid cargo largely unaffected and Houston's Bayport and Barbours Cut container terminals idle; Port Everglades only partly affected. ILA and USMX announced a tentative wage deal on the evening of Thu 3 Oct and suspended the strike; work restarted on Friday 4 Oct. Port Houston reopened its container terminals at 1 p.m. CT (18:00 UTC), GPA opened Garden City truck gates at 6 a.m. ET (10:00 UTC) and ships returned to its docks that morning, NC Ports resumed normal operations at 8 a.m. ET (12:00 UTC), and Philadelphia restarted the same day (Retail Dive, AJC, Industrial Info, Maritime Executive). Ports that gave times restarted at 6 a.m. ET or later, so at least 10 h of 4 Oct UTC passed without work; under the 6-hour boundary rule the end is 4 Oct (3 Oct before the December 2026 audit). Brunswick (GPA ro-ro) included as a GPA facility. New York-New Jersey is a separate entry because its vessel work restarted only at 7 p.m. on 4 Oct; both entries now end 4 Oct UTC. Smaller ILA ports (e.g. Portland ME, Gulfport, Galveston, Freeport, Palm Beach) are not listed because their status was not confirmed.",
     "sources": [
       "https://mykn.kuehne-nagel.com/news/article/development-of-events-in-ila-strike-what-we-k-01-Oct-2024",
       "https://www.iss-shipping.com/advisories/ila-strike-us-east-coast-gulf-ports-update/",
       "https://www.npr.org/2024/10/03/nx-s1-5139450/dockworkers-port-strike-deal",
-      "https://abc7ny.com/post/dockworkers-deal-62-pay-raise-6-years-strike-suspended-january-15/15391792/"
+      "https://abc7ny.com/post/dockworkers-deal-62-pay-raise-6-years-strike-suspended-january-15/15391792/",
+      "https://www.retaildive.com/news/port-strike-usmx-ila-tentative-agreement/728917",
+      "https://www.ajc.com/news/business/ports-on-georgia-coast-to-reopen-friday-after-port-strike-was-suspended/RMYS6D4SGZC7FITNIAGTXM6FI4/",
+      "https://www.industrialinfo.com/news/article/us-east-gulf-coast-ports-restart-cargo-operations-after-dockworkers-suspend-strike--335255",
+      "https://maritime-executive.com/article/operations-resume-at-u-s-east-gulf-coast-ports-after-ila-strike"
     ],
     "confidence": "high"
   },
@@ -734,10 +765,14 @@
       "Palm Beach"
     ],
     "severity": "full closure",
-    "evidence": "Sector Miami Port Condition YANKEE from 0000 8 Oct 2024 included the Port of Palm Beach (bulletin quoted in search results). Inchcape 11 Oct: Port of Palm Beach closed, Condition ZULU; Inchcape 14 Oct: open, Condition Whiskey. Exact ZULU and reopening times not found.",
+    "evidence": "Sector Miami Port Condition YANKEE from 0000 EDT 8 Oct 2024 (04:00 UTC) included the Port of Palm Beach (bulletin quoted in search results). Fresh Fruit Portal (9 Oct): Palm Beach closed to vessel traffic and landside operations. The Florida Ports Council list of 9 Oct (via DredgeWire) had it under ZULU. The USCG 10 Oct release (via WorkBoat) still listed the Port of Palm Beach among ports being surveyed; Tropical Shipping (10 Oct) said landside operations would reopen at noon 10 Oct, with vessel operations later that day pending USCG clearance. Inchcape 11 Oct: Port of Palm Beach closed, Condition ZULU; Inchcape 14 Oct: open, Condition Whiskey. The end may therefore be 10 Oct; 11 Oct is kept because Inchcape still listed the port closed that day. Exact ZULU and reopening times not found.",
     "sources": [
       "https://www.iss-shipping.com/advisories/hurricane-milton-tampa-bay-update/",
-      "https://www.iss-shipping.com/advisories/hurricane-milton-tampa-bay-update-2/"
+      "https://www.iss-shipping.com/advisories/hurricane-milton-tampa-bay-update-2/",
+      "https://www.freshfruitportal.com/news/2024/10/09/florida-ports-cease-operations-as-hurricane-milton-closes-in-on-florida/",
+      "https://dredgewire.com/ahead-of-hurricane-milton-landfall-in-florida-heres-which-ports-are-open-closed",
+      "https://www.tropical.com/news/2024/hurricane-milton-update-7/",
+      "https://www.workboat.com/coastal-inland-waterways/florida-ports-reopen-after-hurricane-milton"
     ],
     "confidence": "low"
   },
@@ -761,6 +796,24 @@
       "https://oceanservice.noaa.gov/news/oct24/reopening-florida-ports-milton.html"
     ],
     "confidence": "high"
+  },
+  {
+    "name": "Hurricane Milton (Brunswick)",
+    "kind": "weather",
+    "start": "2024-10-09",
+    "end": "2024-10-10",
+    "ports": [
+      "Brunswick"
+    ],
+    "severity": "partial restriction",
+    "evidence": "Georgia Ports Authority Milton updates for Colonel's Island (Port of Brunswick): 9 Oct 0900, 'Wednesday, Oct. 9 - No vessel operations.' and 'Thursday, Oct. 10 - No vessel operations.', with truck gates 1 and 2 open; 10 Oct 0900, 'Friday, Oct. 11 - We expect vessel operations to resume.' FreightWaves (10 Oct): Colonel's Island halted vessel operations Thursday, slated to resume Friday. The USCG's 10 Oct release (via WorkBoat) listed Brunswick among ports opening Thursday 10 Oct, and Inchcape had it at Condition Whiskey on 11 Oct. GPA's 8 Oct update said no vessels were planned to arrive until Friday, so the halt may have displaced few calls. A terminal-only stoppage, so a partial restriction. It covered the local days 9-10 Oct (04:00 UTC 9 Oct to 04:00 UTC 11 Oct), so under the 6-hour boundary rule the UTC dates are 9-10 Oct. Split from the former 'Hurricane Milton (Brunswick and Key West)' entry (10-11 Oct) after the December 2026 audit.",
+    "sources": [
+      "https://gaports.com/blog/hurricane-milton-preparation/",
+      "https://www.freightwaves.com/news/10-ports-remain-closed-in-hurricane-miltons-aftermath",
+      "https://www.workboat.com/coastal-inland-waterways/florida-ports-reopen-after-hurricane-milton",
+      "https://www.iss-shipping.com/advisories/hurricane-milton-tampa-bay-update/"
+    ],
+    "confidence": "low"
   },
   {
     "name": "Hurricane Milton (Canaveral)",
@@ -789,28 +842,33 @@
       "Fernandina"
     ],
     "severity": "full closure",
-    "evidence": "Moran 9-10 Oct 2024: Jacksonville under ZULU - port closed. Crowley update 7 (10 Oct): Port of Jacksonville closed Thursday 10 Oct under USCG condition ZULU, tentative vessel and terminal reopening Friday 11 Oct pending USCG inspection. JAXPORT advisory (quoted in trade press): inbound cargo traffic to stop at 10 a.m. 9 Oct. FreightWaves 10 Oct: Fernandina and Jacksonville closed Thursday per USCG. Inchcape 11 Oct still listed both as ZULU; all Florida ports open by 14 Oct.",
+    "evidence": "Jacksonville: Moran 9-10 Oct 2024, ZULU - port closed. JAXPORT advisory (quoted in trade press): inbound cargo traffic to stop at 10 a.m. 9 Oct (14:00 UTC). Crowley update 7 (10 Oct): Port of Jacksonville closed Thursday 10 Oct under USCG condition ZULU, tentative vessel and terminal reopening Friday 11 Oct pending USCG inspection; JAXPORT (via WorkBoat) said all facilities had reopened Friday morning 11 Oct. Fernandina, from its own sources: ZULU as of Wednesday 9 Oct (Florida Ports Council list via DredgeWire); closed Thursday per the USCG (FreightWaves 10 Oct); still being surveyed in the USCG 10 Oct release (WorkBoat); 'Closed - Condition Zulu' on Inchcape's 11 Oct list; all Florida ports open by 14 Oct. Fernandina's reopening date is not documented and may be after 11 Oct.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/notice-miami-fl-2024-10-09",
       "https://www.crowley.com/shipping-logistics-announcements/crowley-monitoring-hurricane-milton-update-7/",
       "https://www.freightwaves.com/news/10-ports-remain-closed-in-hurricane-miltons-aftermath",
-      "https://www.iss-shipping.com/advisories/hurricane-milton-tampa-bay-update/"
+      "https://www.iss-shipping.com/advisories/hurricane-milton-tampa-bay-update/",
+      "https://dredgewire.com/ahead-of-hurricane-milton-landfall-in-florida-heres-which-ports-are-open-closed",
+      "https://www.workboat.com/coastal-inland-waterways/florida-ports-reopen-after-hurricane-milton",
+      "https://www.moranshipping.com/news/bulletins/notice-miami-fl-2024-10-10-1"
     ],
     "confidence": "medium"
   },
   {
-    "name": "Hurricane Milton (Brunswick and Key West)",
+    "name": "Hurricane Milton (Key West)",
     "kind": "weather",
-    "start": "2024-10-10",
-    "end": "2024-10-11",
+    "start": "2024-10-09",
+    "end": "2024-10-10",
     "ports": [
-      "Brunswick",
       "Key West"
     ],
-    "severity": "partial restriction",
-    "evidence": "FreightWaves 10 Oct 2024: Colonel's Island (Port of Brunswick) halted vessel operations Thursday 10 Oct, slated to resume Friday; Key West among ports closed Thursday per the USCG. Inchcape 11 Oct: Brunswick and Key West open (Condition Whiskey). Start times not documented. End includes Friday 11 Oct, the day Brunswick vessel operations were slated to resume.",
+    "severity": "full closure",
+    "evidence": "CBS Miami (updated 10:25 a.m. EDT 9 Oct 2024): 'With the Port of Key West closed ahead of Hurricane Milton', cruise ships were bypassing it. The Florida Ports Council list of 9 Oct (via DredgeWire) had Key West under Port Condition ZULU (closed); FreightWaves (10 Oct) listed it among ports the USCG reported closed Thursday 10 Oct. The USCG's 10 Oct release (via WorkBoat) listed Key West among ports opening Thursday 10 Oct, and Inchcape had it open (Condition Whiskey) on 11 Oct. Times are unknown, so local dates are used. Split from the former 'Hurricane Milton (Brunswick and Key West)' entry (10-11 Oct) after the December 2026 audit; Key West was already closed on 9 Oct and open by 11 Oct.",
     "sources": [
+      "https://www.cbsnews.com/miami/news/port-of-key-west-closes-due-to-hurricane-milton-local-businesses-feeling-impact",
+      "https://dredgewire.com/ahead-of-hurricane-milton-landfall-in-florida-heres-which-ports-are-open-closed",
       "https://www.freightwaves.com/news/10-ports-remain-closed-in-hurricane-miltons-aftermath",
+      "https://www.workboat.com/coastal-inland-waterways/florida-ports-reopen-after-hurricane-milton",
       "https://www.iss-shipping.com/advisories/hurricane-milton-tampa-bay-update/"
     ],
     "confidence": "low"
@@ -850,16 +908,16 @@
     "confidence": "medium"
   },
   {
-    "name": "December 2024 dense fog pilot suspensions (Lake Charles, 8-11 Dec)",
+    "name": "December 2024 dense fog pilot suspensions (Lake Charles, 9-11 Dec)",
     "kind": "weather",
-    "start": "2024-12-08",
+    "start": "2024-12-09",
     "end": "2024-12-11",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "partial restriction",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot services suspended for dense fog 1330 CST 8 Dec to 0630 CST 9 Dec (19:30 UTC 8 Dec to 12:30 UTC 9 Dec, 17 h), 1948 CST 9 Dec to 0700 CST 10 Dec, and for hazardous weather 1842 CST 10 Dec to 0530 CST 11 Dec (11:30 UTC 11 Dec). About 39 h in total. The same fog closed the Sabine-Neches Waterway 8-10 Dec (separate event).",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2024', Moran Lake Charles daily update of 31 Dec 2024): pilot services suspended for dense fog 1330 CST 8 Dec to 0630 CST 9 Dec (19:30 UTC 8 Dec to 12:30 UTC 9 Dec, 17 h), 1948 CST 9 Dec to 0700 CST 10 Dec, and for hazardous weather 1842 CST 10 Dec to 0530 CST 11 Dec (11:30 UTC 11 Dec). About 39 h in total. The same fog closed the Sabine-Neches Waterway 8-10 Dec (separate event). Under the 6-hour boundary rule 8 Dec UTC (4.5 h, from 19:30 UTC) is not counted, so the event starts 9 Dec.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-lake-charles-la-2024-12-31"
     ],
@@ -927,11 +985,15 @@
       "Freeport (US-FL)"
     ],
     "severity": "full closure",
-    "evidence": "Port Houston: container truck gates closed 4 pm Mon 20 Jan 2025 and vessel ops suspended that evening; all eight public facilities closed Tue 21 Jan and Wed 22 Jan (Maritime Executive, K+N). Pilots halted ship movements just before midnight Mon 20 Jan CST (= ~06:00 UTC 21 Jan). Reuters via gCaptain 22 Jan: Freeport resumed vessel operations Wednesday morning; Houston and Galveston planned to reopen to vessel traffic later on 22 Jan (Galveston pilots had suspended late Monday); S&P Global: Houston reopened to all tanker traffic midday 22 Jan. Start is the UTC day the pilot suspension took effect; landside closures began 20 Jan local.",
+    "evidence": "Port Houston: container truck gates closed 4 pm Mon 20 Jan 2025 and vessel ops suspended that evening; all eight public facilities closed Tue 21 Jan and Wed 22 Jan (Maritime Executive, K+N). Moran daily updates of 21 Jan: Houston Ship Channel 'CLOSED AT 1805/20TH DUE TO WEATHER' (00:05 UTC 21 Jan); Galveston/Texas City 'CLOSED AT 2300/20TH' (05:00 UTC 21 Jan); Freeport 'CLOSED AT 1730/2-TH DUE TO WEATHER' (sic, 20th; 23:30 UTC 20 Jan, so only 30 min of 20 Jan UTC, which is not counted under the 6-hour boundary rule). Moran 22 Jan: all four listed OPEN. Reuters via gCaptain 22 Jan: Freeport resumed vessel operations Wednesday morning; Houston and Galveston planned to reopen to vessel traffic later on 22 Jan (Galveston pilots had suspended late Monday); S&P Global: Houston reopened to all tanker traffic midday 22 Jan. Checked port by port in the December 2026 audit (the earlier text gave a single 'just before midnight' pilot time for all four ports); the dates hold for each.",
     "sources": [
       "https://gcaptain.com/texas-ports-resuming-operations-after-sinter-storm/",
       "https://maritime-executive.com/article/gulf-coast-ports-closed-for-unusual-snow-day",
-      "https://mykn.kuehne-nagel.com/news/article/port-operational-updates-from-around-the-worl-22-Jan-2025"
+      "https://mykn.kuehne-nagel.com/news/article/port-operational-updates-from-around-the-worl-22-Jan-2025",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-01-21",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-01-22",
+      "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2025-01-21",
+      "https://www.moranshipping.com/news/bulletins/daily-update-freeport-tx-2025-01-22"
     ],
     "confidence": "high"
   },
@@ -963,13 +1025,15 @@
       "Baton Rouge"
     ],
     "severity": "full closure",
-    "evidence": "USCG Sector New Orleans MSIB Vol XXV Issue 006 (winter storm) circulated 20 Jan 2025; New Orleans Maritime Association notice (via Moran, 20 Jan): the river will be closed to navigation due to winter weather and icy roads. Moran 22 Jan: vessel movements not anticipated until 23 Jan; reopening depends on linemen and pilots reaching vessels. Moran 23 Jan: Crescent River Pilots sending 9 pilots to Pilottown by boat to start bringing in vessels that afternoon; NOBRA pilots (New Orleans-Baton Rouge) still unable to access their route, so upriver (Baton Rouge/South Louisiana) movements likely resumed only on 24 Jan. Port NOLA container terminals closed 21-23 Jan, reopened 24 Jan (K+N). This entry covers the NOBRA pilot route upriver of New Orleans; the 24 Jan end is inferred because NOBRA pilots still could not reach their route on 23 Jan.",
+    "evidence": "USCG Sector New Orleans MSIB Vol XXV Issue 006 (winter storm) circulated 20 Jan 2025; New Orleans Maritime Association notice (via Moran, 20 Jan): the river will be closed to navigation due to winter weather and icy roads. Moran New Orleans daily update, 06:40 CST 21 Jan (12:40 UTC): 'vessel movements have ceased until further notice', so at least 11 h of 21 Jan UTC. Moran 22 Jan: movements remain suspended and are not anticipated until 23 Jan; reopening depends on linemen and pilots reaching vessels. Moran 23 Jan: Crescent River Pilots sending 9 pilots to Pilottown by boat to start bringing in vessels that afternoon; NOBRA pilots (New Orleans-Baton Rouge) 'are still not able to access the docks/facilities along their route'. The 24 Jan daily update no longer reports a suspension. Port NOLA container terminals closed 21-23 Jan, reopened 24 Jan (K+N). This entry covers the NOBRA pilot route upriver of New Orleans. NOBRA's resumption time was not found, so the 24 Jan end is inferred; if they resumed before 00:00 CST 24 Jan, the 6-hour boundary rule would make the end 23 Jan.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/notice-new-orleans-slash-mississippi-river-2025-01-20",
       "https://www.moranshipping.com/news/bulletins/notice-new-orleans-slash-mississippi-river-2025-01-20-1",
       "https://www.moranshipping.com/news/bulletins/notice-new-orleans-slash-mississippi-river-2025-01-22-1",
       "https://www.moranshipping.com/news/bulletins/notice-new-orleans-slash-mississippi-river-2025-01-23",
-      "https://mykn.kuehne-nagel.com/news/article/major-winter-storm-expected-to-close-southern-21-Jan-2025"
+      "https://mykn.kuehne-nagel.com/news/article/major-winter-storm-expected-to-close-southern-21-Jan-2025",
+      "https://www.moranshipping.com/news/bulletins/daily-update-new-orleans-slash-mississippi-river-2025-01-21",
+      "https://www.moranshipping.com/news/bulletins/daily-update-new-orleans-slash-mississippi-river-2025-01-24"
     ],
     "confidence": "low"
   },
@@ -1030,14 +1094,14 @@
   {
     "name": "Winter Storm Enzo (Savannah and Charleston terminal closures)",
     "kind": "weather",
-    "start": "2025-01-21",
+    "start": "2025-01-22",
     "end": "2025-01-24",
     "ports": [
       "Savannah",
       "Charleston"
     ],
     "severity": "partial restriction",
-    "evidence": "K+N 22 Jan 2025: Savannah Garden City and Ocean terminal truck gates closed 16:00 21 Jan; SC Ports terminals closed to trucks Wed 22 Jan. C.H. Robinson 22 Jan: ports of Houston, New Orleans, Mobile, Charleston and Virginia remain closed Wednesday. K+N update: Charleston Wando Welch operational only 13:00-17:00 on 24 Jan; Savannah Garden City truck gates reopening 13:00 24 Jan with weekend gates. GPA (search snippet) suspended storage billing for 22-23 Jan and set vessel operations to restart 7 p.m. 24 Jan. Record snow at Charleston and Savannah airports on 22 Jan. How far vessel (not truck) operations were halted on each day is not fully documented.",
+    "evidence": "K+N 22 Jan 2025: Savannah Garden City and Ocean terminal truck gates closed 16:00 21 Jan; SC Ports terminals closed to trucks Wed 22 Jan. C.H. Robinson 22 Jan: ports of Houston, New Orleans, Mobile, Charleston and Virginia remain closed Wednesday. K+N update: Charleston Wando Welch operational only 13:00-17:00 on 24 Jan; Savannah Garden City truck gates reopening 13:00 24 Jan with weekend gates. GPA (search snippet) suspended storage billing for 22-23 Jan and set vessel operations to restart 7 p.m. 24 Jan. Record snow at Charleston and Savannah airports on 22 Jan. How far vessel (not truck) operations were halted on each day is not fully documented. Under the 6-hour boundary rule 21 Jan UTC (Savannah gates closed from 16:00 EST = 21:00 UTC, 3 h) is not counted, so the event starts 22 Jan; Charleston's closure began on 22 Jan.",
     "sources": [
       "https://mykn.kuehne-nagel.com/news/article/port-operational-updates-from-around-the-worl-22-Jan-2025",
       "https://mykn.kuehne-nagel.com/news/article/major-winter-storm-expected-to-close-southern-21-Jan-2025",
@@ -1064,23 +1128,23 @@
     "confidence": "medium"
   },
   {
-    "name": "February 2025 dense fog closures (Houston-Galveston)",
+    "name": "February 2025 dense fog closures (Houston Ship Channel)",
     "kind": "weather",
     "start": "2025-02-03",
     "end": "2025-02-11",
     "ports": [
-      "Houston (US-TX)",
-      "Galveston",
-      "Texas City"
+      "Houston (US-TX)"
     ],
     "severity": "partial restriction",
-    "evidence": "Repeated dense-fog closures. Moran daily Port of Houston updates: 3 Feb 2025 Houston Ship Channel closed to inbound, outbound only from 0830; 4 Feb Houston and Galveston/Texas City closed to all traffic (MNI: outbound resumed 0950; Freeport channel also reported closed that morning); 5 Feb Houston and Galveston/Texas City closed; 6 Feb Houston outbound only from 0750, still closed inbound, Galveston/Texas City closed; 7 Feb Houston closed to all at 0450 and Galveston/Texas City at 0230. MNI (citing Moran): Houston Ship Channel shut from 1925 on 10 Feb until 1305 on 11 Feb; Galveston/Texas City reopened 1115 on 11 Feb; Argus (ship agent, USCG): Houston pilots suspended all traffic Monday evening 10 Feb, resumed outbound 10:45 am ET and all traffic 2:05 pm ET Tuesday 11 Feb; Galveston and Texas City pilots also suspended, Freeport stayed open. Port Houston said fog affected navigation on 14 days in February, cutting channel availability 29% (about 20 fewer container vessels); later-February fog days are not individually dated here. Times are local (CST). Freeport is not listed because only one fog day was documented.",
+    "evidence": "Repeated dense-fog closures. Moran daily Port of Houston updates: 3 Feb 2025 Houston Ship Channel closed to inbound, outbound only from 0830; 4 Feb closed to all traffic (MNI: outbound resumed 0950); 5 Feb closed; 6 Feb outbound only from 0750, still closed inbound; 7 Feb closed to all at 0450. MNI (citing Moran): Houston Ship Channel shut from 1925 on 10 Feb until 1305 on 11 Feb; Argus (ship agent, USCG): Houston pilots suspended all traffic Monday evening 10 Feb, resumed outbound 10:45 am ET and all traffic 2:05 pm ET Tuesday 11 Feb. Moran 12 Feb: open. Port Houston said fog affected navigation on 14 days in February, cutting channel availability 29% (about 20 fewer container vessels); later-February fog days are not individually dated here. Times are local (CST). Split from the former 'February 2025 dense fog closures (Houston-Galveston)' entry after the December 2026 audit, because Galveston/Texas City was open on 3 Feb.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-03",
       "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-04",
       "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-05",
       "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-06",
       "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-07",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-11",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-12",
       "https://www.mnimarkets.com/articles/houston-ship-channel-partially-reopens-amid-dense-fog-bloomberg-1738687017652",
       "https://www.mnimarkets.com/articles/houston-ship-channel-reopens-to-all-traffic-as-fog-clears-moran-1739306514192",
       "https://gcaptain.com/fog-hampers-port-houston-operations-in-february/",
@@ -1128,9 +1192,35 @@
     "confidence": "medium"
   },
   {
+    "name": "February 2025 dense fog closures (Galveston and Texas City)",
+    "kind": "weather",
+    "start": "2025-02-04",
+    "end": "2025-02-11",
+    "ports": [
+      "Galveston",
+      "Texas City"
+    ],
+    "severity": "partial restriction",
+    "evidence": "Repeated dense-fog closures. Moran daily Port of Houston updates (Galveston/Texas City section): open on 3 Feb 2025; closed to all traffic on 4 Feb (MNI: the Galveston, Texas City and Freeport Harbor channels were also closed that morning); closed on 5 and 6 Feb; closed to all traffic at 0230 on 7 Feb; 'CLOSED TO ALL TRAFFIC DUE TO DENSE FOG' in the 11 Feb update; open on 12 Feb. MNI (citing Moran): Galveston/Texas City reopened 1115 on 11 Feb (17:15 UTC); Argus: Galveston and Texas City pilots also suspended on the evening of 10 Feb, while Freeport stayed open. Times are local (CST). Freeport is not listed because only one fog day was documented. Split from the former 'February 2025 dense fog closures (Houston-Galveston)' entry after the December 2026 audit, because Galveston/Texas City was open on 3 Feb.",
+    "sources": [
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-03",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-04",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-05",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-06",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-07",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-11",
+      "https://www.moranshipping.com/news/bulletins/daily-update-port-of-houston-2025-02-12",
+      "https://www.mnimarkets.com/articles/houston-ship-channel-partially-reopens-amid-dense-fog-bloomberg-1738687017652",
+      "https://www.mnimarkets.com/articles/houston-ship-channel-reopens-to-all-traffic-as-fog-clears-moran-1739306514192",
+      "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2656716-persistent-fog-disrupts-ports-in-texas-louisiana",
+      "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2656876-texas-ports-reopen-after-fog-update"
+    ],
+    "confidence": "medium"
+  },
+  {
     "name": "Late February 2025 dense fog closures (Sabine-Neches Waterway)",
     "kind": "weather",
-    "start": "2025-02-24",
+    "start": "2025-02-25",
     "end": "2025-02-27",
     "ports": [
       "Port Arthur",
@@ -1138,7 +1228,7 @@
       "Sabine Pass"
     ],
     "severity": "partial restriction",
-    "evidence": "Sabine Pilots' '2025 Channel Closures' log, reproduced in Moran Sabine/Neches updates (local CST): suspended for fog 0700-1215 24 Feb; one-way traffic only from 2236 24 Feb; suspended 2345 24 Feb to 1400 25 Feb, 1740 25 Feb to 1100 26 Feb, and 2050 26 Feb to 1430 27 Feb. That is 13:00 UTC 24 Feb to 20:30 UTC 27 Feb, about 54 h closed. Lake Charles pilots were also suspended for fog on the nights of 25-27 Feb (about 22 h in total; not listed).",
+    "evidence": "Sabine Pilots' '2025 Channel Closures' log, reproduced in Moran Sabine/Neches updates (local CST): suspended for fog 0700-1215 24 Feb; one-way traffic only from 2236 24 Feb; suspended 2345 24 Feb to 1400 25 Feb, 1740 25 Feb to 1100 26 Feb, and 2050 26 Feb to 1430 27 Feb. That is 13:00 UTC 24 Feb to 20:30 UTC 27 Feb, about 54 h closed. Lake Charles pilots were also suspended for fog on the nights of 25-27 Feb (about 22 h in total; not listed). Under the 6-hour boundary rule 24 Feb UTC (5.25 h suspended, 13:00-18:15 UTC) is not counted, so the event starts 25 Feb.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-sabine-slash-neches-2025-03-29",
       "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2025-07-11"
@@ -1166,7 +1256,7 @@
   {
     "name": "Late March 2025 dense fog closures (Sabine-Neches Waterway)",
     "kind": "weather",
-    "start": "2025-03-28",
+    "start": "2025-03-29",
     "end": "2025-04-01",
     "ports": [
       "Port Arthur",
@@ -1174,7 +1264,7 @@
       "Sabine Pass"
     ],
     "severity": "partial restriction",
-    "evidence": "Sabine Pilots' '2025 Channel Closures' log, reproduced in Moran Sabine/Neches updates (local CDT): suspended for fog 1730 28 Mar to 0430 29 Mar, 2300 29 Mar to 1230 30 Mar, and 1940 30 Mar to 1100 31 Mar; then for high winds/seas 2230 31 Mar to 1030 1 Apr. That is 22:30 UTC 28 Mar to 15:30 UTC 1 Apr, about 52 h closed over four nights. Intermittent, so a partial restriction.",
+    "evidence": "Sabine Pilots' '2025 Channel Closures' log, reproduced in Moran Sabine/Neches updates (local CDT): suspended for fog 1730 28 Mar to 0430 29 Mar, 2300 29 Mar to 1230 30 Mar, and 1940 30 Mar to 1100 31 Mar; then for high winds/seas 2230 31 Mar to 1030 1 Apr. That is 22:30 UTC 28 Mar to 15:30 UTC 1 Apr, about 52 h closed over four nights. Intermittent, so a partial restriction. The same log shows a further fog closure 1650-1930 CDT 1 Apr (21:50 UTC 1 Apr to 00:30 UTC 2 Apr), which adds no day. Under the 6-hour boundary rule 28 Mar UTC (1.5 h, from 22:30 UTC) is not counted, so the event starts 29 Mar.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-sabine-slash-neches-2025-05-06"
     ],
@@ -1183,14 +1273,14 @@
   {
     "name": "April 2025 high winds and rough seas (Lake Charles pilot suspensions)",
     "kind": "weather",
-    "start": "2025-04-02",
-    "end": "2025-04-07",
+    "start": "2025-04-03",
+    "end": "2025-04-06",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "partial restriction",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2025', reproduced in Moran Lake Charles updates of 11 Jul and 29 Dec 2025): pilot services suspended for strong winds / rough seas six times between 0415 CDT 2 Apr and 0400 CDT 7 Apr 2025: 09:15-12:00 UTC 2 Apr, 02:30-09:00 UTC 3 Apr, 20:15 UTC 3 Apr to 06:30 UTC 4 Apr, 18:35 UTC 4 Apr to 15:30 UTC 5 Apr (about 21 h), 03:10-11:00 UTC 6 Apr and 03:06-09:00 UTC 7 Apr. About 54 h suspended over five days. No named storm; a single operational log.",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2025', reproduced in Moran Lake Charles updates of 11 Jul and 29 Dec 2025): pilot services suspended for strong winds / rough seas six times between 0415 CDT 2 Apr and 0400 CDT 7 Apr 2025: 09:15-12:00 UTC 2 Apr, 02:30-09:00 UTC 3 Apr, 20:15 UTC 3 Apr to 06:30 UTC 4 Apr, 18:35 UTC 4 Apr to 15:30 UTC 5 Apr (about 21 h), 03:10-11:00 UTC 6 Apr and 03:06-09:00 UTC 7 Apr. About 54 h suspended over five days. No named storm; a single operational log. Under the 6-hour boundary rule 2 Apr UTC (2.75 h) and 7 Apr UTC (5.9 h) are not counted, so the event is 3-6 Apr.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2025-07-11",
       "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2025-12-29"
@@ -1273,13 +1363,13 @@
   {
     "name": "W-Sapphire explosion closes Baltimore main shipping channel",
     "kind": "closure",
-    "start": "2025-08-18",
+    "start": "2025-08-19",
     "end": "2025-08-19",
     "ports": [
       "Baltimore"
     ],
     "severity": "full closure",
-    "evidence": "About 6:30 pm EDT Monday 18 Aug 2025 (= 22:30 UTC) an explosion in a hold of the outbound coal carrier W-Sapphire near the Key Bridge site blew a hatch into the Patapsco River. The USCG set a 2,000-yard safety zone and the Port of Baltimore's main shipping channel was closed Tuesday morning 19 Aug, with the Coast Guard controlling arrivals and departures (AP via KSL). Baltimore Sun via Yahoo: the channel reopened Tuesday afternoon 19 Aug after being closed 'for the better part of a day'; the safety zone was lifted by Tuesday evening and draft restrictions were imposed on ships passing the hatch location. Maryland Port Administration notice 28 Aug 2025: the USCG recovered the W-Sapphire hatch cover and 'reopened the Fort McHenry Federal Channel to all ship traffic', so draft restrictions near the hatch lasted until 28 Aug (not counted in the end date).",
+    "evidence": "About 6:30 pm EDT Monday 18 Aug 2025 (= 22:30 UTC) an explosion in a hold of the outbound coal carrier W-Sapphire near the Key Bridge site blew a hatch into the Patapsco River. The USCG set a 2,000-yard safety zone and the Port of Baltimore's main shipping channel was closed Tuesday morning 19 Aug, with the Coast Guard controlling arrivals and departures (AP via KSL). Baltimore Sun via Yahoo: the channel reopened Tuesday afternoon 19 Aug after being closed 'for the better part of a day'; the safety zone was lifted by Tuesday evening and draft restrictions were imposed on ships passing the hatch location. Maryland Port Administration notice 28 Aug 2025: the USCG recovered the W-Sapphire hatch cover and 'reopened the Fort McHenry Federal Channel to all ship traffic', so draft restrictions near the hatch lasted until 28 Aug (not counted in the end date). Under the 6-hour boundary rule 18 Aug UTC (at most 1.5 h after the 22:30 UTC explosion) is not counted, so the event is 19 Aug only.",
     "sources": [
       "https://www.ksl.com/article/51362669/explosion-on-cargo-ship-closes-baltimore-shipping-channel-near-site-of-2024-bridge-collapse",
       "https://www.yahoo.com/news/articles/no-injuries-reported-cargo-ship-230344080.html",
@@ -1296,11 +1386,12 @@
       "New York-New Jersey"
     ],
     "severity": "full closure",
-    "evidence": "Mid-October 2025 nor'easter. Norwegian Cruise Line letter quoted by Cruise Hive: 'local authorities have suspended pilotage services in New York' from Sunday afternoon 12 Oct 2025; Norwegian Getaway could not sail 12 Oct. Cruise Hive (Symphony of the Seas, Cape Liberty, Bayonne): Port of NY/NJ temporarily closed; a passenger relayed that 'the Sandy Hook Pilots are not currently operating due to a temporary closure of the Port of New York and New Jersey until 11:00 AM on October 14, 2025'. USA Today (via AOL, 14 Oct): departures scheduled for 12 and 13 Oct were delayed, with sailing hoped for 14 Oct. No USCG or Sandy Hook Pilots notice was found; dates come from cruise-industry reporting, so confidence is low. Other mid-Atlantic ports may also have been affected but no port-specific evidence was found.",
+    "evidence": "Mid-October 2025 nor'easter. Norwegian Cruise Line letter quoted by Cruise Hive: 'local authorities have suspended pilotage services in New York' from Sunday afternoon 12 Oct 2025; Norwegian Getaway could not sail 12 Oct. Cruise Hive (Symphony of the Seas, Cape Liberty, Bayonne): Port of NY/NJ temporarily closed; a passenger relayed that 'the Sandy Hook Pilots are not currently operating due to a temporary closure of the Port of New York and New Jersey until 11:00 AM on October 14, 2025'. AOL (14 Oct, 14:46 UTC): 'The Sandy Hook Pilots Association said the port is expected to open at 11 o'clock this morning' (15:00 UTC 14 Oct, so 14 Oct passes the 6-hour boundary rule); departures scheduled for 12 and 13 Oct were held. No USCG or Sandy Hook Pilots notice was found; dates come from cruise-industry reporting, so confidence is low. Other mid-Atlantic ports may also have been affected but no port-specific evidence was found.",
     "sources": [
       "https://www.cruisehive.com/symphony-of-the-seas-stuck-in-new-jersey-due-to-strong-storm/188617",
       "https://www.cruisehive.com/norwegian-getaway-remains-stuck-in-new-york-to-wait-out-noreaster/188641",
-      "https://www.aol.com/articles/cruise-ships-stuck-northeast-ports-144623225.html"
+      "https://www.aol.com/articles/cruise-ships-stuck-northeast-ports-144623225.html",
+      "https://www.cruisehive.com/thousands-of-cruise-passengers-delayed-in-new-york-as-noreaster-batters-northeast/188651"
     ],
     "confidence": "low"
   },
@@ -1312,33 +1403,44 @@
     "ports": [
       "Galveston"
     ],
-    "severity": "full closure",
-    "evidence": "ABC13 (29 Oct 2025, citing USCG): a vessel struck Pier 32 at the Port of Galveston and discharged fuel oil, reported just before 10 pm CDT Tuesday 28 Oct (= about 03:00 UTC 29 Oct); the Galveston Ship Channel was closed from Gulf Copper to the Pelican Island Bridge, stopping freighter and cruise traffic to the port's terminals. ABC13 (31 Oct): that stretch was open again with restrictions (stay 200 ft from Pier 32, safe speed); one cruise ship moved to a different terminal. Exact reopening time not found; end 30 Oct is a best estimate between the two reports. Houston and Texas City traffic (Bolivar Roads) was not affected.",
+    "severity": "partial restriction",
+    "evidence": "USCG Sector Houston-Galveston received a call at about 9:50 pm CDT Tuesday 28 Oct 2025 (02:50 UTC 29 Oct) about fuel oil discharged after a vessel struck Pier 32 at the Port of Galveston; NOAA puts the release at about 4,400 gal. The Galveston Ship Channel was closed from Gulf Copper to the Pelican Island Bridge (ABC13, gCaptain). Only that reach was closed: Moran's daily status lists Galveston/Texas City OPEN on 29 Oct, Carnival Breeze's embarkation moved to Pier 10, and Regal Princess was held at its berth on 29 Oct (still docked at 8:45 pm CDT, due out at 3 pm) and was due to leave late morning Thursday 30 Oct after final clearance (Cruise Hive). So the event is a partial restriction ('full closure' before the December 2026 audit). ABC13 (31 Oct): the stretch was open again, with vessels kept 200 ft from Pier 32 at safe speed. The exact reopening time was not found; end 30 Oct is a best estimate. Houston and Texas City traffic (Bolivar Roads) was not affected.",
     "sources": [
       "https://abc13.com/post/part-galveston-ship-channel-closed-due-oil-spill-threat-contained-coast-guard-says/18086901/",
-      "https://abc13.com/post/cleanup-efforts-continue-oil-spill-port-galveston-officials-say/18092642/"
+      "https://abc13.com/post/cleanup-efforts-continue-oil-spill-port-galveston-officials-say/18092642/",
+      "https://gcaptain.com/coast-guard-responds-to-oil-spill-at-port-of-galveston-following-vessel-allision",
+      "https://www.cruisehive.com/oil-spill-in-galveston-impacts-multiple-cruise-ships/190064",
+      "https://www.cruisehive.com/oil-spill-at-galveston-forces-major-change-to-princess-cruise/190119",
+      "https://incidentnews.noaa.gov/incident/11077",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-10-29"
     ],
     "confidence": "low"
   },
   {
-    "name": "December 2025 dense fog closure (Galveston, Texas City and Freeport)",
+    "name": "December 2025 dense fog closure (Galveston and Texas City)",
     "kind": "weather",
-    "start": "2025-12-20",
+    "start": "2025-12-21",
     "end": "2025-12-27",
     "ports": [
       "Galveston",
-      "Texas City",
-      "Freeport (US-FL)"
+      "Texas City"
     ],
     "severity": "full closure",
-    "evidence": "Moran Houston daily updates (Galveston/Texas City section): closed to all traffic at 1730 CST 20 Dec due to dense fog (23:30 UTC); status 'CLOSED' in every update from 21 to 26 Dec; 'OPENED TO ALL TRAFFIC' in the 27 Dec update (time not given). Moran Freeport updates: 'CLOSED' on 21 and 24 Dec, 'OPEN' on 27 Dec (other days not checked). The daily status lines are snapshots, so short openings between them cannot be ruled out.",
+    "evidence": "Moran Houston daily updates (Galveston/Texas City section): closed to all traffic at 1730 CST 20 Dec due to dense fog (23:30 UTC); status 'CLOSED' in every update from 21 to 26 Dec; 'OPENED TO ALL TRAFFIC' in the 27 Dec update (time not given). Under the 6-hour boundary rule 20 Dec UTC (30 min) is not counted, so the event starts 21 Dec. The daily status lines are snapshots, so short openings between them cannot be ruled out. Freeport was removed after the December 2026 audit: its own Moran updates show it CLOSED on 21, 23 and 24 Dec but OPEN on 20, 22, 25, 26 and 27 Dec, with no times, so its closures cannot be shown to meet the inclusion threshold (see notes).",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-20",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-21",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-22",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-23",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-24",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-25",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-26",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-27",
       "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2025-12-21",
+      "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2025-12-22",
+      "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2025-12-23-1",
       "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2025-12-24",
+      "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2025-12-25",
       "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2025-12-27"
     ],
     "confidence": "medium"
@@ -1346,15 +1448,15 @@
   {
     "name": "December 2025 dense fog closure (Sabine-Neches Waterway)",
     "kind": "weather",
-    "start": "2025-12-20",
+    "start": "2025-12-21",
     "end": "2025-12-26",
     "ports": [
       "Port Arthur",
       "Beaumont",
       "Sabine Pass"
     ],
-    "severity": "full closure",
-    "evidence": "Sabine Pilots' closure log (Moran attachment 'Closures 2025-11-25 to 2025-12-25'): all traffic closed for poor visibility 1750 CST 20 Dec to 1230 CST 23 Dec (23:50 UTC 20 Dec to 18:30 UTC 23 Dec, about 67 h), 2330 CST 23 Dec to 1130 CST 24 Dec (05:30-17:30 UTC 24 Dec) and from 1650 CST 24 Dec (22:50 UTC). Moran daily updates: 21-22 Dec closed/remains closed; 23 Dec outbound one-way traffic resumed 1230; 24 Dec 'traffic suspended 2330/23... after a 3-day closure due to fog' (20 vessels sailed in the open window); 25 Dec remains suspended; 26 Dec 'SABINE PILOTS HAVE RESUMED BOARDING' at 1100 CST (17:00 UTC 26 Dec). Start is the UTC day the closure began, although only its last 10 minutes.",
+    "severity": "partial restriction",
+    "evidence": "Sabine Pilots' closure log (Moran attachment 'Closures 2025-11-25 to 2025-12-25'): all traffic closed for poor visibility 1750 CST 20 Dec to 1230 CST 23 Dec (23:50 UTC 20 Dec to 18:30 UTC 23 Dec, about 67 h), 2330 CST 23 Dec to 1130 CST 24 Dec (05:30-17:30 UTC 24 Dec) and from 1650 CST 24 Dec (22:50 UTC). Moran daily updates: 21-22 Dec closed/remains closed; 23 Dec outbound one-way traffic resumed 1230; 24 Dec 'traffic suspended 2330/23... after a 3-day closure due to fog' (20 vessels sailed in the open window); 25 Dec remains suspended; 26 Dec 'SABINE PILOTS HAVE RESUMED BOARDING' at 1100 CST (17:00 UTC 26 Dec). The waterway was open (one-way outbound at first) 1230-2330 CST 23 Dec and again 1130-1650 CST 24 Dec, so the event is a partial restriction ('full closure' before the December 2026 audit). Under the 6-hour boundary rule 20 Dec UTC (10 min) is not counted, so the event starts 21 Dec.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2025-12-25",
       "https://www.moranshipping.com/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsiZGF0YSI6MjQwMDAsInB1ciI6ImJsb2JfaWQifX0=--4e2d0348faa9b3eb9b8d45e015fd868663e6f5e3/Closures%202025-11-25%20to%202025-12-25.xlsx?disposition=attachment",
@@ -1369,13 +1471,13 @@
   {
     "name": "December 2025 dense fog closures (Houston Ship Channel)",
     "kind": "weather",
-    "start": "2025-12-20",
+    "start": "2025-12-21",
     "end": "2025-12-27",
     "ports": [
       "Houston (US-TX)"
     ],
     "severity": "partial restriction",
-    "evidence": "Moran Houston daily updates: 20 Dec closed to inbound traffic 1748 CST due to dense fog (23:48 UTC), outbound still open; 21 Dec closed to all traffic 1650; 22 Dec closed to all traffic 1420; 23 Dec open to inbound only 1000, outbound closed; 24 Dec open to outbound only 1000, inbound closed; 25 Dec open to outbound only 1800; 26 Dec open to inbound only 1035; 27 Dec opened to all traffic 0700 CST (13:00 UTC). Seven days of full or one-way closures, so a partial restriction overall.",
+    "evidence": "Moran Houston daily updates: 20 Dec closed to inbound traffic 1748 CST due to dense fog (23:48 UTC), outbound still open; 21 Dec closed to all traffic 1650; 22 Dec closed to all traffic 1420; 23 Dec open to inbound only 1000, outbound closed; 24 Dec open to outbound only 1000, inbound closed; 25 Dec open to outbound only 1800; 26 Dec open to inbound only 1035; 27 Dec opened to all traffic 0700 CST (13:00 UTC). Seven days of full or one-way closures, so a partial restriction overall. Under the 6-hour boundary rule 20 Dec UTC (12 min, from 23:48 UTC) is not counted, so the event starts 21 Dec.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-20",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2025-12-21",
@@ -1392,53 +1494,51 @@
     "name": "December 2025 dense fog nightly pilot suspensions (Lake Charles)",
     "kind": "weather",
     "start": "2025-12-21",
-    "end": "2025-12-28",
+    "end": "2025-12-27",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "partial restriction",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2025', reproduced in Moran Lake Charles updates of 11 Jul and 29 Dec 2025): pilot services suspended for fog on eight consecutive nights. First suspension 2133 CST 20 Dec (03:33 UTC 21 Dec); the longest was 1500 CST 21 Dec to 0400 CST 22 Dec (21:00 UTC 21 Dec to 10:00 UTC 22 Dec); last resumption 0430 CST 28 Dec (10:30 UTC 28 Dec). About 68 h in total, with service resuming each morning. The same fog episode closed the Sabine-Neches Waterway and Houston-Galveston.",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2025', reproduced in Moran Lake Charles updates of 11 Jul and 29 Dec 2025): pilot services suspended for fog on eight consecutive nights. First suspension 2133 CST 20 Dec (03:33 UTC 21 Dec); the longest was 1500 CST 21 Dec to 0400 CST 22 Dec (21:00 UTC 21 Dec to 10:00 UTC 22 Dec); the last suspension ran 0001-0430 CST 28 Dec (06:01-10:30 UTC 28 Dec). About 68 h in total, with service resuming each morning. Under the 6-hour boundary rule 28 Dec UTC (4.5 h) is not counted, so the event ends 27 Dec. The same fog episode closed the Sabine-Neches Waterway and Houston-Galveston.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2025-12-29"
     ],
     "confidence": "medium"
   },
   {
-    "name": "January 2026 dense fog closures (Sabine-Neches Waterway and Lake Charles, 6-10 Jan)",
+    "name": "January 2026 dense fog closures (Sabine-Neches Waterway, 6-10 Jan)",
     "kind": "weather",
     "start": "2026-01-06",
     "end": "2026-01-10",
     "ports": [
       "Port Arthur",
       "Beaumont",
-      "Sabine Pass",
-      "Lake Charles",
-      "Calcasieu Pass LNG Terminal"
+      "Sabine Pass"
     ],
     "severity": "partial restriction",
-    "evidence": "Sabine Pilots' '2026 Sabine-Neches Channel Closures' log (spreadsheet attached to the Moran Port Arthur/Sabine/Neches update of 3 Sep 2026) ('poor visibility on the channel'): all traffic closed 00:45-18:00 UTC 6 Jan, 08:00-19:00 UTC 7 Jan, 10:50-16:30 UTC 9 Jan and 18:15 UTC 9 Jan to 12:00 UTC 10 Jan (about 52 h in total). Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: fog suspensions 02:36-12:00 UTC 6 Jan, 01:58-12:30 UTC 7 Jan, 02:06-12:00 UTC 8 Jan and 06:02-11:00 UTC 9 Jan. Intermittent closures over five days, so a partial restriction; no single closure reached 24 h. Times are local (CST/CDT) as logged; UTC conversions shown. The Sabine log's own 'CG Condition' column reads YANKEE for every all-traffic closure, including fog; it is the log's category field, not a USCG port condition.",
+    "evidence": "Sabine Pilots' '2026 Sabine-Neches Channel Closures' log (spreadsheet attached to the Moran Port Arthur/Sabine/Neches update of 3 Sep 2026) ('poor visibility on the channel'): all traffic closed 00:45-18:00 UTC 6 Jan, 08:00-19:00 UTC 7 Jan, 10:50-16:30 UTC 9 Jan and 18:15 UTC 9 Jan to 12:00 UTC 10 Jan (about 52 h in total). Moran's Sabine updates show the channel OPEN on 8 Jan and boardings suspended for dense fog at 1215 CST 9 Jan, so 8 Jan is an open day inside the event. Intermittent closures over five days, so a partial restriction; no single closure reached 24 h. Times are local (CST/CDT) as logged; UTC conversions shown. Lake Charles was removed after the December 2026 audit: its pilot log ('Pilot delays of 2026', Moran Lake Charles update of 2 Sep 2026) shows four night suspensions between 02:36 UTC 6 Jan and 11:00 UTC 9 Jan, about 35 h with the longest 10.5 h, which is below the inclusion threshold. The Sabine log's own 'CG Condition' column reads YANKEE for every all-traffic closure, including fog; it is the log's category field, not a USCG port condition.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2026-09-03",
       "https://www.moranshipping.com/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsiZGF0YSI6MzA2MjQsInB1ciI6ImJsb2JfaWQifX0=--f6947b69b341c52c3dc126cdf5a28e02170aa52c/Sabine_Neches%20Daily%20Update%20(3).zip?disposition=attachment",
-      "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2026-09-02"
+      "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2026-09-02",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2026-01-08",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2026-01-09"
     ],
     "confidence": "medium"
   },
   {
-    "name": "January 2026 dense fog closures (Sabine-Neches Waterway and Lake Charles, 22-23 Jan)",
+    "name": "January 2026 dense fog closures (Sabine-Neches Waterway, 22-23 Jan)",
     "kind": "weather",
     "start": "2026-01-22",
     "end": "2026-01-23",
     "ports": [
       "Port Arthur",
       "Beaumont",
-      "Sabine Pass",
-      "Lake Charles",
-      "Calcasieu Pass LNG Terminal"
+      "Sabine Pass"
     ],
     "severity": "partial restriction",
-    "evidence": "Sabine Pilots' '2026 Sabine-Neches Channel Closures' log (spreadsheet attached to the Moran Port Arthur/Sabine/Neches update of 3 Sep 2026) ('poor visibility'): all traffic closed 05:30-17:30 UTC 22 Jan and 23:25 UTC 22 Jan to 19:00 UTC 23 Jan (about 32 h within 38 h). Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: fog suspensions 02:26-11:00 UTC 22 Jan and 22:30 UTC 22 Jan to 11:15 UTC 23 Jan. Times are local (CST/CDT) as logged; UTC conversions shown. The Sabine log's own 'CG Condition' column reads YANKEE for every all-traffic closure, including fog; it is the log's category field, not a USCG port condition.",
+    "evidence": "Sabine Pilots' '2026 Sabine-Neches Channel Closures' log (spreadsheet attached to the Moran Port Arthur/Sabine/Neches update of 3 Sep 2026) ('poor visibility'): all traffic closed 05:30-17:30 UTC 22 Jan and 23:25 UTC 22 Jan to 19:00 UTC 23 Jan (about 32 h within 38 h). Times are local (CST/CDT) as logged; UTC conversions shown. Lake Charles was removed after the December 2026 audit: its pilot log ('Pilot delays of 2026', Moran Lake Charles update of 2 Sep 2026) shows fog suspensions 02:26-11:00 UTC 22 Jan and 22:30 UTC 22 Jan to 11:15 UTC 23 Jan, about 21 h over two nights, which is below the inclusion threshold (the notes already listed this series as below it). The Sabine log's own 'CG Condition' column reads YANKEE for every all-traffic closure, including fog; it is the log's category field, not a USCG port condition.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2026-09-03",
       "https://www.moranshipping.com/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsiZGF0YSI6MzA2MjQsInB1ciI6ImJsb2JfaWQifX0=--f6947b69b341c52c3dc126cdf5a28e02170aa52c/Sabine_Neches%20Daily%20Update%20(3).zip?disposition=attachment",
@@ -1467,13 +1567,13 @@
     "name": "Winter Storm Fern (Lake Charles pilot suspensions)",
     "kind": "weather",
     "start": "2026-01-25",
-    "end": "2026-01-27",
+    "end": "2026-01-26",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "partial restriction",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended for rough/severe weather 2000 CST 24 Jan to 0800 CST 25 Jan (02:00-14:00 UTC 25 Jan), 1730 CST 25 Jan to 0730 CST 26 Jan (23:30 UTC 25 Jan to 13:30 UTC 26 Jan) and 2215 CST 26 Jan to 0400 CST 27 Jan (04:15-10:00 UTC 27 Jan). About 32 h suspended over three nights. The log names no storm; it coincides with Winter Storm Fern's freeze on the Texas-Louisiana coast.",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended for rough/severe weather 2000 CST 24 Jan to 0800 CST 25 Jan (02:00-14:00 UTC 25 Jan), 1730 CST 25 Jan to 0730 CST 26 Jan (23:30 UTC 25 Jan to 13:30 UTC 26 Jan) and 2215 CST 26 Jan to 0400 CST 27 Jan (04:15-10:00 UTC 27 Jan). About 32 h suspended over three nights. The log names no storm; it coincides with Winter Storm Fern's freeze on the Texas-Louisiana coast. Under the 6-hour boundary rule 27 Jan UTC (5.75 h) is not counted, so the event ends 26 Jan.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2026-09-02"
     ],
@@ -1546,16 +1646,16 @@
     "confidence": "medium"
   },
   {
-    "name": "February 2026 dense fog nightly pilot suspensions (Lake Charles, 9-15 Feb)",
+    "name": "February 2026 dense fog nightly pilot suspensions (Lake Charles, 11-15 Feb)",
     "kind": "weather",
-    "start": "2026-02-09",
+    "start": "2026-02-11",
     "end": "2026-02-15",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "partial restriction",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended for fog on seven consecutive nights, from 2305 CST 8 Feb (05:05 UTC 9 Feb) to the last resumption at 0345 CST 15 Feb (09:45 UTC 15 Feb). Each suspension lasted about 5-9 h (about 48 h in total) and service resumed each morning. Night-only, so a partial restriction; included for consistency with the Feb 2025 Lake Charles fog event.",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended for fog on seven consecutive nights, from 2305 CST 8 Feb (05:05 UTC 9 Feb) to the last resumption at 0345 CST 15 Feb (09:45 UTC 15 Feb). Each suspension lasted about 5-9 h (about 48 h in total) and service resumed each morning. Night-only, so a partial restriction; included for consistency with the Feb 2025 Lake Charles fog event. Under the 6-hour boundary rule the first two UTC days, 9 Feb (4.9 h) and 10 Feb (5.25 h), are not counted, so the event starts 11 Feb.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2026-09-02"
     ],
@@ -1580,22 +1680,41 @@
     "confidence": "medium"
   },
   {
-    "name": "February 2026 dense fog closures (Houston-Galveston, 12-14 Feb)",
+    "name": "February 2026 dense fog closures (Galveston and Texas City, 12-14 Feb)",
     "kind": "weather",
     "start": "2026-02-12",
     "end": "2026-02-14",
     "ports": [
-      "Houston (US-TX)",
       "Galveston",
       "Texas City"
     ],
     "severity": "partial restriction",
-    "evidence": "Moran Houston daily updates. Galveston/Texas City: 'closed due to dense fog' in the 12 Feb update; 'channel closed to all traffic 2040/12th due to dense fog' (02:40 UTC 13 Feb); 'channel expected to open at 0900/14th' (15:00 UTC 14 Feb). Houston: open in the 12 Feb update; 'open to outbound traffic only at 0845/13th, remains closed to inbound'; 'open to outbound traffic only at 0455/14th, expect to open to inbound at 0900/14th' (15:00 UTC 14 Feb). Houston's inbound closure start is not given. The same episode closed the Sabine-Neches Waterway for about 58 h (separate event).",
+    "evidence": "Moran Houston daily updates (Galveston/Texas City section): open on 11 Feb 2026; 'closed due to dense fog' in the 12 Feb update; 'channel closed to all traffic 2040/12th due to dense fog' (02:40 UTC 13 Feb) in the 13 Feb update; 'channel expected to open at 0900/14th' (15:00 UTC 14 Feb) in the 14 Feb update; OPEN on 17 Feb (no updates found for 15-16 Feb). Split from the former 'February 2026 dense fog closures (Houston-Galveston, 12-14 Feb)' entry after the December 2026 audit, because Houston was open in the 12 Feb update. The same episode closed the Sabine-Neches Waterway for about 58 h (separate event).",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-11",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-12",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-13-1",
-      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-14"
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-14",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-17"
+    ],
+    "confidence": "medium"
+  },
+  {
+    "name": "February 2026 dense fog closures (Houston Ship Channel, 13-14 Feb)",
+    "kind": "weather",
+    "start": "2026-02-13",
+    "end": "2026-02-14",
+    "ports": [
+      "Houston (US-TX)"
+    ],
+    "severity": "partial restriction",
+    "evidence": "Moran Houston daily updates: Houston Ship Channel open in the 11 and 12 Feb 2026 updates; 'open to outbound traffic only at 0845/13th, remains closed to inbound' in the 13 Feb update; 'open to outbound traffic only at 0455/14th, expect to open to inbound at 0900/14th' (15:00 UTC 14 Feb) in the 14 Feb update; OPEN on 17 Feb. Inbound traffic stayed closed from before 0845 13 Feb to about 0900 14 Feb, with an all-traffic closure overnight. The closure start (between the 12 Feb update and 0845 13 Feb) is not given; the Galveston channel closed at 2040 CST 12 Feb (02:40 UTC 13 Feb), so 13 Feb is used. Split from the former 'February 2026 dense fog closures (Houston-Galveston, 12-14 Feb)' entry after the December 2026 audit.",
+    "sources": [
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-11",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-12",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-13-1",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-14",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-02-17"
     ],
     "confidence": "medium"
   },
@@ -1639,16 +1758,16 @@
     "confidence": "medium"
   },
   {
-    "name": "February 2026 dense fog pilot suspensions (Lake Charles, 19-21 Feb)",
+    "name": "February 2026 dense fog pilot suspensions (Lake Charles, 20-21 Feb)",
     "kind": "weather",
-    "start": "2026-02-19",
+    "start": "2026-02-20",
     "end": "2026-02-21",
     "ports": [
       "Lake Charles",
       "Calcasieu Pass LNG Terminal"
     ],
     "severity": "partial restriction",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended for fog 1618 CST 19 Feb to 0700 CST 20 Feb (22:18 UTC 19 Feb to 13:00 UTC 20 Feb) and 1915 CST 20 Feb to 0500 CST 21 Feb (01:15-11:00 UTC 21 Feb). About 24.5 h in total, the same fog episode that closed the Sabine-Neches Waterway for about 60 h.",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended for fog 1618 CST 19 Feb to 0700 CST 20 Feb (22:18 UTC 19 Feb to 13:00 UTC 20 Feb) and 1915 CST 20 Feb to 0500 CST 21 Feb (01:15-11:00 UTC 21 Feb). About 24.5 h in total, the same fog episode that closed the Sabine-Neches Waterway for about 60 h. Under the 6-hour boundary rule 19 Feb UTC (1.7 h, from 22:18 UTC) is not counted, so the event starts 20 Feb.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2026-09-02"
     ],
@@ -1728,22 +1847,22 @@
     "confidence": "medium"
   },
   {
-    "name": "March 2026 dense fog closure (Houston-Galveston-Freeport)",
+    "name": "March 2026 dense fog closures (Houston Ship Channel)",
     "kind": "weather",
     "start": "2026-03-05",
     "end": "2026-03-06",
     "ports": [
-      "Houston (US-TX)",
-      "Galveston",
-      "Texas City",
-      "Freeport (US-FL)"
+      "Houston (US-TX)"
     ],
     "severity": "partial restriction",
-    "evidence": "Moran Houston daily updates: Houston Ship Channel 'closed to all traffic at 1912/4th' (01:12 UTC 5 Mar) and Galveston/Texas City 'closed to all traffic at 1800/4th' (00:00 UTC 5 Mar). On 5 Mar Houston was 'open to all traffic at 1100/5th' (17:00 UTC) and Galveston was listed open. Houston closed again overnight (start not given) and was 'open to all traffic at 1010/6th' (16:10 UTC 6 Mar). Engine (5 Mar, citing a source): pilots suspended inbound and outbound movements on Wednesday 4 Mar because of dense fog; Galveston, Texas City and Freeport were also closed, and about 18 dockings and 7 sailings at Houston were affected. Freeport times not found. The same fog closed the Sabine-Neches Waterway for 48 h (separate event).",
+    "evidence": "Moran Houston daily updates: Houston Ship Channel 'closed to all traffic at 1912/4th' (01:12 UTC 5 Mar) and 'open to all traffic at 1100/5th' (17:00 UTC); it closed again overnight (start not given) and was 'open to all traffic at 1010/6th' (16:10 UTC 6 Mar). Engine (5 Mar, citing a source): pilots suspended inbound and outbound movements on Wednesday 4 Mar because of dense fog, affecting about 18 dockings and 7 sailings at Houston. The same fog closed the Sabine-Neches Waterway for 48 h (separate event). Galveston, Texas City and Freeport were removed after the December 2026 audit: Moran shows Galveston/Texas City 'closed to all traffic at 1800/4th' (00:00 UTC 5 Mar) and Freeport 'closed to all traffic at 1900/4th' (01:00 UTC 5 Mar), but all three were listed OPEN in the 5 Mar update (posted after Houston's 1100 reopening) and in the 6 Mar update, so each had one closure of at most about 17 h, below the inclusion threshold.",
     "sources": [
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-03-04",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-03-05",
       "https://www.moranshipping.com/news/bulletins/port-update-port-of-houston-tx-2026-03-06",
+      "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2026-03-04",
+      "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2026-03-05",
+      "https://www.moranshipping.com/news/bulletins/port-update-freeport-tx-2026-03-06",
       "https://www.engine.online/news/houston-ship-channel-closed-as-dense-fog-halts-vessel-traffic-783f"
     ],
     "confidence": "medium"
@@ -1830,28 +1949,43 @@
       "Mobile"
     ],
     "severity": "full closure",
-    "evidence": "Kuehne+Nagel (Wednesday 22 Jul 2026): Port Condition WHISKEY in effect at Mobile; according to media reports the Mobile pilots had suspended operations until further notice and were likely to keep that status on Wednesday. The suspension start and pilot resumption times were not found. A Sector Mobile port-condition update reported to list Mobile as NORMAL at 1800 on 23 Jul could not be opened. Dates are a best estimate. Only WHISKEY was set (no ZULU/YANKEE found). Pascagoula, Gulfport and Pensacola status was not found.",
+    "evidence": "Kuehne+Nagel (Wednesday 22 Jul 2026): Port Condition WHISKEY in effect at Mobile; according to media reports the Mobile pilots had suspended operations until further notice and were likely to keep that status on Wednesday. GAC (25 Jul; search snippet only, the page returned 403): 'Mobile Pilots resumed vessel movements at 08:30 (LT) on July 23' (13:30 UTC), so 23 Jul passes the 6-hour boundary rule. The suspension start was not found; GAC reported WHISKEY declared on 21 Jul. A Sector Mobile port-condition update reported to list Mobile as NORMAL at 1800 on 23 Jul could not be opened. Only WHISKEY was set (no ZULU/YANKEE found). Pascagoula, Gulfport and Pensacola status was not found.",
     "sources": [
-      "https://mykn.kuehne-nagel.com/news/article/tropical-storm-bertha-prompts-operational"
+      "https://mykn.kuehne-nagel.com/news/article/tropical-storm-bertha-prompts-operational",
+      "https://www.hellenicshippingnews.com/?p=1141740"
     ],
     "confidence": "low"
   },
   {
-    "name": "Tropical Storm Bertha (Lake Charles and Sabine-Neches Waterway)",
+    "name": "Tropical Storm Bertha (Lake Charles pilots suspended)",
+    "kind": "weather",
+    "start": "2026-07-23",
+    "end": "2026-07-23",
+    "ports": [
+      "Lake Charles",
+      "Calcasieu Pass LNG Terminal"
+    ],
+    "severity": "full closure",
+    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended 'account tropical storm Bertha' 2225 CDT 22 Jul to 0045 CDT 24 Jul (03:25 UTC 23 Jul to 05:45 UTC 24 Jul, about 26 h). Under the 6-hour boundary rule 24 Jul UTC (5.75 h) is not counted, so the event is 23 Jul only. MSU Port Arthur did not anticipate setting port conditions (Moran 22 Jul). Times are local (CST/CDT) as logged; UTC conversions shown. Split from the former 'Tropical Storm Bertha (Lake Charles and Sabine-Neches Waterway)' entry after the December 2026 audit, because the Sabine-Neches closure ran until 08:00 UTC 24 Jul.",
+    "sources": [
+      "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2026-09-02",
+      "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2026-07-22"
+    ],
+    "confidence": "medium"
+  },
+  {
+    "name": "Tropical Storm Bertha (Sabine-Neches Waterway)",
     "kind": "weather",
     "start": "2026-07-23",
     "end": "2026-07-24",
     "ports": [
-      "Lake Charles",
-      "Calcasieu Pass LNG Terminal",
       "Port Arthur",
       "Beaumont",
       "Sabine Pass"
     ],
     "severity": "full closure",
-    "evidence": "Lake Charles pilot log ('Pilot delays of 2026') in the Moran Lake Charles update of 2 Sep 2026: pilot service suspended 'account tropical storm Bertha' 2225 CDT 22 Jul to 0045 CDT 24 Jul (03:25 UTC 23 Jul to 05:45 UTC 24 Jul, about 26 h). Sabine Pilots' '2026 Sabine-Neches Channel Closures' log (spreadsheet attached to the Moran Port Arthur/Sabine/Neches update of 3 Sep 2026): all traffic closed for 'high winds/rough seas - Tropical Storm Bertha' 1100 CDT 23 Jul to 0300 CDT 24 Jul (16:00 UTC 23 Jul to 08:00 UTC 24 Jul, 16 h). The Moran Sabine update of 24 Jul says 'channel reopened at 0300 for outbound traffic first'. MSU Port Arthur did not anticipate setting port conditions (Moran 22 Jul). Lower Mississippi stayed at WHISKEY / modified X-RAY with no closure, and Houston COTP did not raise port conditions (see notes). Times are local (CST/CDT) as logged; UTC conversions shown. The Sabine log's own 'CG Condition' column reads YANKEE for every all-traffic closure, including fog; it is the log's category field, not a USCG port condition.",
+    "evidence": "Sabine Pilots' '2026 Sabine-Neches Channel Closures' log (spreadsheet attached to the Moran Port Arthur/Sabine/Neches update of 3 Sep 2026): all traffic closed for 'high winds/rough seas - Tropical Storm Bertha' 1100 CDT 23 Jul to 0300 CDT 24 Jul (16:00 UTC 23 Jul to 08:00 UTC 24 Jul, 16 h, 8 h on each UTC day). The Moran Sabine update of 24 Jul says 'channel reopened at 0300 for outbound traffic first'. MSU Port Arthur did not anticipate setting port conditions (Moran 22 Jul). Lower Mississippi stayed at WHISKEY / modified X-RAY with no closure, and Houston COTP did not raise port conditions (see notes). Times are local (CST/CDT) as logged; UTC conversions shown. The Sabine log's own 'CG Condition' column reads YANKEE for every all-traffic closure, including fog; it is the log's category field, not a USCG port condition. Split from the former 'Tropical Storm Bertha (Lake Charles and Sabine-Neches Waterway)' entry after the December 2026 audit.",
     "sources": [
-      "https://www.moranshipping.com/news/bulletins/port-update-lake-charles-la-2026-09-02",
       "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2026-09-03",
       "https://www.moranshipping.com/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsiZGF0YSI6MzA2MjQsInB1ciI6ImJsb2JfaWQifX0=--f6947b69b341c52c3dc126cdf5a28e02170aa52c/Sabine_Neches%20Daily%20Update%20(3).zip?disposition=attachment",
       "https://www.moranshipping.com/news/bulletins/port-update-port-arthur-tx-slash-sabine-slash-neches-2026-07-24",
@@ -1863,20 +1997,21 @@
     "name": "Tropical Storm Lala (Hawaii commercial ports)",
     "kind": "weather",
     "start": "2026-08-14",
-    "end": "2026-08-17",
+    "end": "2026-08-16",
     "ports": [
       "Hilo",
       "Honolulu",
       "Barbor's Point"
     ],
     "severity": "full closure",
-    "evidence": "USCG COTP Honolulu (Update 2, sent 13 Aug 2026): conditions for Hawaii County to increase at 8 pm 13 Aug and 8 am 14 Aug. Per USCG Update 3 as published by Maui Now (4:08 am HST 14 Aug): Hawaii County was at YANKEE (inbound traffic prohibited) and Honolulu County at X-RAY; at 8 am HST 14 Aug (18:00 UTC) Hawaii County went to ZULU and Honolulu County to YANKEE. USCG Update 5 (snippet only) moved Honolulu County ZULU from 2 am to noon 15 Aug; Hawaii News Now: ZULU set Saturday 15 Aug closing all commercial ports. All ports reopened 4 pm HST Sunday 16 Aug (= 02:00 UTC 17 Aug). Hilo's restriction began 8 pm HST 13 Aug (= 06:00 UTC 14 Aug). Dates are UTC; local dates are 13/14-16 Aug.",
+    "evidence": "USCG COTP Honolulu (Update 2, sent 13 Aug 2026): conditions for Hawaii County to increase at 8 pm 13 Aug and 8 am 14 Aug. Per USCG Update 3 as published by Maui Now (4:08 am HST 14 Aug): Hawaii County was at YANKEE (inbound traffic prohibited) and Honolulu County at X-RAY; at 8 am HST 14 Aug (18:00 UTC) Hawaii County went to ZULU and Honolulu County to YANKEE. USCG Update 5 (snippet only) moved Honolulu County ZULU from 2 am to noon 15 Aug; Hawaii News Now: ZULU set Saturday 15 Aug closing all commercial ports. All ports reopened 4 pm HST Sunday 16 Aug (= 02:00 UTC 17 Aug; HDOT Harbors, 16 Aug: 'All commercial harbors statewide have reopened as of 4:00 p.m. HST'). Hilo's restriction began 8 pm HST 13 Aug (= 06:00 UTC 14 Aug). Under the 6-hour boundary rule 17 Aug UTC (2 h) is not counted, so the end is 16 Aug (17 Aug before the December 2026 audit); 14 Aug counts for all three ports (Hilo 18 h; Honolulu and Barbers Point exactly 6 h, from 18:00 UTC). Local dates are 13/14-16 Aug.",
     "sources": [
       "https://content.govdelivery.com/accounts/USDHSCG/bulletins/424e7bc",
       "https://content.govdelivery.com/accounts/USDHSCG/bulletins/424ed01",
       "https://mauinow.com/2026/08/14/coast-guard-scheduled-to-increase-port-conditions-across-state-of-hawai%CA%BBi/",
       "https://www.hawaiinewsnow.com/2026/08/17/coast-guard-reopens-commercial-port-across-hawaii-after-lala-passes/",
-      "https://maritime-executive.com/article/hawaii-s-ports-prepare-for-tropical-storm-lala"
+      "https://maritime-executive.com/article/hawaii-s-ports-prepare-for-tropical-storm-lala",
+      "https://hidot.hawaii.gov/harbors/tropical-storm-lala-updates/"
     ],
     "confidence": "high"
   },
@@ -1908,35 +2043,40 @@
   {
     "name": "Hurricane Lowell (Honolulu Harbor)",
     "kind": "weather",
-    "start": "2026-09-07",
-    "end": "2026-09-10",
+    "start": "2026-09-08",
+    "end": "2026-09-09",
     "ports": [
       "Honolulu"
     ],
-    "severity": "partial restriction",
-    "evidence": "Hawaii Emergency Management Agency 8 Sep 2026: Honolulu Harbor closed to incoming traffic unless approved by the COTP. HDOT via Maui Now (8 Sep evening): Honolulu Harbor remained closed with damaged entrance buoys; options to open part of it to vessels over 200 GT were being studied; buoy restoration expected Thursday 10 Sep. Young Brothers (9 Sep): Honolulu Harbor under temporary restrictions for incoming and outgoing vessels. USCG (reported 17-18 Sep): divers removed a buoy, allowing Honolulu Harbor to reopen to deep-draft vessels - exact date not given. Start and end are best estimates; the deep-draft restriction may have lasted past 10 Sep.",
+    "severity": "full closure",
+    "evidence": "HI-EMA / Governor release (8 Sep 2026): 'Honolulu Harbor and Kalaeloa Barbers Point Harbor are closed to incoming traffic' unless specifically approved by the USCG Captain of the Port. HDOT Harbors (8 Sep; carried by Maui Now at 5:33 am HST 9 Sep): Honolulu Harbor 'remain[s] closed'; options to open part of it 'to vessels with capacity greater than 200 gross tons' were still being investigated, and full restoration of the entrance buoys was expected Thursday 10 Sep. Young Brothers (6:00 am HST 9 Sep, via Big Island Now): Honolulu Harbor 'operating under temporary restrictions for incoming and outgoing vessels'. HDOT (9 Sep): 'Honolulu Harbor was reopened by the United States Coast Guard Captain of the Port at 9:30 a.m. today' (19:30 UTC 9 Sep); it was 'initially closed due to broken buoys at the harbor entrance'. USCG (reported 17 Sep): removing a buoy from the harbor allowed it to reopen to deep-draft vessels (no date given). Vessels over 200 GT could not use the harbor while it was closed, so a full closure. No opened source gives Oahu's port status on 6-7 Sep, so the start is the first documented day and the restriction may have begun earlier. 8 Sep (about 14 h from the start of the HST day) and 9 Sep (19.5 h) pass the 6-hour boundary rule. The former 10 Sep end rested on the forecast buoy restoration.",
     "sources": [
+      "https://hidot.hawaii.gov/blog/2026/09/09/sept-9-updates-on-road-harbor-restoration-after-lowell/",
+      "https://hidot.hawaii.gov/blog/2026/09/08/hdot-updates-on-transportation-infrastructure-following-hurricane-lowell/",
       "https://dod.hawaii.gov/hiema/news-release-state-of-hawai%ca%bbi-on-hurricane-lowell-state-departments-continue-to-support-residents/",
       "https://mauinow.com/2026/09/09/transportation-updates-on-infrastructure-for-highways-harbors-and-airports-following-hurricane-lowell/",
       "https://bigislandnow.com/2026/09/09/young-brothers-provides-sailing-schedule-update/",
       "https://www.hawaiinewsnow.com/2026/09/18/coast-guard-officially-reopens-ports-affected-by-hurricane-lowell/",
+      "https://kauainownews.com/2026/09/17/us-coast-guard-restores-navigation-aids-reopens-harbors-following-hurricane-lowell/",
       "https://www.staradvertiser.com/2026/09/18/breaking-news/uscg-hawaii-harbors-reopened-after-hurricane-lowell/"
     ],
-    "confidence": "low"
+    "confidence": "medium"
   },
   {
     "name": "Hurricane Lowell (Kalaeloa Barbers Point)",
     "kind": "weather",
-    "start": "2026-09-07",
-    "end": "2026-09-09",
+    "start": "2026-09-08",
+    "end": "2026-09-08",
     "ports": [
       "Barbor's Point"
     ],
     "severity": "partial restriction",
-    "evidence": "Lowell passed Kauai and the rest of the state on Monday 7 Sep 2026; Kauai ports (not in list) were at ZULU from about 6 Sep. Hawaii Emergency Management Agency release of 8 Sep: Honolulu Harbor and Kalaeloa Barbers Point Harbor closed to incoming traffic unless approved by the COTP. HDOT via Maui Now: Kalaeloa Barbers Point reopened by the COTP before 5 pm HST 8 Sep (= before 03:00 UTC 9 Sep). Start date of the Oahu inbound closure was not found; 7 Sep is a best estimate.",
+    "evidence": "HI-EMA / Governor release (8 Sep 2026): 'Honolulu Harbor and Kalaeloa Barbers Point Harbor are closed to incoming traffic' unless specifically approved by the USCG Captain of the Port. HDOT Harbors (8 Sep; carried by Maui Now on 9 Sep): 'Nawiliwili Harbor and Kalaeloa Barbers Point were reopened by the United States Coast Guard Captain of the Port before 5 p.m. today' (before 03:00 UTC 9 Sep). Lowell passed Kauai and the rest of the state on Monday 7 Sep; Kauai ports (not in the list) were set to ZULU (HDOT, 2:09 pm HST 7 Sep). No opened source gives Kalaeloa's status on 6-7 Sep, so the start is the first documented day. Under the 6-hour boundary rule 9 Sep UTC (under 3 h) is not counted, so the event is 8 Sep only; the closing and reopening times on 8 Sep are not known.",
     "sources": [
       "https://dod.hawaii.gov/hiema/news-release-state-of-hawai%ca%bbi-on-hurricane-lowell-state-departments-continue-to-support-residents/",
-      "https://mauinow.com/2026/09/09/transportation-updates-on-infrastructure-for-highways-harbors-and-airports-following-hurricane-lowell/"
+      "https://mauinow.com/2026/09/09/transportation-updates-on-infrastructure-for-highways-harbors-and-airports-following-hurricane-lowell/",
+      "https://hidot.hawaii.gov/blog/2026/09/08/hdot-updates-on-transportation-infrastructure-following-hurricane-lowell/",
+      "https://content.govdelivery.com/accounts/HIDOT/bulletins/428d135"
     ],
     "confidence": "low"
   },
@@ -1949,12 +2089,14 @@
       "Hilo"
     ],
     "severity": "full closure",
-    "evidence": "USCG set WHISKEY for Hawaii, Maui and Honolulu county ports 8 am 23 Sep 2026 (Hawaii News Now). Young Brothers operational update (2 pm 24 Sep): Hilo not accepting cargo; Hilo (and Kawaihae) port 'CLOSED on Friday, Sept. 25, 2026, as determined by the USCG'; the next Hilo barge rescheduled to arrive Tue 29 Sep. CPHC: Tropical Storm Warning for Hawaii County still in effect 11 am HST 26 Sep with Nolo about 160 mi S of South Point; by 11 am 27 Sep Nolo was 365 mi SSW of Honolulu and Hawaii County warnings were gone. No reopening notice found; end is a best estimate from the advisories and barge schedule.",
+    "evidence": "USCG set WHISKEY for Hawaii, Maui and Honolulu county ports 8 am 23 Sep 2026 (Hawaii News Now). An HDOT Hawaii District harbor master notice of 23 Sep (HMN-H-03-27; its PDF could not be read, so this rests on search results) anticipated ZULU for Hilo and Kawaihae at 0800 HST 25 Sep (18:00 UTC), subject to change. Young Brothers operational update (2 pm 24 Sep): 'The port of Hilo will not be accepting any cargo' and 'The port is CLOSED on Friday, Sept. 25, 2026, as determined by the United States Coast Guard (USCG)'; the Honolulu-Hilo barge was rescheduled to depart Sun 27 Sep and arrive Tue 29 Sep. CPHC: Tropical Storm Warning for Hawaii County still in effect 11 am HST 26 Sep with Nolo about 160 mi S of South Point; by 11 am 27 Sep Nolo was 365 mi SSW of Honolulu and Hawaii County warnings were gone (these advisories returned 403 when re-checked in Dec 2026). No reopening notice found (a search snippet says Hawaii County resumed normal operations Sunday 27 Sep); end is a best estimate. 25 Sep passes the 6-hour boundary rule (closed for the HST day, 14 h of 25 Sep UTC).",
     "sources": [
       "https://htbyb.com/wp-content/uploads/2026.09.24.-Operational-Updates-Tropical-Storm-Nolo-as-of-Sept.-24-2026-200pm.pdf",
       "https://www.hawaiinewsnow.com/2026/09/23/coast-guard-sets-heavy-weather-condition-hawaii-counties/",
       "https://www.nhc.noaa.gov/archive/2026/ep15/ep152026.public.025.shtml",
-      "https://www.nhc.noaa.gov/archive/2026/ep15/ep152026.public.029.shtml"
+      "https://www.nhc.noaa.gov/archive/2026/ep15/ep152026.public.029.shtml",
+      "https://hidot.hawaii.gov/harbors/hurricane-nolo-harbor-master-notices/",
+      "https://hidot.hawaii.gov/harbors/files/2026/09/HMN-H-03-27-Tropical-Storm-Nolo.pdf"
     ],
     "confidence": "low"
   }
