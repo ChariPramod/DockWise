@@ -940,14 +940,15 @@ Done unless marked otherwise.
 
 ## 12. Open decisions
 
-The maintainer decides these. Views are welcome in the matching issues.
+The maintainer decides these. Views are welcome in the issues named here, or in a
+new one.
 
 | Decision | Options | Leaning |
 |---|---|---|
-| **Live ship feed** ([research note 07](research/07-live-ais-services.md)) | a receiver ($53-63 plus power, card and cable) hosted by a contributor near a busy port, which opens AISHub, AIS-catcher and Open Waters' contributor tier; Open Waters' free token alone, for the few ports it still covers after 1 January 2027; a commercial feed; or NOAA's archive only, 3 to 5 months behind | The maintainer has no site for a receiver, so: the archive with a clear date label, and a call for hosts |
-| **Hosting** (section 7) | Google Cloud Run ($0 for the site, about $0-9 a month with a live collector); a static site only ($0, no live advisor); one small server (Lightsail $12, or Hetzner about €18); Fly.io (about $7-11); or local only | Cloud Run. Nothing is deployed yet |
-| **Language model** | template answers ($0, tested); a local model through Ollama ($0, needs a machine running); a small hosted model (about $1-2 per 1,000 questions); a large one ($16-32) | Templates for launch. A hosted model needs the rate limit and spend cap first, then a run of the advisor's test set |
-| **Ports covered** (section 5.4) | 94 or 83 ports with a lower bar, the present 76, 45 or 22 with a higher one, or port complexes that share an anchorage | 76 |
+| **Live ship feed** ([research note 07](research/07-live-ais-services.md)) | a receiver ($53-63 plus power, card and cable) hosted by a contributor near a busy port, which opens AISHub, AIS-catcher and Open Waters' contributor tier; Open Waters' free token alone, for the few ports it still covers after 1 January 2027; a commercial feed; or NOAA's archive only, 3 to 5 months behind | The maintainer has no site for a receiver, so: the archive with a clear date label, and a call for hosts ([#2](https://github.com/ChariPramod/DockWise/issues/2)) |
+| **Hosting** (section 7) | Google Cloud Run ($0 for the site, about $0-9 a month with a live collector); a static site only ($0, no live advisor); one small server (Lightsail $12, or Hetzner about €18); Fly.io (about $7-11); or local only | Cloud Run. Nothing is deployed yet. [#10](https://github.com/ChariPramod/DockWise/issues/10) would make the static site possible |
+| **Language model** | template answers ($0, tested); a local model through Ollama ($0, needs a machine running); a small hosted model (about $1-2 per 1,000 questions); a large one ($16-32) | Templates for launch. A hosted model needs the rate limit and spend cap first, then a run of the advisor's test set ([#23](https://github.com/ChariPramod/DockWise/issues/23), [#13](https://github.com/ChariPramod/DockWise/issues/13)) |
+| **Ports covered** (section 5.4) | 94 or 83 ports with a lower bar, the present 76, 45 or 22 with a higher one, or port complexes that share an anchorage ([#7](https://github.com/ChariPramod/DockWise/issues/7)) | 76 |
 | **Unusual days** ([EXP-05](experiments/EXP-05-anomalies.md#other-rules-that-could-be-served)) | the threshold on ships waiting (served), the detectors, either, or both | the threshold |
 
 ---

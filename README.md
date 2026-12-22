@@ -133,14 +133,15 @@ no public website yet. Two things are missing before there can be one:
 * **A live ship feed.** NOAA's archive is 3 to 5 months behind. The free live
   sources thin out on 1 January 2027, and the best one left needs a receiver near
   a busy port ([the options](docs/research/07-live-ais-services.md)). If you live
-  near one, you can help.
-* **A rate limit and a spending cap** on the API.
+  near one, you can help: [#2](https://github.com/ChariPramod/DockWise/issues/2).
+* **A rate limit and a spending cap** on the API: [#23](https://github.com/ChariPramod/DockWise/issues/23).
 
 Open decisions are in [docs/PLAN.md, section 12](docs/PLAN.md#12-open-decisions).
 
 ## Contributing
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+Start with [#1](https://github.com/ChariPramod/DockWise/issues/1), which has the setup and a way to pick an issue. Then see
+[CONTRIBUTING.md](CONTRIBUTING.md) and the
 [good first issues](https://github.com/ChariPramod/DockWise/labels/good%20first%20issue).
 Maintained by [@ChariPramod](https://github.com/ChariPramod).
 
