@@ -1,12 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { isRecord } from '../api/client';
-import { describeError } from '../api/errors';
 import { useAdvisorChat, useMeta } from '../api/queries';
 import type { AdvisorAnswer, AdvisorToolCall, Grounding } from '../api/types';
 import { DateText } from '../components/Num';
 import { Callout } from '../components/States';
-import { loadSessionId, loadTranscript, newSessionId, resetSession, saveTranscript } from '../lib/session';
 import { usePageTitle } from '../lib/misc';
+import { advisorChat, chatHandlers, useConversation } from './advisorChat';
 
 export const EXAMPLE_QUESTIONS = [
   'How many ships are waiting at Savannah?',
@@ -18,34 +16,6 @@ export const EXAMPLE_QUESTIONS = [
 ] as const;
 
 const MAX_MESSAGE = 2000;
-
-export interface Turn {
-  id: string;
-  role: 'user' | 'assistant' | 'error';
-  text: string;
-  /** The advisor's full answer (assistant turns). */
-  answer?: AdvisorAnswer;
-  /** The question to send again (error turns). */
-  retry?: string;
-}
-
-function isAnswer(value: unknown): value is AdvisorAnswer {
-  return (
-    isRecord(value) &&
-    typeof value.answer === 'string' &&
-    typeof value.provider === 'string' &&
-    isRecord(value.grounding) &&
-    Array.isArray(value.tool_calls)
-  );
-}
-
-export function isTurn(value: unknown): value is Turn {
-  if (!isRecord(value)) return false;
-  if (typeof value.id !== 'string' || typeof value.text !== 'string') return false;
-  if (value.role !== 'user' && value.role !== 'assistant' && value.role !== 'error') return false;
-  if (value.answer !== undefined && !isAnswer(value.answer)) return false;
-  return value.retry === undefined || typeof value.retry === 'string';
-}
 
 /** What the grounding check found, in words. */
 export function groundingSummary(g: Grounding): { tone: 'ok' | 'warning' | 'neutral'; label: string; detail: string } {
@@ -143,45 +113,31 @@ function AnswerTurn({ answer }: { answer: AdvisorAnswer }) {
 export default function AdvisorPage() {
   usePageTitle('Advisor');
   const meta = useMeta();
-  const chat = useAdvisorChat();
-  const [sessionId, setSessionId] = useState(loadSessionId);
-  const [turns, setTurns] = useState<Turn[]>(() => loadTranscript(isTurn));
+  // The conversation lives outside the page and the answer is added by the mutation's own
+  // callbacks, so both survive leaving the page while a question is being answered.
+  const chat = useAdvisorChat(chatHandlers);
+  const { sessionId, turns, pendingSession } = useConversation();
+  const waiting = pendingSession === sessionId;
   const [draft, setDraft] = useState('');
-  const sessionRef = useRef(sessionId);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const inputId = useId();
   const hintId = useId();
 
-  useEffect(() => saveTranscript(turns), [turns]);
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [turns.length, chat.isPending]);
+  }, [turns.length, waiting]);
 
   const ask = (message: string, opts: { appendQuestion: boolean }) => {
     const text = message.trim().slice(0, MAX_MESSAGE);
-    if (!text || chat.isPending) return;
-    const sid = sessionRef.current;
-    if (opts.appendQuestion) setTurns((prev) => [...prev, { id: newSessionId(), role: 'user', text }]);
-    chat.mutate(
-      { message: text, sessionId: sid },
-      {
-        onSuccess: (answer) => {
-          if (sessionRef.current !== sid) return; // a new chat started meanwhile
-          setTurns((prev) => [...prev, { id: newSessionId(), role: 'assistant', text: answer.answer, answer }]);
-        },
-        onError: (error) => {
-          if (sessionRef.current !== sid) return;
-          const info = describeError(error);
-          setTurns((prev) => [...prev, { id: newSessionId(), role: 'error', text: `${info.title}. ${info.message}`, retry: text }]);
-        },
-      },
-    );
+    if (!text || waiting) return;
+    const sid = advisorChat.asked(text, opts.appendQuestion);
+    chat.mutate({ message: text, sessionId: sid });
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!draft.trim() || chat.isPending) return;
+    if (!draft.trim() || waiting) return;
     ask(draft, { appendQuestion: true });
     setDraft('');
   };
@@ -194,11 +150,7 @@ export default function AdvisorPage() {
   };
 
   const newChat = () => {
-    const id = resetSession();
-    sessionRef.current = id;
-    chat.reset();
-    setSessionId(id);
-    setTurns([]);
+    advisorChat.newChat(); // an answer still on its way to the old conversation is dropped
     setDraft('');
     inputRef.current?.focus();
   };
@@ -231,14 +183,14 @@ export default function AdvisorPage() {
             <h2 id="advisor-heading">Conversation</h2>
           </div>
           <div className="panel-actions">
-            <button type="button" className="button button-secondary" onClick={newChat} disabled={turns.length === 0 && !chat.isPending}>
+            <button type="button" className="button button-secondary" onClick={newChat} disabled={turns.length === 0 && !waiting}>
               New chat
             </button>
           </div>
         </header>
 
         <div className="transcript" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation with the advisor">
-          {turns.length === 0 && !chat.isPending ? (
+          {turns.length === 0 && !waiting ? (
             <p className="muted">No questions yet. Type one below or start from an example.</p>
           ) : null}
           <ol className="turns">
@@ -263,7 +215,7 @@ export default function AdvisorPage() {
                           type="button"
                           className="button button-secondary"
                           onClick={() => ask(turn.retry ?? '', { appendQuestion: false })}
-                          disabled={chat.isPending}
+                          disabled={waiting}
                         >
                           Try again
                         </button>
@@ -276,7 +228,7 @@ export default function AdvisorPage() {
               </li>
             ))}
           </ol>
-          {chat.isPending ? (
+          {waiting ? (
             <div className="state state-loading" role="status">
               <span className="spinner" aria-hidden="true" />
               <span>The advisor is looking this up…</span>
@@ -305,8 +257,8 @@ export default function AdvisorPage() {
               Enter sends, Shift+Enter starts a new line.
               {draft.length > MAX_MESSAGE - 200 ? ` ${MAX_MESSAGE - draft.length} characters left.` : ''}
             </p>
-            <button type="submit" className="button" disabled={chat.isPending || !draft.trim()}>
-              {chat.isPending ? 'Answering…' : 'Ask'}
+            <button type="submit" className="button" disabled={waiting || !draft.trim()}>
+              {waiting ? 'Answering…' : 'Ask'}
             </button>
           </div>
         </form>
@@ -317,7 +269,7 @@ export default function AdvisorPage() {
         <ul className="example-list">
           {EXAMPLE_QUESTIONS.map((q) => (
             <li key={q}>
-              <button type="button" className="example" onClick={() => askExample(q)} disabled={chat.isPending}>
+              <button type="button" className="example" onClick={() => askExample(q)} disabled={waiting}>
                 {q}
               </button>
             </li>

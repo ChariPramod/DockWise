@@ -34,21 +34,41 @@ export function parseSelection(raw: string | null): string[] {
   return [...seen].slice(0, MAX_PORTS);
 }
 
+/** Whether a row is the port a selected entry names: by slug (what the picker puts in the URL), key, name or LOCODE. */
+function isPortNamed(row: CompareRow, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return [row.slug, row.key, row.port, row.locode].some((v) => typeof v === 'string' && v.toLowerCase() === q);
+}
+
 /**
- * Pair each selected key with its row. The API answers rows in the order asked, leaving
- * out the ones it could not match (listed in not_found), so pairing by order also works
- * for names and aliases that differ from the slug.
+ * Pair each selected entry with its row, by port, so that a row never shows under another
+ * port's name, even while the rows on screen still answer the previous selection.
+ *
+ * Other names the API resolves (aliases such as "LA-LB") are paired by position, and only
+ * when the rows answer exactly this selection (`sameSelection`): the API answers in the
+ * order asked, leaving out the names it could not match (listed in not_found).
  */
-export function pairRows(selected: readonly string[], data: CompareResponse): Map<string, CompareRow> {
-  const missing = new Set(data.not_found.map((m) => m.query));
+export function pairRows(selected: readonly string[], data: CompareResponse, sameSelection = false): Map<string, CompareRow> {
   const out = new Map<string, CompareRow>();
-  let next = 0;
+  const taken = new Set<CompareRow>();
   for (const key of selected) {
-    if (missing.has(key)) continue;
-    const row = data.ports[next];
-    next += 1;
-    if (row) out.set(key, row);
+    const row = data.ports.find((r) => !taken.has(r) && isPortNamed(r, key));
+    if (row) {
+      out.set(key, row);
+      taken.add(row);
+    }
   }
+  if (!sameSelection) return out;
+  const missing = new Set(data.not_found.map((m) => m.query));
+  selected
+    .filter((key) => !missing.has(key))
+    .forEach((key, i) => {
+      const row = data.ports[i];
+      if (row && !out.has(key) && !taken.has(row)) {
+        out.set(key, row);
+        taken.add(row);
+      }
+    });
   return out;
 }
 
@@ -105,12 +125,22 @@ function metricsFor(rows: CompareRow[]): Metric[] {
   ];
 }
 
-function FiguresTable({ data, selected, slots }: { data: CompareResponse; selected: string[]; slots: Record<string, number> }) {
-  const paired = pairRows(selected, data);
+interface FiguresTableProps {
+  data: CompareResponse;
+  selected: string[];
+  slots: Record<string, number>;
+  /** The rows answer this selection, not the previous one (still on screen while it loads). */
+  sameSelection: boolean;
+}
+
+function FiguresTable({ data, selected, slots, sameSelection }: FiguresTableProps) {
+  const paired = pairRows(selected, data, sameSelection);
   const columns = selected.flatMap((key) => {
     const row = paired.get(key);
     return row ? [{ key, row }] : [];
   });
+  // Rows of an earlier selection that share no port with this one: nothing to show yet.
+  if (columns.length === 0) return <Loading label="Loading the comparison" />;
   const metrics = metricsFor(columns.map((c) => c.row));
 
   return (
@@ -218,13 +248,14 @@ export default function ComparePage() {
   const slots = resolveSlots(selected, pinned, MAX_PORTS);
   const ports = usePorts(true);
   const compare = useCompare(selected);
+  const sameSelection = !compare.isPlaceholderData;
 
   const names = useMemo(() => {
     const map = new Map<string, string>();
     for (const p of ports.data?.ports ?? []) map.set(p.slug, p.port);
-    if (compare.data) for (const [key, row] of pairRows(selected, compare.data)) map.set(key, row.port);
+    if (compare.data) for (const [key, row] of pairRows(selected, compare.data, sameSelection)) map.set(key, row.port);
     return map;
-  }, [ports.data, compare.data, selected]);
+  }, [ports.data, compare.data, sameSelection, selected]);
 
   const commit = (next: string[], nextPinned: Record<string, number>) => {
     setPinned(nextPinned);
@@ -323,13 +354,16 @@ export default function ComparePage() {
             <QueryView query={compare} loadingLabel="Loading the comparison" errorTitle="The comparison could not be loaded">
               {(data) => (
                 <>
-                  {data.not_found.map((miss) => (
-                    <Callout key={miss.query} title={`No port matches “${miss.query}”`} tone="warning">
-                      <p>{miss.candidates.length ? `Did you mean: ${miss.candidates.join(', ')}?` : 'Remove it and pick a port from the list.'}</p>
-                    </Callout>
-                  ))}
-                  {data.ports.length ? <FiguresTable data={data} selected={selected} slots={slots} /> : null}
-                  {data.least_waiting ? (
+                  {data.not_found
+                    .filter((miss) => selected.includes(miss.query))
+                    .map((miss) => (
+                      <Callout key={miss.query} title={`No port matches “${miss.query}”`} tone="warning">
+                        <p>{miss.candidates.length ? `Did you mean: ${miss.candidates.join(', ')}?` : 'Remove it and pick a port from the list.'}</p>
+                      </Callout>
+                    ))}
+                  {data.ports.length ? <FiguresTable data={data} selected={selected} slots={slots} sameSelection={sameSelection} /> : null}
+                  {/* The least-waiting port of the previous selection may not be in this one. */}
+                  {data.least_waiting && sameSelection ? (
                     <p className="summary-line">
                       Fewest ships waiting on <DateText iso={data.as_of} />: <strong>{data.least_waiting}</strong>.
                     </p>

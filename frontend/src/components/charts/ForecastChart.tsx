@@ -14,7 +14,7 @@ import {
 } from 'recharts';
 import type { ForecastAvailable, ForecastHorizon } from '../../api/types';
 import { niceMax, timeTicks } from '../../lib/chart';
-import { formatCount, formatTick, INK, isMissing, parseIsoDate, SERIES } from '../../lib/display';
+import { formatCount, formatTick, INK, intervalName, isMissing, parseIsoDate, SERIES } from '../../lib/display';
 import { AXIS_TICK, CHART_MARGIN, ChartLegend, TooltipBox, TooltipRow } from './common';
 
 interface Row {
@@ -27,7 +27,7 @@ interface Row {
   observed: number | null;
 }
 
-function ForecastTooltip({ active, payload, label }: TooltipContentProps) {
+function ForecastTooltip({ active, payload, label, intervalLabel }: TooltipContentProps & { intervalLabel: string }) {
   const row = payload?.[0]?.payload as Row | undefined;
   if (!active || !row) return null;
   if (row.horizon === null) {
@@ -41,7 +41,7 @@ function ForecastTooltip({ active, payload, label }: TooltipContentProps) {
   return (
     <TooltipBox t={label as number}>
       <TooltipRow color={SERIES.forecast} label={`Median, ${row.horizon} day${row.horizon === 1 ? '' : 's'} ahead`} value={formatCount(row.p50)} />
-      <TooltipRow color={SERIES.forecast} label="80% interval" value={interval} />
+      <TooltipRow color={SERIES.forecast} label={intervalLabel} value={interval} />
     </TooltipBox>
   );
 }
@@ -75,6 +75,7 @@ export function ForecastChart({ forecast, observed }: ForecastChartProps) {
   const endMs = rows[rows.length - 1]?.t ?? originMs;
   const { ticks, step } = timeTicks(originMs, endMs, 7);
   const yMax = niceMax([...rows.map((r) => r.p90), ...rows.map((r) => r.p50), observed], 4);
+  const intervalLabel = intervalName(forecast.interval);
 
   return (
     <figure className="chart">
@@ -82,7 +83,7 @@ export function ForecastChart({ forecast, observed }: ForecastChartProps) {
         label="Series"
         items={[
           { label: 'Median forecast (p50)', color: SERIES.forecast },
-          { label: '80% interval (p10 to p90)', color: `${SERIES.forecast}33`, kind: 'band' },
+          { label: `${intervalLabel} (${forecast.interval.lower} to ${forecast.interval.upper})`, color: `${SERIES.forecast}33`, kind: 'band' },
           { label: 'Observed on the data date', color: INK.observed, kind: 'dot' },
         ]}
       />
@@ -103,11 +104,15 @@ export function ForecastChart({ forecast, observed }: ForecastChartProps) {
               minTickGap={12}
             />
             <YAxis domain={[0, yMax]} allowDecimals={false} width={36} tick={AXIS_TICK} stroke={INK.axis} tickLine={false} axisLine={false} />
-            <Tooltip content={ForecastTooltip} cursor={{ stroke: INK.axis }} isAnimationActive={false} />
+            <Tooltip
+              content={(props) => <ForecastTooltip {...props} intervalLabel={intervalLabel} />}
+              cursor={{ stroke: INK.axis }}
+              isAnimationActive={false}
+            />
             <Area
               type="linear"
               dataKey="band"
-              name="80% interval"
+              name={intervalLabel}
               stroke="none"
               fill={SERIES.forecast}
               fillOpacity={0.16}

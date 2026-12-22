@@ -108,7 +108,7 @@ export function CompareChart({ series, start, end, measure }: CompareChartProps)
       </div>
       <figcaption>
         {measure}, daily average, <DateText iso={start} /> to <DateText iso={end} />. Each port has its own colour and marker
-        shape. Gaps between sampled days longer than a few weeks are left blank.
+        shape. Gaps between days with data longer than a few weeks are left blank.
       </figcaption>
       <DataTableDisclosure>
         <div className="table-scroll" role="region" aria-label="Comparison history table" tabIndex={0}>

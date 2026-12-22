@@ -1,7 +1,8 @@
 /** TanStack Query hooks: one per endpoint, with stable keys and request cancellation. */
 
-import { keepPreviousData, useMutation, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, type UseMutationOptions } from '@tanstack/react-query';
 import { api, type AnomalyFilter, type QueueRange, type WaitTimeParams } from './client';
+import type { AdvisorAnswer } from './types';
 
 export const queryKeys = {
   meta: ['meta'] as const,
@@ -73,20 +74,29 @@ export function usePortVessels(port: string) {
   return useQuery({ queryKey: queryKeys.portVessels(port), queryFn: ({ signal }) => api.portVessels(port, signal) });
 }
 
+/**
+ * No placeholder data: the previous filter's flags would show under the new port's title
+ * (and the new date's wording), so a new filter shows a loading state until it answers.
+ */
 export function useAnomalies(filter: AnomalyFilter) {
   return useQuery({
     queryKey: queryKeys.anomalies(filter),
     queryFn: ({ signal }) => api.anomalies(filter, signal),
-    placeholderData: keepPreviousData,
   });
 }
 
+/**
+ * While a new selection loads, the previous rows stay on screen (`isPlaceholderData`); the
+ * page pairs them with ports by identity, so a row never shows under another port's name.
+ * With too few or too many ports there is nothing to compare, and no rows are kept.
+ */
 export function useCompare(ports: string[]) {
+  const enabled = ports.length >= 2 && ports.length <= 8;
   return useQuery({
     queryKey: queryKeys.compare(ports),
     queryFn: ({ signal }) => api.compare(ports, signal),
-    enabled: ports.length >= 2 && ports.length <= 8,
-    placeholderData: keepPreviousData,
+    enabled,
+    placeholderData: enabled ? keepPreviousData : undefined,
   });
 }
 
@@ -117,8 +127,22 @@ export function useExplainTopics(topics: readonly string[]) {
   });
 }
 
-export function useAdvisorChat() {
+export interface AdvisorQuestion {
+  message: string;
+  sessionId: string | null;
+}
+
+type AdvisorHandlers = Pick<UseMutationOptions<AdvisorAnswer, Error, AdvisorQuestion>, 'onSuccess' | 'onError' | 'onSettled'>;
+
+/**
+ * Asking the advisor. Give what to do with the answer here, not to mutate(): TanStack
+ * Query drops mutate()'s callbacks when the page unmounts, but runs these whenever the
+ * request settles, so an answer that arrives after the user has left is still kept.
+ */
+export function useAdvisorChat(handlers: AdvisorHandlers = {}) {
   return useMutation({
-    mutationFn: (vars: { message: string; sessionId: string | null }) => api.advisorChat(vars),
+    mutationKey: ['advisor-chat'],
+    mutationFn: (vars: AdvisorQuestion) => api.advisorChat(vars),
+    ...handlers,
   });
 }

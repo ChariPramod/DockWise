@@ -53,8 +53,9 @@ const vessels = {
   as_of_hour: '2025-03-18 23:00:00',
   count: 2,
   port: 'Savannah',
+  available: true,
   items: [
-    { mmsi: 215560000, name: 'APL SENTOSA', class: 'cargo', length_m: 369.0, state: 'waiting', port: 'Savannah', lat: 31.9647, lon: -80.2891, waited_hours: 30, p_berth_24h: 0.4, hours_to_even: 36 },
+    { mmsi: 215560000, name: 'APL SENTOSA', class: 'cargo', length_m: 369.0, state: 'waiting', port: 'Savannah', lat: 31.9647, lon: -80.2891, waited_hours: 30, p_berth_24h: 0.4, hours_to_even: 36, no_estimate_reason: null },
     { mmsi: 256820000, name: 'ARCADIA', class: 'cargo', length_m: 180.0, state: 'berth', port: 'Savannah', lat: 32.0797, lon: -81.0627 },
   ],
   freshness,
@@ -69,6 +70,7 @@ const validation = {
     { date: '2025-01-07', port: 'Savannah', segment: 'Savannah, held-out period', bts_awaiting_berth: 6.0, waiting_cargo_mean: 5.9, waiting_large_cargo_mean: 4.1 },
   ],
   agreement: [] as Record<string, unknown>[],
+  freshness,
 };
 
 function forecastFor(p: PortSummary, published: boolean) {
@@ -79,16 +81,34 @@ function forecastFor(p: PortSummary, published: boolean) {
     const day = new Date(Date.UTC(2025, 2, 19 + i)).toISOString().slice(0, 10);
     return { date: day, horizon_days: i + 1, p10: 6 + i * 0.1, p50: 10 + i * 0.2, p90: 15 + i * 0.4 };
   });
+  // The served method's backtest, scored on its later part.
+  const accuracy = Object.fromEntries(
+    horizons.map((h) => [
+      String(h.horizon_days),
+      {
+        median: 'ar1',
+        interval: 'model',
+        mae: 0.66 + h.horizon_days * 0.05,
+        mae_ar1: 0.66 + h.horizon_days * 0.05,
+        skill_vs_ar1: 0,
+        coverage: 0.84,
+        n: 14091,
+        scored_on: '2024-12-01 to 2025-03-04',
+      },
+    ]),
+  );
   return {
     port: p.port,
     key: p.key,
     origin: '2025-03-18',
     available: true,
-    model: 'lightgbm-quantile',
+    model: 'baseline:ar1 with gbm_quantile_cqr_v1 interval',
+    size_group: 'normal queue of 3 or more',
     target: 'ships waiting (daily mean)',
+    interval: { coverage_pct: 80, lower: 'p10', upper: 'p90' },
     horizons,
     summary: { horizon_days: 7, p50: 11.2, waiting_on_origin: 9.8, change_vs_today: 1.4, direction: 'rising' },
-    accuracy: { mae_7d: 2.1, interval_coverage: 0.78 },
+    accuracy,
     freshness,
   };
 }
@@ -100,6 +120,7 @@ function waitFor_(p: PortSummary, url: URL, published: boolean) {
     vessel_class: url.searchParams.get('vessel_class') ?? 'cargo',
     length_m: url.searchParams.has('length_m') ? Number(url.searchParams.get('length_m')) : null,
     as_of: '2025-03-18',
+    arrival_date: '2025-03-19',
     freshness,
   };
   if (!published) return { ...base, available: false, reason: 'waiting-time model not published yet' };
@@ -116,13 +137,15 @@ function waitFor_(p: PortSummary, url: URL, published: boolean) {
   };
 }
 
+// Flagged periods: runs of days, dated by their first day and described at their peak.
 const anomalies = {
   count: 2,
   available: true,
   items: [
-    { port: 'Savannah', key: 'Savannah', date: '2025-02-04', kind: 'surge', score: 3.4, observed: 25.5, expected: 11.8, explanation: 'Ships waiting were far above the usual level.', event: null },
-    { port: 'Charleston', key: 'Charleston', date: '2025-01-21', kind: 'drop', score: 2.2, observed: 0.4, expected: 3.1, explanation: 'Unusually few ships waiting.', event: 'Port closure for fog' },
+    { port: 'Savannah', key: 'Savannah', date: '2025-02-03', end_date: '2025-02-05', peak_date: '2025-02-04', days: 3, kind: 'queue_above_95th_percentile', score: 3.4, observed: 25.5, expected: 19.5, explanation: 'Ships waiting were far above the usual level.', event: null },
+    { port: 'Charleston', key: 'Charleston', date: '2025-01-21', end_date: '2025-01-21', peak_date: '2025-01-21', days: 1, kind: 'berth_activity_drop', score: 2.2, observed: 0.4, expected: 3.1, explanation: 'Unusually few ships at berth.', event: 'Port closure for fog' },
   ],
+  freshness,
 };
 
 const models = {
@@ -136,7 +159,7 @@ function api(published: boolean) {
     const path = url.pathname.replace(/^\/api\/v3/, '');
     if (path === '/meta') return jsonResponse(meta);
     if (path === '/ports') return jsonResponse(portsResponse);
-    if (path === '/anomalies') return jsonResponse(published ? anomalies : { count: 0, items: [], available: false });
+    if (path === '/anomalies') return jsonResponse(published ? anomalies : { count: 0, items: [], available: false, freshness });
     if (path === '/compare') return jsonResponse(compareResponse);
     if (path === '/models') return jsonResponse(published ? models : {});
     if (path === '/validation') return jsonResponse(published ? { ...validation, agreement: models.labels.agreement } : validation);
@@ -224,11 +247,14 @@ describe.each([
     if (published) {
       await waitFor(() => expect(forecast).toHaveTextContent('rising'));
       expect(forecast.querySelector('.recharts-area')).not.toBeNull();
+      expect(within(forecast).getByRole('region', { name: 'Backtest accuracy' })).toHaveTextContent('84%');
       await waitFor(() => expect(wait).toHaveTextContent('62%'));
       expect(wait).toHaveTextContent('31 h');
       expect(wait).toHaveTextContent('96 h (4.0 days)');
-      const flagged = screen.getByRole('region', { name: 'Recent flagged days' });
+      expect(wait).toHaveTextContent('arriving at Savannah on Mar 19, 2025');
+      const flagged = screen.getByRole('region', { name: 'Recent flagged periods' });
       await waitFor(() => expect(within(flagged).getAllByRole('listitem').length).toBeGreaterThan(0));
+      expect(flagged).toHaveTextContent('Feb 3, 2025 to Feb 5, 2025 (3 days)');
     } else {
       await waitFor(() => expect(forecast).toHaveTextContent('No forecast is published for this port'));
       await waitFor(() => expect(wait).toHaveTextContent('Waiting-time model not published yet.'));
@@ -276,8 +302,9 @@ describe.each([
     if (published) {
       expect(await screen.findByText('Ships waiting were far above the usual level.')).toBeInTheDocument();
       expect(screen.getByText('Coincides with: Port closure for fog')).toBeInTheDocument();
+      expect(screen.getByText(/^2 flagged periods \(4 days in all\)/)).toBeInTheDocument();
     } else {
-      expect(await screen.findByText('Flagged days are not published yet')).toBeInTheDocument();
+      expect(await screen.findByText('Flagged periods are not published yet')).toBeInTheDocument();
     }
     expectNoRenderErrors();
   });

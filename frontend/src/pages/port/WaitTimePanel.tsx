@@ -25,7 +25,8 @@ function WaitResult({ wait, portName }: { wait: WaitAvailable; portName: string 
   return (
     <div className="wait-result">
       <p className="summary-line">
-        For a {wait.vessel_class} ship{size} arriving at {portName} on <DateText iso={wait.as_of} /> (the data date):
+        For a {wait.vessel_class} ship{size} arriving at {portName} on <DateText iso={wait.arrival_date} /> (the day after the
+        data date, <DateText iso={wait.as_of} />):
       </p>
       <ul className="stat-tiles" aria-label="Waiting-time estimate">
         <li className="stat-tile">
@@ -71,7 +72,10 @@ function WaitResult({ wait, portName }: { wait: WaitAvailable; portName: string 
   );
 }
 
-export function WaitTimePanel({ slug, portName }: { slug: string; portName: string }) {
+/** Shown if a payload for a port that is not monitored carries an estimate anyway. */
+const NOT_MONITORED = 'this port is not monitored';
+
+export function WaitTimePanel({ slug, portName, monitored = true }: { slug: string; portName: string; monitored?: boolean }) {
   const [params, setParams] = useState<WaitTimeParams>({ vesselClass: 'cargo', lengthM: null });
   const [vesselClass, setVesselClass] = useState<VesselClass>('cargo');
   const [length, setLength] = useState('');
@@ -91,7 +95,7 @@ export function WaitTimePanel({ slug, portName }: { slug: string; portName: stri
   };
 
   return (
-    <Panel title="Waiting-time estimate" dataDate={wait.data?.as_of} dataDateLabel="For a ship arriving">
+    <Panel title="Waiting-time estimate" dataDate={wait.data?.arrival_date} dataDateLabel="For a ship arriving">
       <form className="wait-form" onSubmit={onSubmit} noValidate aria-label="Waiting-time estimate options">
         <fieldset className="field">
           <legend className="field-label" id={ids.legend}>
@@ -143,14 +147,18 @@ export function WaitTimePanel({ slug, portName }: { slug: string; portName: stri
       </form>
       <QueryView query={wait} loadingLabel="Loading the estimate" errorTitle="The estimate could not be loaded">
         {(w) =>
-          w.available ? (
+          // Never an estimate for a port that is not monitored, whatever the payload says.
+          w.available && monitored ? (
             <WaitResult wait={w} portName={portName} />
           ) : (
-            <Unavailable title="No waiting-time estimate" reason={w.reason}>
-              <p className="state-hint">
-                Once published, the estimate gives the chance of waiting and the median and 90th-percentile hours for a ship arriving on
-                the data date.
-              </p>
+            // For a port that is not monitored the API's reason says why; no estimate is to come.
+            <Unavailable title="No waiting-time estimate" reason={w.available ? NOT_MONITORED : w.reason}>
+              {monitored ? (
+                <p className="state-hint">
+                  Once published, the estimate gives the chance of waiting and the median and 90th-percentile hours for a ship arriving
+                  the day after the data date.
+                </p>
+              ) : null}
             </Unavailable>
           )
         }

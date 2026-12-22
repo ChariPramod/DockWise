@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 import type { QueuePoint, QueueResponse } from '../../api/types';
-import { breakGaps, gapThresholdDays, niceMax, timeTicks, windowDays } from '../../lib/chart';
+import { breakGaps, DAILY_FROM, gapThresholdDays, includesSampledDays, niceMax, timeTicks, windowDays } from '../../lib/chart';
 import { formatCount, formatInteger, formatTick, INK, parseIsoDate, SERIES } from '../../lib/display';
 import { DateText, Num } from '../Num';
 import { AXIS_TICK, CHART_MARGIN, ChartLegend, DataTableDisclosure, TooltipBox, TooltipRow } from './common';
@@ -153,9 +153,14 @@ export function QueueChart({ data }: { data: QueueResponse }) {
         </ResponsiveContainer>
       </div>
       <figcaption>
-        <DateText iso={data.start} /> to <DateText iso={data.end} />: {days} of {totalDays} days have data, marked by dots. The
-        archive is processed for sampled days only; lines join neighbouring days up to {threshold} days apart and longer gaps are
-        left blank.
+        <DateText iso={data.start} /> to <DateText iso={data.end} />: {days} of {totalDays} days have data, marked by dots.
+        {includesSampledDays(startMs) ? (
+          <>
+            {' '}
+            The archive is processed for every day from <DateText iso={DAILY_FROM} />, and for sampled days only before that.
+          </>
+        ) : null}{' '}
+        Lines join neighbouring days up to {threshold} days apart and longer gaps are left blank.
       </figcaption>
       <DataTableDisclosure>
         <QueueTable series={data.series} />

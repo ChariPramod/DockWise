@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { isApiError } from '../api/client';
 import { useAnomalies, useMeta, usePorts } from '../api/queries';
+import type { Anomaly } from '../api/types';
 import { AnomalyList } from '../components/AnomalyList';
 import { DateText } from '../components/Num';
 import { Panel } from '../components/Panel';
@@ -11,6 +12,15 @@ import { usePageTitle } from '../lib/misc';
 
 export const ALERT_LIMIT = 200;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** "3 flagged periods (6 days in all)": periods, not days; the days only when every period says how long it ran. */
+function periodCount(items: readonly Anomaly[]): string {
+  const n = items.length;
+  const periods = n === 1 ? '1 flagged period' : `${n.toLocaleString('en-US')} flagged periods`;
+  if (!items.every((a) => typeof a.days === 'number' && Number.isFinite(a.days))) return periods;
+  const days = items.reduce((sum, a) => sum + a.days, 0);
+  return `${periods} (${days.toLocaleString('en-US')} ${days === 1 ? 'day' : 'days'} in all)`;
+}
 
 export default function AlertsPage() {
   usePageTitle('Alerts');
@@ -46,12 +56,12 @@ export default function AlertsPage() {
       <header className="page-head">
         <h1>Alerts</h1>
         <p className="lede">
-          Flagged days: days when a port&apos;s queue was unusual for that port, newest first. A flag compares one day with the
-          port&apos;s own history; it is not the same as the port&apos;s status.
+          Flagged periods: runs of one or more days when a port&apos;s queue was unusual for that port, newest first. A flag
+          compares each day with the port&apos;s own history; it is not the same as the port&apos;s status.
         </p>
       </header>
 
-      <form className="filter-row panel" role="search" aria-label="Filter flagged days" onSubmit={(e) => e.preventDefault()}>
+      <form className="filter-row panel" role="search" aria-label="Filter flagged periods" onSubmit={(e) => e.preventDefault()}>
         <label className="field">
           <span className="field-label">Port</span>
           <select value={knownPort ? port : ''} onChange={(e) => update('port', e.target.value)} disabled={!ports.data && !ports.isError}>
@@ -64,7 +74,7 @@ export default function AlertsPage() {
           </select>
         </label>
         <label className="field">
-          <span className="field-label">From date (optional)</span>
+          <span className="field-label">Under way on or after (optional)</span>
           <input
             type="date"
             value={since}
@@ -81,7 +91,7 @@ export default function AlertsPage() {
       </form>
 
       <Panel
-        title={port ? `Flagged days at ${portName}` : 'Flagged days, all ports'}
+        title={port ? `Flagged periods at ${portName}` : 'Flagged periods, all ports'}
         dataDate={meta.data ? meta.data.as_of : undefined}
         dataDateLabel="Snapshot data date"
       >
@@ -91,47 +101,48 @@ export default function AlertsPage() {
           </p>
         ) : null}
         {anomalies.isPending ? (
-          <Loading label="Loading flagged days" />
+          <Loading label="Loading flagged periods" />
         ) : !anomalies.data && isApiError(anomalies.error, 'not_found') ? (
           <ErrorState error={anomalies.error} title={`No port matches “${port}”`}>
             {anomalies.error.candidates.length ? <p>Did you mean: {anomalies.error.candidates.join(', ')}?</p> : null}
             <p>
-              <Link to="/alerts">Show flagged days for all ports</Link>
+              <Link to="/alerts">Show flagged periods for all ports</Link>
             </p>
           </ErrorState>
         ) : (
-          <QueryView query={anomalies} loadingLabel="Loading flagged days" errorTitle="Flagged days could not be loaded">
+          <QueryView query={anomalies} loadingLabel="Loading flagged periods" errorTitle="Flagged periods could not be loaded">
             {(data) =>
               !data.available ? (
                 <Unavailable
-                  title="Flagged days are not published yet"
+                  title="Flagged periods are not published yet"
                   reason="this snapshot has no anomaly flags. They appear here once the anomaly job has run and the snapshot is rebuilt"
                 />
               ) : data.items.length === 0 ? (
-                <EmptyState title="No flagged days match">
+                // Says only what the API answered: no flag. Not that the queue was usual, nor that data exists.
+                <EmptyState title="No flagged periods match">
                   <p>
-                    {port ? `Nothing was flagged at ${portName}` : 'Nothing was flagged'}
                     {since ? (
                       <>
-                        {' '}
-                        on or after <DateText iso={since} />
+                        No flagged period at {port ? portName : 'any port'} was under way on or after <DateText iso={since} />.
                       </>
-                    ) : null}
-                    . That means the queue stayed within its usual range, not that no data exists.
+                    ) : (
+                      `Nothing is flagged at ${port ? portName : 'any port'}.`
+                    )}
                   </p>
                 </EmptyState>
               ) : (
                 <>
                   <p className="summary-line">
-                    {data.count === 1 ? '1 flagged day' : `${data.count.toLocaleString('en-US')} flagged days`}
+                    {periodCount(data.items)}
                     {since ? (
                       <>
                         {' '}
-                        from <DateText iso={since} />
+                        under way on or after <DateText iso={since} />
                       </>
                     ) : null}
-                    , newest first.
-                    {data.count >= ALERT_LIMIT ? ` Showing the newest ${ALERT_LIMIT}; pick a port or a start date to see older ones.` : ''}
+                    , newest first by start date.
+                    {/* A date keeps the periods under way on or after it, so only a port can bring older ones in. */}
+                    {data.count >= ALERT_LIMIT ? ` Showing the newest ${ALERT_LIMIT}${port ? '' : '; pick a port to see older ones'}.` : ''}
                   </p>
                   <AnomalyList items={data.items} showPort={!port} slugFor={(key) => slugByKey.get(key)} />
                 </>

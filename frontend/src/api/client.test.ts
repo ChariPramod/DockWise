@@ -36,9 +36,9 @@ describe('API base and URLs', () => {
   it('sends the documented query parameters', async () => {
     vi.stubEnv('VITE_API_BASE', 'http://api.test');
     const fetchMock = mockApi({
-      '/ports/savannah/wait-time': { available: false, reason: 'not yet', as_of: '2025-03-18' },
+      '/ports/savannah/wait-time': { available: false, reason: 'not yet', as_of: '2025-03-18', arrival_date: '2025-03-19' },
       '/compare': { as_of: '2025-03-18', ports: [], least_waiting: null, not_found: [], freshness },
-      '/anomalies': { count: 0, items: [], available: false },
+      '/anomalies': { count: 0, items: [], available: false, freshness },
     });
     await api.waitTime('savannah', { vesselClass: 'tanker', lengthM: 250 });
     await api.compare(['savannah', 'charleston']);
@@ -197,6 +197,7 @@ describe('"not available" payloads are data, not errors', () => {
         vessel_class: 'cargo',
         length_m: 300.0,
         as_of: '2025-03-18',
+        arrival_date: '2025-03-19',
         available: false,
         freshness,
         reason: 'waiting-time model not published yet',
@@ -207,8 +208,28 @@ describe('"not available" payloads are data, not errors', () => {
     expect(unavailableReason(wait)).toBe('waiting-time model not published yet');
   });
 
+  it('returns a missing ship list as unavailable, not as an empty port', async () => {
+    mockApi({
+      '/ports/savannah/vessels': {
+        as_of_hour: null,
+        count: 0,
+        port: 'Savannah',
+        items: [],
+        available: false,
+        reason: 'the ship positions are not part of this snapshot',
+        freshness,
+      },
+    });
+    const vessels = await api.portVessels('savannah');
+    expect(vessels.available).toBe(false);
+    expect(unavailableReason(vessels)).toBe('the ship positions are not part of this snapshot');
+  });
+
   it('returns unpublished anomalies and validation as unavailable', async () => {
-    mockApi({ '/anomalies': { count: 0, items: [], available: false }, '/validation': { available: false, series: [] } });
+    mockApi({
+      '/anomalies': { count: 0, items: [], available: false, freshness },
+      '/validation': { available: false, series: [], freshness },
+    });
     expect((await api.anomalies({})).available).toBe(false);
     expect((await api.validation()).available).toBe(false);
     expect(unavailableReason({ available: false })).toBe('Not published yet.');

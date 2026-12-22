@@ -8,7 +8,7 @@ import { VESSEL_STYLE, vesselIcon, vesselStyle, vesselSvg } from './markers';
 
 type Located = Vessel & { lat: number; lon: number };
 
-const ICONS = { waiting: vesselIcon('waiting'), berth: vesselIcon('berth') };
+const ICONS = { waiting: vesselIcon('waiting'), idle: vesselIcon('idle'), berth: vesselIcon('berth') };
 
 function VesselMarker({ vessel }: { vessel: Located }) {
   const style = vesselStyle(vessel.state);
@@ -16,7 +16,7 @@ function VesselMarker({ vessel }: { vessel: Located }) {
   return (
     <Marker
       position={[vessel.lat, vessel.lon]}
-      icon={vessel.state === 'berth' ? ICONS.berth : ICONS.waiting}
+      icon={vessel.state === 'berth' ? ICONS.berth : vessel.state === 'idle' ? ICONS.idle : ICONS.waiting}
       title={`${name}: ${style.label.toLowerCase()}`}
       // The list below the map carries the same details for keyboard and screen-reader users.
       keyboard={false}
@@ -50,14 +50,15 @@ function VesselMarker({ vessel }: { vessel: Located }) {
   );
 }
 
-export function VesselLegend({ waiting, berth }: { waiting: number; berth: number }) {
+export function VesselLegend({ waiting, idle, berth }: { waiting: number; idle: number; berth: number }) {
+  const counts = { waiting, idle, berth };
   return (
     <ul className="status-legend compact" aria-label="Map key">
-      {(['waiting', 'berth'] as const).map((state) => (
+      {(['waiting', 'idle', 'berth'] as const).filter((state) => state !== 'idle' || idle > 0).map((state) => (
         <li key={state}>
           <span className="status-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: vesselSvg(state, 14) }} />
           <strong>{VESSEL_STYLE[state].label}</strong>
-          <span className="muted">({state === 'waiting' ? waiting : berth})</span>
+          <span className="muted">({counts[state]})</span>
         </li>
       ))}
     </ul>

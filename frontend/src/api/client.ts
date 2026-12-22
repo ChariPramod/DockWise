@@ -325,7 +325,7 @@ export const api = {
     request<AnomaliesResponse>('/anomalies', {
       signal,
       params: { port: filter.port, since: filter.since, limit: filter.limit },
-      what: 'list of flagged days',
+      what: 'list of flagged periods',
       validate: (p) => hasArray(p, 'items') && hasBoolean(p, 'available'),
     }),
 

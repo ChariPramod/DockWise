@@ -18,6 +18,7 @@ const LIVE = process.env.DOCKWISE_LIVE_API;
 const STATUS = [null, 'normal', 'elevated', 'high'];
 const numberOrNull = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v));
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 async function apiError(promise: Promise<unknown>): Promise<ApiError> {
   try {
@@ -139,6 +140,19 @@ describe.skipIf(!LIVE)('live API contract', () => {
         expect(typeof h.horizon_days).toBe('number');
         for (const v of [h.p10, h.p50, h.p90]) expect(numberOrNull(v)).toBe(true);
       }
+      expect(typeof f.interval.coverage_pct).toBe('number');
+      expect(typeof f.interval.lower).toBe('string');
+      expect(typeof f.interval.upper).toBe('string');
+      // The served method's backtest by horizon, scored on its later part.
+      for (const [horizon, a] of Object.entries(f.accuracy ?? {})) {
+        expect(horizon).toMatch(/^\d+$/);
+        expect(typeof a.median).toBe('string');
+        expect(typeof a.interval).toBe('string');
+        for (const v of [a.mae, a.mae_ar1, a.skill_vs_ar1, a.coverage]) expect(numberOrNull(v)).toBe(true);
+        if (a.coverage !== null) expect(a.coverage >= 0 && a.coverage <= 1).toBe(true);
+        expect(typeof a.n).toBe('number');
+        expect(a.scored_on).toMatch(/^\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}$/);
+      }
     } else {
       expect(typeof f.reason).toBe('string');
       expect(f.horizons).toEqual([]);
@@ -149,6 +163,7 @@ describe.skipIf(!LIVE)('live API contract', () => {
     for (const params of [{ vesselClass: 'cargo' as const, lengthM: 300 }, { vesselClass: 'tanker' as const }]) {
       const w = await api.waitTime('savannah', params);
       expect(w.as_of).toMatch(isoDate);
+      expect(w.arrival_date).toBe(nextDay(w.as_of));
       expect(w.vessel_class).toBe(params.vesselClass);
       if (w.available) {
         for (const v of [w.probability_of_waiting, w.wait_hours_p50, w.wait_hours_p90]) expect(numberOrNull(v)).toBe(true);
@@ -162,6 +177,8 @@ describe.skipIf(!LIVE)('live API contract', () => {
 
   it('ships at the last observed hour', async () => {
     const v = await api.portVessels('savannah');
+    expect(typeof v.available).toBe('boolean');
+    if (!v.available) expect(typeof v.reason).toBe('string');
     expect(v.count).toBe(v.items.length);
     if (v.items.length) expect(v.as_of_hour).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
     for (const item of v.items) {
@@ -172,16 +189,45 @@ describe.skipIf(!LIVE)('live API contract', () => {
     }
   });
 
-  it('flagged days', async () => {
+  it('flagged periods', async () => {
     const a = await api.anomalies({ limit: 5 });
     expect(typeof a.available).toBe('boolean');
+    expect(a.freshness.data_through).toMatch(isoDate);
     expect(a.count).toBe(a.items.length);
     for (const item of a.items) {
       expect(item.date).toMatch(isoDate);
+      expect(item.end_date).toMatch(isoDate);
+      expect(item.date <= item.end_date).toBe(true);
+      expect(Number.isInteger(item.days) && item.days >= 1).toBe(true);
+      // A one-day period peaks on its day; a longer one may not record its peak (null).
+      if (item.days === 1) expect(item.peak_date).toBe(item.date);
+      if (item.peak_date !== null) {
+        expect(item.peak_date).toMatch(isoDate);
+        expect(item.date <= item.peak_date && item.peak_date <= item.end_date).toBe(true);
+      }
       expect(typeof item.explanation).toBe('string');
     }
     const byPort = await api.anomalies({ port: 'savannah', limit: 5 });
     expect(byPort.items.every((i) => i.key === 'Savannah')).toBe(true);
+    // `since` lists the periods still under way on or after it, also those that started before it.
+    const last = a.items.find((i) => i.end_date > i.date);
+    if (last) {
+      const under = await api.anomalies({ port: last.key, since: last.end_date, limit: 500 });
+      expect(under.items.every((i) => i.end_date >= last.end_date)).toBe(true);
+      expect(under.items.some((i) => i.date === last.date && i.kind === last.kind)).toBe(true);
+    }
+  });
+
+  it('a port that is not monitored: no status, forecast or wait estimate', async () => {
+    const quiet = (await api.ports({ monitored: false })).ports.find((p) => !p.monitored);
+    if (!quiet) return;
+    const status = await api.port(quiet.slug);
+    expect(status.status).toBeNull();
+    expect(typeof status.note).toBe('string');
+    const wait = await api.waitTime(quiet.slug, { vesselClass: 'cargo' });
+    expect(wait.available).toBe(false);
+    if (!wait.available) expect(typeof wait.reason).toBe('string');
+    expect((await api.forecast(quiet.slug)).available).toBe(false);
   });
 
   it('compare, including an unknown port and too few ports', async () => {
@@ -203,6 +249,7 @@ describe.skipIf(!LIVE)('live API contract', () => {
     if (!models.available) expect(models.reason).toBeTruthy();
     const v = await api.validation();
     expect(typeof v.available).toBe('boolean');
+    expect(v.freshness.data_through).toMatch(isoDate);
     for (const p of v.series) {
       expect(p.date).toMatch(isoDate);
       expect(typeof p.port).toBe('string');

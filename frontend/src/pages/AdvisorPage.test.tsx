@@ -1,12 +1,55 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { advisorAnswer, meta } from '../test/fixtures';
 import { jsonResponse, mockApi } from '../test/http';
 import { renderPage } from '../test/render';
-import AdvisorPage, { groundingSummary, isTurn } from './AdvisorPage';
+import { advisorChat, isTurn } from './advisorChat';
+import AdvisorPage, { groundingSummary } from './AdvisorPage';
 
 const SESSION_KEY = 'dockwise.advisor.session';
+const SPINNER = 'The advisor is looking this up…';
+
+// The conversation outlives the page by design; start every test from an empty tab.
+beforeEach(() => {
+  advisorChat.forget();
+});
+
+/** The advisor and one other page, to leave and come back. */
+function renderWithElsewhere() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  const router = createMemoryRouter(
+    [
+      { path: '/advisor', element: <AdvisorPage /> },
+      { path: '/elsewhere', element: <h1>Somewhere else</h1> },
+    ],
+    { initialEntries: ['/advisor'] },
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { client, router };
+}
+
+/** A chat endpoint that answers only when told to. */
+function heldChat(response: () => Response) {
+  let release: () => void = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  mockApi({
+    '/meta': meta,
+    '/advisor/chat': async () => {
+      await released;
+      return response();
+    },
+  });
+  return () => release();
+}
 
 describe('AdvisorPage', () => {
   it('sends the question with a stored session id and shows provider, grounding and data date', async () => {
@@ -92,6 +135,68 @@ describe('AdvisorPage', () => {
     expect(second).toMatch(/^[0-9a-f-]{36}$/);
     expect(second).not.toBe(first);
     expect(window.sessionStorage.getItem('dockwise.advisor.transcript')).toBe('[]');
+  });
+
+  it('keeps an answer that arrives after the user left the page, and shows the wait meanwhile', async () => {
+    const release = heldChat(() => jsonResponse(advisorAnswer));
+    const user = userEvent.setup();
+    const { client, router } = renderWithElsewhere();
+    await user.type(screen.getByLabelText('Your question'), 'Savannah?{Enter}');
+    expect(await screen.findByText(SPINNER)).toBeInTheDocument();
+
+    // Leave and come back while the question is still being answered.
+    await act(() => router.navigate('/elsewhere'));
+    expect(screen.getByRole('heading', { name: 'Somewhere else' })).toBeInTheDocument();
+    await act(() => router.navigate('/advisor'));
+    expect(screen.getByText('Savannah?')).toBeInTheDocument();
+    expect(screen.getByText(SPINNER)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Answering…' })).toBeDisabled();
+
+    // Leave again; the answer arrives while the page is closed.
+    await act(() => router.navigate('/elsewhere'));
+    release();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await act(() => router.navigate('/advisor'));
+
+    const log = screen.getByRole('log');
+    expect(within(log).getByText(advisorAnswer.answer)).toBeInTheDocument();
+    expect(within(log).getByText('Savannah?')).toBeInTheDocument();
+    expect(screen.queryByText(SPINNER)).not.toBeInTheDocument();
+    expect(JSON.parse(window.sessionStorage.getItem('dockwise.advisor.transcript') ?? '[]')).toHaveLength(2);
+  });
+
+  it('keeps an error that arrives after the user left the page, with its retry', async () => {
+    const release = heldChat(() => jsonResponse({ detail: 'no serving snapshot' }, 503));
+    const user = userEvent.setup();
+    const { client, router } = renderWithElsewhere();
+    await user.type(screen.getByLabelText('Your question'), 'Savannah?{Enter}');
+    await screen.findByText(SPINNER);
+
+    await act(() => router.navigate('/elsewhere'));
+    release();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await act(() => router.navigate('/advisor'));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('The advisor could not answer');
+    expect(alert).toHaveTextContent('No data snapshot is published');
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(screen.queryByText(SPINNER)).not.toBeInTheDocument();
+  });
+
+  it('drops an answer meant for a conversation the user replaced with a new chat', async () => {
+    const release = heldChat(() => jsonResponse(advisorAnswer));
+    const user = userEvent.setup();
+    const { client } = renderWithElsewhere();
+    await user.type(screen.getByLabelText('Your question'), 'Savannah?{Enter}');
+    await screen.findByText(SPINNER);
+
+    await user.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(screen.queryByText(SPINNER)).not.toBeInTheDocument();
+    release();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(screen.queryByText(advisorAnswer.answer)).not.toBeInTheDocument();
+    expect(screen.getByText('No questions yet. Type one below or start from an example.')).toBeInTheDocument();
   });
 });
 

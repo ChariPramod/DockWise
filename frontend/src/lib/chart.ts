@@ -1,6 +1,17 @@
 /** Helpers for time-series charts over sparse, sampled days. */
 
-import { DAY_MS } from './display';
+import { DAY_MS, parseIsoDate } from './display';
+
+/**
+ * The archive is processed for every day from this date; before it, for sampled days only
+ * (61 days from 2021 to 2023, kept for the comparison with official counts).
+ */
+export const DAILY_FROM = '2024-01-01';
+
+/** Whether a window starting on this day reaches back into the sampled years. */
+export function includesSampledDays(startMs: number): boolean {
+  return startMs < (parseIsoDate(DAILY_FROM) as number);
+}
 
 /** Median distance between consecutive timestamps, in days. */
 export function medianSpacingDays(times: readonly number[]): number | null {

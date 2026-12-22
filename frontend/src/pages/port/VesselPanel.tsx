@@ -1,13 +1,20 @@
 import { usePortVessels } from '../../api/queries';
-import type { VesselsResponse } from '../../api/types';
+import type { Vessel, VesselsResponse } from '../../api/types';
 import { DataTableDisclosure } from '../../components/charts/common';
 import { VesselLegend, VesselMap } from '../../components/maps/VesselMap';
 import { vesselStyle } from '../../components/maps/markers';
 import { Num } from '../../components/Num';
 import { Panel } from '../../components/Panel';
 import { QueryView } from '../../components/QueryView';
-import { EmptyState } from '../../components/States';
+import { EmptyState, Unavailable } from '../../components/States';
 import { formatHourUtc, formatHours, formatLength, formatProbability } from '../../lib/display';
+
+/** Why a ship has no remaining-wait figure, in the words of the table cell. */
+function noEstimate(v: Vessel): string | undefined {
+  if (v.state === 'berth') return 'at berth';
+  if (v.state === 'idle') return 'idle';
+  return v.no_estimate_reason ? 'waited too long to judge' : undefined;
+}
 
 function VesselTable({ data }: { data: VesselsResponse }) {
   const items = [...data.items].sort((a, b) => a.state.localeCompare(b.state) || (a.name ?? '').localeCompare(b.name ?? ''));
@@ -16,7 +23,7 @@ function VesselTable({ data }: { data: VesselsResponse }) {
   return (
     <div className="table-scroll" role="region" aria-label="Ships at the port" tabIndex={0}>
       <table className="data-table compact">
-        <caption>Ships waiting or at berth in the last observed hour.</caption>
+        <caption>Ships waiting, idle or at berth in the last observed hour.</caption>
         <thead>
           <tr>
             <th scope="col">Name</th>
@@ -44,10 +51,10 @@ function VesselTable({ data }: { data: VesselsResponse }) {
               {remaining ? (
                 <>
                   <td className="num-cell">
-                    <Num value={v.waited_hours ?? null} format={formatHours} missing={v.state === 'berth' ? 'at berth' : undefined} />
+                    <Num value={v.waited_hours ?? null} format={formatHours} missing={noEstimate(v)} />
                   </td>
                   <td className="num-cell">
-                    <Num value={v.p_berth_24h ?? null} format={formatProbability} missing={v.state === 'berth' ? 'at berth' : undefined} />
+                    <Num value={v.p_berth_24h ?? null} format={formatProbability} missing={noEstimate(v)} />
                   </td>
                 </>
               ) : null}
@@ -66,6 +73,17 @@ export function VesselPanel({ slug, portName }: { slug: string; portName: string
     <Panel title="Ships at the port in the last observed hour" dataDate={vessels.data?.freshness.data_through}>
       <QueryView query={vessels} loadingLabel="Loading ship positions">
         {(data) => {
+          // A snapshot without the ship list is not a port without ships.
+          if (data.available === false) {
+            return (
+              <Unavailable title="Ship positions are not published" reason={data.reason}>
+                <p className="state-hint">
+                  Without the ship list this panel cannot say which ships were waiting or at berth at {portName}; it does not mean
+                  there were none.
+                </p>
+              </Unavailable>
+            );
+          }
           if (data.items.length === 0) {
             return (
               <EmptyState title="No ships waiting or at berth in the last observed hour">
@@ -73,16 +91,20 @@ export function VesselPanel({ slug, portName }: { slug: string; portName: string
               </EmptyState>
             );
           }
-          const waiting = data.items.filter((v) => v.state !== 'berth').length;
-          const berth = data.items.length - waiting;
+          const berth = data.items.filter((v) => v.state === 'berth').length;
+          const idle = data.items.filter((v) => v.state === 'idle').length;
+          const waiting = data.items.length - berth - idle;
           const located = data.items.filter((v) => v.lat !== null && v.lon !== null).length;
           return (
             <>
               <p className="summary-line">
                 Positions at <strong>{formatHourUtc(data.as_of_hour) ?? 'an unknown hour'}</strong>: {waiting} waiting and {berth} at
                 berth. These are single-hour counts; the daily figures above average all 24 hours.
+                {idle > 0
+                  ? ` ${idle} more ${idle === 1 ? 'has' : 'have'} been waiting for over 30 days: idle rather than queueing, and not counted.`
+                  : null}
               </p>
-              <VesselLegend waiting={waiting} berth={berth} />
+              <VesselLegend waiting={waiting} idle={idle} berth={berth} />
               <VesselMap vessels={data.items} label={`Map of ships waiting and at berth at ${portName}`} />
               {located < data.items.length ? (
                 <p className="fine-print">{data.items.length - located} ships have no position and are only in the list.</p>

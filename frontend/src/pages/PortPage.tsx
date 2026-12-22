@@ -111,7 +111,7 @@ export default function PortPage() {
       {port.quirk ? <Callout title="Note on this port's record">{port.quirk}</Callout> : null}
       <div className="panel-grid">
         <StatusPanel port={port} />
-        <WaitTimePanel slug={port.slug} portName={port.port} />
+        <WaitTimePanel slug={port.slug} portName={port.port} monitored={port.monitored} />
       </div>
       <QueuePanel slug={port.slug} />
       <ForecastPanel slug={port.slug} observed={port.waiting} />

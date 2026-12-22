@@ -34,7 +34,7 @@ export interface StatusMeta {
 
 export const STATUS_LEVELS: readonly StatusLevel[] = ['normal', 'elevated', 'high'];
 
-const STATUS: Record<StatusKey, StatusMeta> = {
+export const STATUS: Record<StatusKey, StatusMeta> = {
   normal: {
     key: 'normal',
     label: 'Normal',
@@ -70,7 +70,9 @@ const STATUS: Record<StatusKey, StatusMeta> = {
   unmonitored: {
     key: 'unmonitored',
     label: 'Not monitored',
-    description: 'Too few ships on an average day for a meaningful status, forecast or wait estimate.',
+    // No cause here: too few ships, no archive figures and a location outside US waters all
+    // leave a port unmonitored, and the port's own note says which.
+    description: 'No status, forecast or wait estimate is made for a port that is not monitored.',
     color: '#6b6b6b',
     shape: 'ring',
     rank: -1,
@@ -176,6 +178,18 @@ export function formatPercentChange(value: number | null | undefined): string | 
 export function formatProbability(value: number | null | undefined): string | null {
   if (isMissing(value)) return null;
   return `${Math.round(value * 100)}%`;
+}
+
+/** A forecast skill (1 − error / baseline error) as a signed percent: 0.011 → "+1.1%", 0 → "0.0%". */
+export function formatSkill(value: number | null | undefined): string | null {
+  if (isMissing(value)) return null;
+  return `${formatSigned(value * 100, 1)}%`;
+}
+
+/** "80% interval", from the coverage the API states for a forecast interval. */
+export function intervalName(interval: { coverage_pct: number }): string {
+  const pct = formatNumber(interval.coverage_pct, 0);
+  return pct === null ? 'Interval' : `${pct}% interval`;
 }
 
 /** Hours, with days alongside from two days up: "6 h", "60 h (2.5 days)". */
