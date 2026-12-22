@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
-import { DataDateBanner } from './DataDateBanner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
@@ -67,7 +66,6 @@ export function Layout() {
         Skip to content
       </a>
       <SiteHeader />
-      <DataDateBanner />
       <main id="main" className="main" tabIndex={-1}>
         <ErrorBoundary label="This page" resetKey={location.pathname}>
           <Suspense fallback={<Loading label="Loading page" />}>

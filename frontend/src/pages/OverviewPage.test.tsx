@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PortSummary } from '../api/types';
-import { aberdeen, albany, charleston, portsResponse, savannah } from '../test/fixtures';
+import { aberdeen, albany, charleston, meta, portsResponse, savannah } from '../test/fixtures';
 import { jsonResponse, mockApi } from '../test/http';
 import { renderPage } from '../test/render';
 import OverviewPage, { sortPorts } from './OverviewPage';
@@ -98,7 +98,7 @@ describe('OverviewPage', () => {
   });
 
   it('shows an error, not an empty or calm map, when no snapshot is published (503)', async () => {
-    mockApi({ '/ports': () => jsonResponse({ detail: 'no serving snapshot at data/serving/current' }, 503) });
+    mockApi({ '/meta': meta, '/ports': () => jsonResponse({ detail: 'no serving snapshot at data/serving/current' }, 503) });
     renderPage(<OverviewPage />);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Port figures could not be loaded');
@@ -112,8 +112,8 @@ describe('OverviewPage', () => {
   it('shows an error when the API cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     renderPage(<OverviewPage />);
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Cannot reach the DockWise API');
+    expect(await screen.findByText(/Cannot reach the DockWise API/)).toBeInTheDocument();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain('Data date unknown');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });

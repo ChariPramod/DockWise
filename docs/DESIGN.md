@@ -34,9 +34,9 @@ The app follows the system setting. Every colour token is a `light-dark()` pair,
 needs a rule of its own for dark mode. `data-band="dark"` or `data-band="light"` on an element
 fixes the scheme for all it holds.
 
-A page is a stack of bands as wide as the window. The header, the bar under it and the page
-head are always dark, and so is the footer of the overview. Every other band sets nothing and
-follows the reader. Where two bands may have the same colour, draw a hairline between them
+A page is a stack of bands as wide as the window. The header and the page head are always
+dark, and so is the footer of the overview. Every other band sets nothing and follows the
+reader. Where two bands may have the same colour, draw a hairline between them
 (`line` on `<Band>`).
 
 Colours in SVG, charts and markers are the CSS variables too, by way of `lib/display.ts`. For
@@ -46,7 +46,7 @@ a tint use a token, an opacity or `color-mix()`; there is no hex value to add a 
 
 | Group | Names | For |
 |---|---|---|
-| Surfaces | `--page`, `--surface`, `--surface-2`, `--surface-lift` | The page; sheets and fields; the bar under the header and notes; pop-ups and chart readouts |
+| Surfaces | `--page`, `--surface`, `--surface-2`, `--surface-lift` | The page; sheets and fields; notes; pop-ups and chart readouts |
 | Text | `--ink`, `--ink-2` | Text; quieter text on light and on dark |
 | | `--ink-soft` | Only the second sentence at the top of the overview |
 | Lines | `--line`, `--line-card`, `--line-control`, `--line-readout`, `--rail` | Hairlines; edge of a sheet; edge of a button or field; edge of a readout; the ruled margins |
@@ -96,7 +96,8 @@ there is one column and no ruled lines.
 | `<Num value format unit waiting missing>` | A figure, or its dash when the API sent `null`. `waiting` for waiting ships |
 | `<Missing reason inline>` | The dash. `inline` writes the reason out |
 | `<Figure label note kind size>` | A large figure with its label. `kind="waiting"` or `"berth"` adds the key |
-| `<DataDate date label daysOld>` | The data date in small capitals, for a head or a chart |
+| `<DataDate date label>` | The data date in small capitals, for a panel, a table or a chart |
+| `<PageDate>` | The data date for the head of a page, with the age of the archive: "Archive, 83 days old". Once on every page. It has its own loading and error states |
 | `<DateText iso weekday long>` | A date in a sentence or a table |
 | `<StatusBadge status monitored size note>` | Shape, word and an optional note |
 | `<StatusLegend>` | The three levels, with or without their rules |
@@ -112,7 +113,7 @@ there is one column and no ruled lines.
 | `<Loading shape>`, `<ErrorState>`, `<ErrorNotice>`, `<Unavailable>`, `<EmptyState>`, `<StaleNotice>`, `<Callout>` | The states. `<QueryView>` picks the right one for a request |
 | `<Icon name size>` | Line icons. Decoration only: the words beside it say what it means |
 
-The header, the data-date bar and the footer come from `Layout.tsx`. Their links, and the ids
+The header and the footer come from `Layout.tsx`. Their links, and the ids
 of the sections on the Methods page that the footer leads to, are in `lib/site.ts`.
 
 ## Where styles go
@@ -124,7 +125,7 @@ of the sections on the Methods page that the footer leads to, are in `lib/site.t
 | `tokens.css` | Names and values, bands |
 | `fonts.css` | The font files the app serves |
 | `base.css` | Plain elements, focus, helpers |
-| `shell.css` | Header, bar, bands, page head, headings, footer |
+| `shell.css` | Header, bands, page head, headings, footer |
 | `components.css` | Shared parts |
 | `charts.css`, `maps.css` | Charts and maps. `coast.css` draws the land and comes with the map component |
 | `pages/<page>.css` | What only that page uses |

@@ -4,6 +4,7 @@ import {
   compareNullable,
   formatCount,
   formatDate,
+  formatDaysAgo,
   formatDaysOld,
   formatHourUtc,
   formatHours,
@@ -137,8 +138,11 @@ describe('dates', () => {
   it('says how old the data is', () => {
     expect(formatDaysOld(636)).toBe('636 days old');
     expect(formatDaysOld(1)).toBe('1 day old');
-    expect(formatDaysOld(0)).toBe('from today');
+    expect(formatDaysOld(0)).toBeNull();
     expect(formatDaysOld(null)).toBeNull();
+    expect(formatDaysAgo(83)).toBe('83 days ago');
+    expect(formatDaysAgo(1)).toBe('1 day ago');
+    expect(formatDaysAgo(0)).toBeNull();
   });
 });
 

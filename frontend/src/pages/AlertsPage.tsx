@@ -6,6 +6,7 @@ import type { Anomaly } from '../api/types';
 import { AnomalyList } from '../components/AnomalyList';
 import { Band } from '../components/Band';
 import { PageHead } from '../components/Headings';
+import { PageDate } from '../components/PageDate';
 import { DateText } from '../components/Num';
 import { Panel } from '../components/Panel';
 import { QueryView } from '../components/QueryView';
@@ -57,6 +58,7 @@ export default function AlertsPage() {
     <>
       <PageHead
         title="Alerts"
+        aside={<PageDate />}
         lede="Flagged periods: runs of one or more days when a port's queue was unusual for that port, newest first. A flag compares each day with the port's own history; it is not the same as the port's status."
       />
       <Band space="none">

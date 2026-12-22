@@ -220,6 +220,16 @@ afterEach(() => {
   expect(failures).toEqual([]);
 });
 
+describe('the age of the archive', () => {
+  it.each(['/', '/ports/savannah', '/compare', '/alerts', '/advisor', '/methods'])('is in the head of %s, once', async (url) => {
+    vi.stubGlobal('fetch', api(true));
+    renderAt(url);
+    const age = await screen.findByText(/636 days (old|ago)/, undefined, { timeout: 4000 });
+    expect(age.closest('header, .page-head, .hero')).not.toBeNull();
+    expect(age.closest('main')).not.toBeNull();
+  });
+});
+
 describe.each([
   { label: 'current snapshot (forecasts, waits, flags and model cards unpublished)', published: false },
   { label: 'every output published', published: true },
@@ -232,8 +242,6 @@ describe.each([
     renderAt('/');
     await page('Ships waiting at US ports');
     expect(await screen.findByRole('table')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Data date' })).toHaveTextContent('Data date');
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Data date' })).toHaveTextContent('636 days old'));
     expectNoRenderErrors();
   });
 

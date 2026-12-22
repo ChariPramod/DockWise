@@ -280,9 +280,13 @@ export function formatHourUtc(value: string | null | undefined): string | null {
 
 /** 636 → "636 days old"; 1 → "1 day old"; 0 → "from today". */
 export function formatDaysOld(days: number | null | undefined): string | null {
-  if (isMissing(days)) return null;
-  if (days <= 0) return 'from today';
+  if (isMissing(days) || days <= 0) return null;
   return `${days.toLocaleString('en-US')} ${days === 1 ? 'day' : 'days'} old`;
+}
+
+/** "83 days ago", for a sentence. */
+export function formatDaysAgo(days: number | null | undefined): string | null {
+  return formatDaysOld(days)?.replace(/old$/, 'ago') ?? null;
 }
 
 /** Sentence-case a reason string from the API: "no forecast …" → "No forecast ….". */

@@ -11,7 +11,7 @@ type Drawer = 'menu' | 'search';
 
 /**
  * Wide: name, navigation, data date, port search. Narrow: a button each opens the
- * navigation and the search, and the bar under the header has the date.
+ * navigation and the search, and the head of the page has the date (<PageDate>).
  */
 export function SiteHeader() {
   const meta = useMeta();
@@ -71,11 +71,9 @@ export function SiteHeader() {
           ))}
         </ul>
       </nav>
-      {meta.data ? (
-        <p className="header-date">
-          Data date <DateText iso={meta.data.freshness.data_through} />
-        </p>
-      ) : null}
+      <p className="header-date">
+        Data date {meta.data ? <DateText iso={meta.data.freshness.data_through} /> : meta.isPending ? 'Loading…' : 'unknown'}
+      </p>
       <FindPort id={ids.search} />
     </header>
   );

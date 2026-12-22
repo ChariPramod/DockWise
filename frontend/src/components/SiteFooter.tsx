@@ -20,13 +20,17 @@ export function SiteFooter() {
       <div className="footer-brand">
         <Wordmark size="lg" />
         <div className="footer-date">
-          {meta.data ? (
-            <p className="footer-through">
-              <strong>
-                Data through <DateText iso={meta.data.freshness.data_through} long />
-              </strong>
-            </p>
-          ) : null}
+          <p className={meta.data ? 'footer-through' : undefined}>
+            <strong>
+              {meta.data ? (
+                <>
+                  Data through <DateText iso={meta.data.freshness.data_through} long />
+                </>
+              ) : (
+                `Data date ${meta.isPending ? 'Loading…' : 'unknown'}`
+              )}
+            </strong>
+          </p>
           <p>NOAA publishes the archive quarterly</p>
         </div>
       </div>

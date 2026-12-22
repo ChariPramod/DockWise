@@ -6,6 +6,7 @@ import { Band } from '../components/Band';
 import { CompareChart, type CompareSeries } from '../components/charts/CompareChart';
 import { LegendKey } from '../components/charts/common';
 import { PageHead } from '../components/Headings';
+import { PageDate } from '../components/PageDate';
 import { Icon } from '../components/Icon';
 import { DateText, Num } from '../components/Num';
 import { Panel } from '../components/Panel';
@@ -288,7 +289,11 @@ export default function ComparePage() {
 
   return (
     <>
-      <PageHead title="Compare ports" lede="Pick two to four ports to see their figures side by side and their history on one chart." />
+      <PageHead
+        title="Compare ports"
+        lede="Pick two to four ports to see their figures side by side and their history on one chart."
+        aside={<PageDate />}
+      />
       <Band space="none">
         <Panel title="Ports to compare">
           {selected.length ? (

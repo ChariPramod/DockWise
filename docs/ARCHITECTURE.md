@@ -666,7 +666,7 @@ recorded responses.
 Leaflet and Recharts. Pages: national overview with a map, one page per port
 (queue history, forecast, waiting time, ships present), comparison, flagged days,
 the advisor, and a methods page. It computes no figure or status itself; the
-data-date banner comes from the API's freshness block. `npm test` runs the unit
+data date and its age come from the API's freshness block. `npm test` runs the unit
 tests; `DOCKWISE_LIVE_API=<url> npm run test:live` checks the contract against a
 running API. See `frontend/README.md`.
 

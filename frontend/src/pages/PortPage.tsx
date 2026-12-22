@@ -6,6 +6,7 @@ import { queryKeys, usePorts, usePortStatus } from '../api/queries';
 import type { PortStatusResponse } from '../api/types';
 import { Band } from '../components/Band';
 import { PageHead } from '../components/Headings';
+import { PageDate } from '../components/PageDate';
 import { Callout, ErrorState, Loading, StaleNotice } from '../components/States';
 import { StatusBadge } from '../components/StatusBadge';
 import { usePageTitle } from '../lib/misc';
@@ -51,6 +52,7 @@ function PortHeader({ port }: { port: PortStatusResponse }) {
     <PageHead
       size="lg"
       title={port.port}
+      aside={<PageDate />}
       eyebrow={
         <>
           <Link to={`/?region=${encodeURIComponent(port.region)}`}>{port.region}</Link>

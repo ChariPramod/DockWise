@@ -1,5 +1,5 @@
 /*
- * What every page shares: skip link, header, data-date bar, bands with their ruled
+ * What every page shares: skip link, header, bands with their ruled
  * margins, page head, section heading, footer.
  *
  * A band is as wide as the window. Its inner box ends at the two rails. Text starts one
@@ -214,35 +214,6 @@
     left: calc(-1 * var(--gutter));
     width: 2px;
     height: auto;
-  }
-}
-
-/* ── data-date bar ──────────────────────────────────────────────────────────── */
-
-.data-banner {
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-}
-.data-banner-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 1.5rem;
-  padding: 9px calc(var(--gutter) + var(--inset));
-  font-size: var(--text-ui);
-  line-height: 1.25rem;
-}
-.data-banner p {
-  margin: 0;
-}
-.data-banner-note {
-  color: var(--ink-2);
-  font-size: var(--text-xs);
-}
-/* The header has the date where it has the room. */
-@media (min-width: 960px) {
-  .data-banner-date {
-    display: none;
   }
 }
 

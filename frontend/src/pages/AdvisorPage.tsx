@@ -3,6 +3,7 @@ import { useAdvisorChat, useMeta } from '../api/queries';
 import type { AdvisorAnswer, AdvisorToolCall, Grounding } from '../api/types';
 import { Band } from '../components/Band';
 import { PageHead } from '../components/Headings';
+import { PageDate } from '../components/PageDate';
 import { Icon } from '../components/Icon';
 import { DateText } from '../components/Num';
 import { Panel } from '../components/Panel';
@@ -171,6 +172,7 @@ export default function AdvisorPage() {
     <>
       <PageHead
         title="Advisor"
+        aside={<PageDate />}
         lede={
           <>
             Ask about ship queues, berths and waiting times at US ports. Answers use the same published figures as the rest of this

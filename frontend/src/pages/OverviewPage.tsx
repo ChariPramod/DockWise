@@ -4,6 +4,7 @@ import { usePorts } from '../api/queries';
 import type { PortSummary, PortsResponse } from '../api/types';
 import { Band } from '../components/Band';
 import { PageHead } from '../components/Headings';
+import { PageDate } from '../components/PageDate';
 import { PortMap } from '../components/maps/PortMap';
 import { DateText, Figure, Num } from '../components/Num';
 import { Panel } from '../components/Panel';
@@ -214,6 +215,7 @@ export default function OverviewPage() {
     <>
       <PageHead
         title="Ships waiting at US ports"
+        aside={<PageDate />}
         lede="Cargo ships and tankers waiting at anchor for a berth, and ships at berth, at each monitored US seaport on the data date. Status compares each port with its own past year."
       />
       <Band space="none">

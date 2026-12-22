@@ -4,13 +4,13 @@ import type { ExplainMatch, MetaResponse, ValidationPoint } from '../api/types';
 import { Band } from '../components/Band';
 import { ValidationChart } from '../components/charts/ValidationChart';
 import { PageHead } from '../components/Headings';
+import { PageDate } from '../components/PageDate';
 import { Icon } from '../components/Icon';
 import { humanize, ValueView } from '../components/KeyValue';
 import { DateText } from '../components/Num';
 import { Panel } from '../components/Panel';
 import { QueryView } from '../components/QueryView';
 import { EmptyState, Loading, Unavailable } from '../components/States';
-import { formatDaysOld } from '../lib/display';
 import { docsHref, usePageTitle } from '../lib/misc';
 import { METHOD_SECTIONS } from '../lib/site';
 import { NOTE_GROUPS } from './methodNotes';
@@ -248,7 +248,7 @@ function SnapshotPanel() {
               <div>
                 <dt>Data date</dt>
                 <dd>
-                  <DateText iso={m.as_of} /> <span className="fact-sub">({formatDaysOld(m.freshness.days_old) ?? 'age unknown'})</span>
+                  <DateText iso={m.as_of} />
                 </dd>
               </div>
               <div>
@@ -274,7 +274,6 @@ function SnapshotPanel() {
                 <dd>{m.live_feed ? 'yes' : 'no, archive data only'}</dd>
               </div>
             </dl>
-            <p>{m.freshness.note}</p>
             <h3>Sources</h3>
             <dl className="kv">
               {Object.entries(m.sources).map(([name, text]) => (
@@ -326,6 +325,7 @@ export default function MethodsPage() {
     <>
       <PageHead
         title="Methods and validation"
+        aside={<PageDate />}
         lede="How the figures on this site are produced, how they compare with official statistics, and what the models report about themselves."
       />
       <Band space="none">

@@ -107,6 +107,7 @@
 .data-date-age {
   color: var(--ink-2);
   font-size: var(--text-ui);
+  white-space: nowrap;
 }
 
 /* ── figures ────────────────────────────────────────────────────────────────── */
