@@ -37,9 +37,9 @@ const METRES_PER_MILE = 1852;
 const METRES_PER_PX = 156_543.034;
 const LENGTHS = [20, 10, 5, 2, 1, 0.5] as const;
 
-/** The longest scale that stays under a quarter of the width of the map. */
-export function scaleBar(latitude: number, zoom: number, width: number): { miles: number; px: number } {
+/** The longest scale that stays under a `part` of the width of the map. */
+export function scaleBar(latitude: number, zoom: number, width: number, part = 1 / 4): { miles: number; px: number } {
   const mile = METRES_PER_MILE / ((METRES_PER_PX * Math.cos((latitude * Math.PI) / 180)) / 2 ** zoom);
-  const miles = LENGTHS.find((n) => n * mile < width / 4) ?? 0.5;
+  const miles = LENGTHS.find((n) => n * mile < width * part) ?? 0.5;
   return { miles, px: miles * mile };
 }

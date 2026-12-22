@@ -15,6 +15,8 @@ export interface Labelled {
   y: number;
   reach: Reach;
   radius: number;
+  /** Status Elevated or High: no name may cover the mark, however small it is. */
+  raised?: boolean;
   /** Width of the text. */
   width: number;
 }
@@ -35,7 +37,7 @@ const GAP_UPRIGHT = 3;
 /** Between two names, and from a name to the edge of the map. */
 const APART = 3;
 const EDGE = 4;
-/** A name may cover marks up to this radius. */
+/** A name may cover marks up to this radius, if their status is Normal. */
 const SMALL_MARK = 5;
 
 const meets = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -58,17 +60,17 @@ export function textWidth(text: string, size: number): number {
 
 /**
  * Places for the names, in the order of `ports` (longest queue first). Each name takes the
- * first of right, left, above and below where it covers no other name, no large mark and
- * nothing in `taken`, and stays on the map. If one of these places covers no small mark
+ * first of right, left, above and below where it covers no other name, no mark that is large
+ * or raised and nothing in `taken`, and stays on the map. If one of these places covers no other mark
  * either, it goes before the others. A port without a place gets no name.
  */
 export function placeLabels(
   ports: readonly Labelled[],
   { width, height, limit = Infinity, taken = [] }: { width: number; height: number; limit?: number; taken?: readonly Box[] },
 ): PlacedLabel[] {
-  const marks = ports.map(({ slug, x, y, reach, radius }) => ({
+  const marks = ports.map(({ slug, x, y, reach, radius, raised = false }) => ({
     slug,
-    large: radius > SMALL_MARK,
+    clear: raised || radius > SMALL_MARK,
     box: { left: x - reach.side, right: x + reach.side, top: y - reach.top, bottom: y + reach.bottom },
   }));
   const names: Box[] = [];
@@ -89,8 +91,8 @@ export function placeLabels(
       const left = x + dx - (anchor === 'start' ? 0 : anchor === 'end' ? text : text / 2);
       return { left, top: y + dy, right: left + text, bottom: y + dy + LABEL_HEIGHT };
     };
-    const covers = (place: Omit<PlacedLabel, 'slug'>, large: boolean) =>
-      marks.some((mark) => mark.slug !== slug && mark.large === large && meets(mark.box, boxOf(place)));
+    const covers = (place: Omit<PlacedLabel, 'slug'>, clear: boolean) =>
+      marks.some((mark) => mark.slug !== slug && mark.clear === clear && meets(mark.box, boxOf(place)));
     const open = places.filter((place) => {
       const box = boxOf(place);
       return (

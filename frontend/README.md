@@ -121,7 +121,8 @@ run it, and what is in a file. The map names the sources in its corner, and the 
 
 In `src/components/maps/`, `<ChartMap>` is the map every page uses. With `port` (a slug) it
 shows the surroundings of that port, without it the country. It fills its parent, so nothing
-moves when the file arrives. `still` makes it a picture, without zoom and dragging. If a file
+moves when the file arrives. `still` makes it a picture, without zoom and dragging. Any other
+map needs `<ZoomButtons>`, over it or, if it is small, in the row under it. If a file
 is missing, the marks stay on plain water. The panes in `PANES` leave room for a grid between
 the land and its coast. `usePortArea(slug, points)` says what the map of a port should show,
 and which charted anchorages are in it: an empty list if there are none, `undefined` while

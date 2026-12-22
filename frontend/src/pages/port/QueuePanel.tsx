@@ -55,13 +55,13 @@ function QueueFigures({ data, dimmed }: { data: QueueResponse; dimmed: boolean }
   const { waiting_avg: average, waiting_peak: peak, waiting_peak_date: peakDate, at_berth_avg: berth } = data.stats;
   return (
     <ul className={cx('figures queue-figures query-view', dimmed && 'is-refreshing')}>
-      <Figure as="li" size="sm" label={phone ? 'Average' : 'Average waiting'} note={phone ? 'waiting' : undefined}>
+      <Figure as="li" size="sm" kind="waiting" label={phone ? 'Average' : 'Average waiting'} note={phone ? 'waiting' : undefined}>
         <Num waiting value={average} />
       </Figure>
-      <Figure as="li" size="sm" label={phone ? 'Peak' : 'Peak waiting'} note={peakDate ? <DateText iso={peakDate} /> : undefined}>
+      <Figure as="li" size="sm" kind="waiting" label={phone ? 'Peak' : 'Peak waiting'} note={peakDate ? <DateText iso={peakDate} /> : undefined}>
         <Num waiting value={peak} />
       </Figure>
-      <Figure as="li" size="sm" label={phone ? 'Average' : 'Average at berth'} note={phone ? 'at berth' : undefined}>
+      <Figure as="li" size="sm" kind="berth" label={phone ? 'Average' : 'Average at berth'} note={phone ? 'at berth' : undefined}>
         <Num value={berth} />
       </Figure>
     </ul>

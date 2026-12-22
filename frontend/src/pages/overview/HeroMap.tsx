@@ -73,7 +73,8 @@ export function HeroMap({ vessels, hour, beside }: HeroMapProps) {
             <MapHandle onMap={setMap} />
             <PlaceNames names={names} />
             <ShipMarks vessels={ships} size="md" />
-            <ScaleBar />
+            {/* The strip is short and shows a wide area: 10 miles say more there than 5. */}
+            <ScaleBar part={beside ? undefined : 1 / 3} />
           </ChartMap>
         </div>
         <div className="hero-stage">

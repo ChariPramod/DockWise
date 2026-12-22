@@ -203,7 +203,8 @@ front: water, anchorages, land, grid, coast, names, marks, cards. Below 490 px o
 | `<PlaceNames names>` | Names of places and waters, with their positions in `places.ts`: `PLACES.houston.names`, and `PLACES.houston.bounds` for the area. They were set by hand, so that they cover no ships |
 | `<PortName port name at ships>` | The name of a port without such a list. It looks for a free place around the port |
 | `<Graticule>` | Lines of latitude and longitude. Not on a small map |
-| `<ScaleBar marks>` | 1 to 20 nautical miles, lower right; upper right on a small map. On the left side where it would lie on one of the `marks` |
+| `<ScaleBar marks part>` | 1 to 20 nautical miles, lower right; upper right on a small map. On the left side where it would lie on one of the `marks`. It stays under a quarter of the width, or under `part` of it |
+| `<ZoomButtons map below>` | Plus and minus. After the `<ChartMap>`, in its frame, they take the upper right corner of the map; with `below` they are part of the row under a small one. The national map has none on a phone |
 | `<ShipLegend vessels anchorage hour>` | The key of a map of ships, with their counts and the hour. It stands under the map |
 | `<EdgeScale map>` | Degrees outside the frame. It stands beside the `<ChartMap>`, not in it |
 | `<MapCard at ring title onClose>` | What a mark says when it is open: a card beside the mark, with a pointer to it. `at` is the position, `ring` the radius of the ring around the mark. It closes on Escape, on a press elsewhere and when the map moves |

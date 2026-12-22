@@ -39,7 +39,7 @@ function AccuracyTable({ forecast, accuracy }: { forecast: ForecastAvailable; ac
               , <ScoredOn text={onePeriod} />
             </>
           ) : null}
-          . The method was chosen on the whole backtest, which includes that part, so expect slightly larger errors on
+          {forecast.size_group ? `, at ports with a ${forecast.size_group}` : null}. The method was chosen on the whole backtest, which includes that part, so expect slightly larger errors on
           new data. In the method columns, model is the forecasting model and any other name a baseline. MAE is the mean
           absolute error of the median, in ships. Skill is the share of AR(1)&apos;s error the method removes (0
           matches AR(1), below 0 is worse). Coverage is the share of outcomes inside the interval, against{' '}
@@ -123,21 +123,17 @@ const LEDE = 'Ships waiting on each of the 14 days after the data date.';
 
 function Accuracy({ forecast }: { forecast: ForecastAvailable }) {
   const accuracy = accuracyByHorizon(forecast);
+  const method = (
+    <p className="fine-print forecast-method">
+      Method by forecast day: {forecast.model}. Target: {forecast.target}. Forecasts start from the data date.
+    </p>
+  );
+  if (accuracy.length === 0) return method;
   return (
-    <>
-      {accuracy.length > 0 ? (
-        <DataTableDisclosure
-          summary={`Backtest accuracy of the served method${
-            forecast.size_group ? ` at ports with a ${forecast.size_group}` : ''
-          }, scored on its later part`}
-        >
-          <AccuracyTable forecast={forecast} accuracy={accuracy} />
-        </DataTableDisclosure>
-      ) : null}
-      <p className="fine-print">
-        Method by forecast day: {forecast.model}. Target: {forecast.target}. Forecasts start from the data date.
-      </p>
-    </>
+    <DataTableDisclosure summary="Backtest accuracy of the served method">
+      <AccuracyTable forecast={forecast} accuracy={accuracy} />
+      {method}
+    </DataTableDisclosure>
   );
 }
 

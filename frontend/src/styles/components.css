@@ -501,6 +501,17 @@ button {
   gap: 6px;
   font-size: var(--text-body);
 }
+@media (max-width: 767px) {
+  .arrow-link {
+    gap: 8px;
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  .arrow-link > .icon {
+    width: 16px;
+    height: 16px;
+  }
+}
 /* A square button that holds only an icon. Its name goes in .visually-hidden. */
 .icon-button {
   display: inline-flex;
@@ -576,6 +587,10 @@ button {
   }
   .segmented-option {
     flex: 1 1 auto;
+  }
+  /* Up to three stand in one row: all as wide. */
+  .segmented:not(:has(> :nth-child(4))) > .segmented-option {
+    flex-basis: 0;
   }
 }
 

@@ -57,11 +57,12 @@ function PortNames({ ports, first, taken }: PortNamesProps) {
     const { x: width, y: height } = map.getSize();
     const size = width < NARROW_MAP ? 12 : 13;
     const marks = ports.map((port) => {
-      const { reach, radius } = portMark(portMeta(port), port.waiting, width);
+      const meta = portMeta(port);
+      const { reach, radius } = portMark(meta, port.waiting, width);
       const { x, y } = map.latLngToContainerPoint([port.lat, port.lon]);
       const figure = formatCount(port.waiting);
       const text = textWidth(shortName(port, width), size) + (figure ? 5 + textWidth(figure, size) : 0);
-      return { slug: port.slug, x, y, reach, radius, width: text };
+      return { slug: port.slug, x, y, reach, radius, raised: meta.rank > 0, width: text };
     });
     const at = new Map(marks.map((mark) => [mark.slug, mark]));
     const bySlug = new Map(ports.map((port) => [port.slug, port]));

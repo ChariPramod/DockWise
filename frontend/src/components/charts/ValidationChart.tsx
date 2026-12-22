@@ -89,7 +89,7 @@ export function ValidationChart({ port, points, period = 'all', title, note, fra
   const scale = usePlotScale(box, from, to, counts.top);
   const ticks = useMemo(() => {
     const labelEvery = heldOut && !box.compact ? [6, 12, 24] : [12, 24];
-    return monthTicks(from, to, box.right - box.left, { labelEvery, minGap: 84 });
+    return monthTicks(from, to, box.right - box.left, { labelEvery, minGap: 84, minorEvery: 3 });
   }, [from, to, heldOut, box]);
   const pick = usePick(days);
   const heading = title ?? `${port}, our count against the official one`;

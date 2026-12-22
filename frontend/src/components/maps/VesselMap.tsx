@@ -10,7 +10,7 @@ import { ChartMap } from './BaseMap';
 import { useChart, usePortArea, type Point } from './chart';
 import { Graticule, PlaceNames, PortName, ScaleBar } from './ChartParts';
 import { EdgeScale } from './EdgeScale';
-import { isOnLand } from './land';
+import { metresInland } from './land';
 import { DockedCard, MapCard } from './MapCard';
 import { SMALL_MAP, useMapWidth } from './mapView';
 import { PLACES } from './places';
@@ -18,9 +18,12 @@ import { ShipLegend } from './ShipLegend';
 import { ShipMarks } from './ShipMarks';
 import { formatWaited, hasEstimates, shipMapLabel, shipTitle, whyNoEstimate } from './shipWords';
 import { countShips, hasPosition, RING_RADIUS, SHIP_STATES, shipState, type LocatedShip } from './vesselMarkers';
+import { ZoomButtons } from './ZoomButtons';
 
 /** A narrower map has no room for the card of a ship beside its mark, so the card stands under it. */
 const DOCK_BELOW = 600;
+/** About the length of a ship. A berth less far inside the land than this looks right on the map. */
+const CLEARLY_INLAND_M = 250;
 
 /** The state of one ship and, while it waits, how long it has and what its chance is. */
 function ShipFacts({ ship, estimates }: { ship: Vessel; estimates: boolean }) {
@@ -97,7 +100,10 @@ export function VesselMap({ vessels, port, portName, at, hour }: VesselMapProps)
   const home = useMemo((): Point | null => (lat === undefined || lon === undefined ? null : [lat, lon]), [lat, lon]);
   const area = usePortArea(port, home ? [home, ...ships] : ships);
   const land = chart.data?.land;
-  const onLand = useMemo(() => land !== undefined && located.some((v) => v.state === 'berth' && isOnLand([v.lat, v.lon], land)), [land, located]);
+  const onLand = useMemo(
+    () => land !== undefined && located.some((v) => v.state === 'berth' && metresInland([v.lat, v.lon], land) > CLEARLY_INLAND_M),
+    [land, located],
+  );
   const estimates = useMemo(() => hasEstimates(vessels ?? []), [vessels]);
   const close = useCallback(() => setOpen(null), []);
 
@@ -132,6 +138,7 @@ export function VesselMap({ vessels, port, portName, at, hour }: VesselMapProps)
               <ScaleBar marks={ships} />
               {card && open && !docked ? <MapCard {...card} at={[open.lat, open.lon]} ring={RING_RADIUS[small ? 'sm' : 'md']} /> : null}
             </ChartMap>
+            {small ? null : <ZoomButtons map={map} />}
           </div>
         ) : (
           <div className="ship-map-frame ship-map-loading">
@@ -140,7 +147,10 @@ export function VesselMap({ vessels, port, portName, at, hour }: VesselMapProps)
         )}
         {map ? <EdgeScale map={map} /> : null}
       </div>
-      <ShipLegend vessels={vessels} anchorage={!none && !chart.isError} hour={hour} />
+      <div className="ship-map-foot">
+        <ShipLegend vessels={vessels} anchorage={!none && !chart.isError} hour={hour} />
+        {small ? <ZoomButtons map={map} below /> : null}
+      </div>
       <p className="fine-print ship-map-note">{notes.filter(Boolean).join(' ')}</p>
       {card && docked ? <DockedCard {...card} /> : null}
     </div>

@@ -164,7 +164,7 @@ interface ChartMapProps {
   maxZoom?: number;
   /** Pixels to keep free around `bounds`. Default 24; 0 for an area that has its own margin. */
   padding?: number;
-  /** A picture: no zoom, no dragging, no stop for the keyboard. */
+  /** A picture: no zoom, no dragging, no stop for the keyboard. Any other map needs <ZoomButtons> beside it. */
   still?: boolean;
   /** Load and draw the land. `false` for a map that has its own until the reader moves it. */
   land?: boolean;
@@ -193,7 +193,7 @@ export function ChartMap({ bounds, port, maxZoom, padding = PADDING, still = fal
       zoomSnap={tiles ? 1 : 0}
       zoomAnimation={!wantsLessMotion()}
       scrollWheelZoom={false}
-      zoomControl={!still}
+      zoomControl={false}
       dragging={!still}
       doubleClickZoom={!still}
       touchZoom={!still}

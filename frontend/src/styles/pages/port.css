@@ -405,6 +405,10 @@
 
 /* ── queue history ──────────────────────────────────────────────────────────── */
 
+.forecast-method {
+  max-width: 620px;
+  margin: 12px 0 0;
+}
 .queue-figures {
   margin: 28px 0 0;
   grid-template-columns: minmax(0, 1fr);

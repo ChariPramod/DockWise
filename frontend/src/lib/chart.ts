@@ -167,13 +167,15 @@ interface MonthTickOptions {
   /** Months between two labels: the first that keeps them `minGap` px apart. */
   labelEvery?: readonly number[];
   minGap?: number;
+  /** Months between two ticks without a label. Default: 1 where there is room, else 3. */
+  minorEvery?: number;
 }
 
 /** Ticks for months and years: "Nov 2025", with short ticks for the months or quarters between. */
-export function monthTicks(startMs: number, endMs: number, width: number, { labelEvery = [1, 2, 4, 12, 24], minGap = 80 }: MonthTickOptions = {}): AxisTick[] {
+export function monthTicks(startMs: number, endMs: number, width: number, { labelEvery = [1, 2, 4, 12, 24], minGap = 80, minorEvery }: MonthTickOptions = {}): AxisTick[] {
   const pxPerMonth = (width / Math.max(1, (endMs - startMs) / DAY_MS)) * 30.44;
   const step = labelEvery.find((months) => months * pxPerMonth >= minGap) ?? (labelEvery[labelEvery.length - 1] as number);
-  const minor = pxPerMonth >= 20 ? 1 : 3;
+  const minor = minorEvery ?? (pxPerMonth >= 20 ? 1 : 3);
   return monthStarts(startMs, endMs).flatMap((t): AxisTick[] => {
     const month = monthNumber(t);
     if (month % step === 0) return [{ t, label: formatTick(t, 'month'), align: 'middle' }];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from './chart';
 import { formatMinutes, gridStep, multiples, scaleBar } from './graticule';
-import { isOnLand } from './land';
+import { isOnLand, metresInland } from './land';
 import { PLACES } from './places';
 import { nameSpot } from './portName';
 import { formatWaited, hasEstimates, shipTitle, whyNoEstimate } from './shipWords';
@@ -28,6 +28,12 @@ describe('the grid', () => {
     expect(scaleBar(29.4, zoom - 1, 888).miles).toBe(20);
     expect(scaleBar(29.4, zoom + 1, 888).miles).toBe(5);
   });
+
+  it('can take more of a narrow map', () => {
+    const zoom = Math.log2((390 / 0.72) * (360 / 256));
+    expect(scaleBar(29.4, zoom, 390).miles).toBe(5);
+    expect(scaleBar(29.4, zoom, 390, 1 / 3).miles).toBe(10);
+  });
 });
 
 describe('isOnLand', () => {
@@ -40,6 +46,16 @@ describe('isOnLand', () => {
     expect(isOnLand([5, 5], land)).toBe(false);
     expect(isOnLand([15, 15], land)).toBe(false);
     expect(isOnLand([2, 2], [])).toBe(false);
+  });
+
+  it('knows how far the water is, that of a lake too', () => {
+    const degree = 111_320;
+    expect(metresInland([15, 15], land)).toBe(0);
+    expect(metresInland([5, 5], land)).toBe(0);
+    expect(metresInland([2, 0.01], land)).toBeCloseTo(0.01 * degree * Math.cos((2 * Math.PI) / 180), 0);
+    expect(metresInland([3.99, 5], land)).toBeCloseTo(0.01 * degree, 0);
+    // The side from the last point of a ring to its first.
+    expect(metresInland([0.01, 5], land)).toBeCloseTo(0.01 * degree, 0);
   });
 });
 

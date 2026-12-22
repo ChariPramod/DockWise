@@ -13,6 +13,7 @@ const PATHS = {
   menu: 'M4 8.5h16M4 15.5h16',
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   info: 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 11v5.5M12 7.75v.01',
 } as const;

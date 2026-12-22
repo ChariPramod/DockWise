@@ -178,9 +178,9 @@ export function ForecastChart({ forecast, observed, title, level, control, busy 
 
   const ends = last
     ? [
-        { key: 'upper', name: quantileName(interval.upper), value: last.p90, className: 'plot-end-lean plot-end-light' },
-        { key: 'median', name: 'Median', value: last.p50, className: 'plot-end-lean' },
-        { key: 'lower', name: quantileName(interval.lower), value: last.p10, className: 'plot-end-lean plot-end-light' },
+        { key: 'upper', name: quantileName(interval.upper), value: last.p90, className: 'plot-end-waiting plot-end-light' },
+        { key: 'median', name: 'Median', value: last.p50, className: 'plot-end-waiting' },
+        { key: 'lower', name: quantileName(interval.lower), value: last.p10, className: 'plot-end-waiting plot-end-light' },
       ].filter((label): label is typeof label & { value: number } => !isMissing(label.value))
     : [];
   const endYs = spreadLabels(

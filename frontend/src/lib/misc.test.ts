@@ -125,6 +125,12 @@ describe('the axes', () => {
     const all = monthTicks(Date.UTC(2021, 6, 27), Date.UTC(2026, 8, 30), 812);
     expect(all.flatMap((tick) => tick.label ?? [])).toEqual(['Jan 2022', 'Jan 2023', 'Jan 2024', 'Jan 2025', 'Jan 2026']);
   });
+
+  it('can keep to quarters where there is room for months', () => {
+    const [from, to] = [Date.UTC(2024, 0, 1), Date.UTC(2024, 11, 31)];
+    expect(monthTicks(from, to, 812)).toHaveLength(12);
+    expect(monthTicks(from, to, 812, { labelEvery: [6], minorEvery: 3 }).map(({ t, label }) => label ?? new Date(t).getUTCMonth())).toEqual(['Jan 2024', 3, 'Jul 2024', 9]);
+  });
 });
 
 describe('labels at the line ends', () => {

@@ -78,6 +78,12 @@ describe('placeLabels', () => {
     expect(placeLabels([at('a', 200, 150)], { ...map, taken: [{ left: 0, top: 0, right: 400, bottom: 300 }] })).toEqual([]);
     expect(placeLabels([at('a', 100, 50), at('b', 100, 250)], { ...map, limit: 1 }).map((p) => p.slug)).toEqual(['a']);
   });
+  it('covers a small mark if it must, but never one with a raised status', () => {
+    const small = (slug: string, x: number, y: number, raised = false) => ({ ...at(slug, x, y, 3), raised });
+    const around = (raised: boolean) => [at('a', 200, 150), small('r', 230, 150, raised), small('l', 170, 150), small('u', 200, 128), small('d', 200, 172)];
+    expect(sides(around(false), { limit: 1 })).toEqual({ a: 'start' });
+    expect(sides(around(true), { limit: 1 })).toEqual({ a: 'end' });
+  });
   it('knows a long text from a short one', () => {
     expect(textWidth('Los Angeles-Long Beach', 13)).toBeGreaterThan(textWidth('Mobile', 13) * 3);
   });

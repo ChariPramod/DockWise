@@ -319,11 +319,12 @@
   overflow: hidden;
   border-top: 1px solid var(--line-card);
 }
-/* Two to a row. The lines between them are the gaps, and a last one alone fills its row. */
+/* Two to a row. The lines between them show through the gaps, and a last one alone fills its row. */
 .high-ports {
   display: flex;
   flex-wrap: wrap;
   gap: 1px;
+  background: var(--line-card) padding-box;
 }
 .high-port {
   flex: 1 1 480px;
@@ -333,7 +334,13 @@
   gap: 24px;
   min-width: 0;
   padding: 22px 46px 24px 28px;
-  box-shadow: 0 0 0 1px var(--line-card);
+  background: var(--surface);
+}
+/* The last label may reach into the padding of the cell. */
+@container (min-width: 44px) {
+  .high-port .percentile-word {
+    display: inline;
+  }
 }
 .high-port h3,
 .high-port-row h3 {
@@ -522,15 +529,6 @@
   background: transparent;
   color: var(--ink-2);
 }
-/* In open water: the upper left corner of the first view is Puget Sound. */
-.port-map-frame:not([data-region]) .leaflet-left {
-  top: auto;
-  /* and above the ports that are off the map */
-  bottom: max(14%, 108px);
-}
-.port-map-frame[data-alone] .leaflet-left .leaflet-control-zoom {
-  margin-left: 0;
-}
 
 .port-name {
   position: absolute;
@@ -582,7 +580,14 @@
   right: auto;
   left: 12px;
 }
+/* No frame to keep off, and the top of Maine is near. */
+.port-map-frame[data-alone] .zoom-buttons {
+  top: 0;
+  right: 0;
+}
+/* beside the zoom buttons */
 .port-map-frame [data-scale='top'] > .size-scale {
+  right: 56px;
   top: 12px;
   bottom: auto;
 }
@@ -660,10 +665,6 @@
     column-gap: 16px;
     margin-top: 16px;
   }
-  /* Two fingers, a double tap and the regions zoom a map this small. The buttons would hide the coast. */
-  .port-map-frame .leaflet-control-zoom {
-    display: none;
-  }
 }
 
 /* The card of an open port. */
@@ -713,7 +714,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px 24px;
-  margin-bottom: 28px;
+  margin-bottom: 20px;
   padding: 0 12px 0 var(--inset);
 }
 .port-table {
@@ -987,9 +988,6 @@
   align-content: start;
   gap: 40px;
 }
-.split-main.match-main {
-  padding-right: 0;
-}
 .match-chart,
 .match-wait {
   min-height: 440px;
@@ -1024,11 +1022,6 @@
 .match-limit {
   max-width: 620px;
   margin: 0;
-}
-@media (max-width: 1023px) {
-  .split-main.match-main {
-    padding-right: var(--inset);
-  }
 }
 @media (max-width: 767px) {
   .match-main {
@@ -1070,11 +1063,13 @@
   padding: 0;
   overflow: hidden;
   list-style: none;
+  /* The lines between the four show through the gaps. */
+  background: linear-gradient(var(--line-card), var(--line-card)) var(--surface);
 }
 .further > li {
   position: relative;
   min-height: 345px;
-  box-shadow: 0 0 0 1px var(--line-card);
+  background: var(--surface);
 }
 .further-picture {
   display: flex;

@@ -17,17 +17,19 @@ export default function NotFoundPage() {
         }
       />
       <Band>
-        <ul className="link-list inset">
-          <li>
-            <Link to="/">Overview of all monitored ports</Link>
-          </li>
-          <li>
-            <Link to="/compare">Compare ports</Link>
-          </li>
-          <li>
-            <Link to="/methods">How the figures are made</Link>
-          </li>
-        </ul>
+        <div className="inset">
+          <ul className="link-list">
+            <li>
+              <Link to="/">Overview of all monitored ports</Link>
+            </li>
+            <li>
+              <Link to="/compare">Compare ports</Link>
+            </li>
+            <li>
+              <Link to="/methods">How the figures are made</Link>
+            </li>
+          </ul>
+        </div>
       </Band>
     </>
   );

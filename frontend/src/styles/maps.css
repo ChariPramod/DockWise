@@ -11,19 +11,70 @@
 .leaflet-container a {
   color: var(--accent);
 }
-/* Leaflet draws its own parts black on white; these follow the theme. */
-.leaflet-bar a,
-.leaflet-bar a:hover,
 .leaflet-container .leaflet-control-attribution {
   background: var(--surface-lift);
   color: var(--ink);
-}
-.leaflet-bar a,
-.leaflet-bar a:hover {
-  border-bottom-color: var(--line);
-}
-.leaflet-container .leaflet-control-attribution {
   font-size: var(--text-2xs);
+}
+.zoom-buttons {
+  display: flex;
+  flex: none;
+}
+.zoom-buttons.is-on-map {
+  position: absolute;
+  z-index: 800; /* over the marks, under an open card */
+  top: 10px;
+  right: 10px;
+  flex-direction: column;
+}
+.zoom-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface-lift);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--hover);
+}
+.zoom-button:hover {
+  background: color-mix(in srgb, var(--surface-lift), var(--ink) 8%);
+}
+.zoom-button:focus-visible {
+  z-index: 1;
+}
+.zoom-button[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--ink-2) 55%, transparent);
+  background: var(--surface-lift);
+  cursor: default;
+}
+/* The two share the line between them. */
+.is-on-map > .zoom-button:first-child {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.is-on-map > .zoom-button:last-child {
+  margin-top: -1px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.zoom-buttons:not(.is-on-map) > .zoom-button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.zoom-buttons:not(.is-on-map) > .zoom-button:last-child {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .zoom-button {
+    width: 44px;
+    height: 44px;
+  }
 }
 .map-marker {
   background: transparent;
@@ -295,9 +346,15 @@
   font-family: var(--mono);
   font-size: var(--text-2xs);
 }
+.ship-map-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+}
 .ship-legend {
   gap: 6px 20px;
-  margin-top: 12px;
 }
 .ship-legend-time {
   color: var(--ink-2);
@@ -318,44 +375,16 @@
   .edge-scale {
     display: block;
   }
-  .ship-legend {
+  .ship-map-foot {
     margin-top: 14px;
   }
-  .ship-legend,
+  .ship-map-foot,
   .ship-map-note {
     margin-left: 60px;
   }
-  .ship-map-frame .leaflet-top.leaflet-left {
-    right: 0;
-    left: auto;
-  }
-  .ship-map-frame .leaflet-control-zoom {
-    margin-right: 10px;
-  }
 }
-/* On a small map the names and the scale need the top, so the buttons stand at the bottom. */
 @container ship-map (max-width: 559px) {
   .ship-map-frame .map-name {
     font-size: var(--text-2xs);
-  }
-  .ship-map-frame .leaflet-top.leaflet-left {
-    top: auto;
-    bottom: 0;
-  }
-  .ship-map-frame .leaflet-control-zoom {
-    margin: 0 0 24px 8px;
-  }
-}
-/* There the credit for the map takes two lines. */
-@container ship-map (max-width: 319px) {
-  .ship-map-frame .leaflet-control-zoom {
-    margin-bottom: 40px;
-  }
-}
-@media (pointer: coarse), (max-width: 767px) {
-  .ship-map-frame .leaflet-bar a {
-    width: 44px;
-    height: 44px;
-    line-height: 44px;
   }
 }

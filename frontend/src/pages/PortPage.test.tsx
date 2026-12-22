@@ -320,8 +320,8 @@ describe('ForecastPanel', () => {
     const panel = await screen.findByRole('region', { name: 'Forecast' });
     const table = await within(panel).findByRole('table', { name: /Scored on the later part of the backtest/ });
 
-    expect(panel).toHaveTextContent('Backtest accuracy of the served method at ports with a normal queue under 3 ships, scored on its later part');
-    expect(table).toHaveTextContent('Scored on the later part of the backtest, Mar 31, 2026 to Sep 29, 2026. The method was chosen on the whole backtest, which includes that part');
+    expect(panel).toHaveTextContent('Backtest accuracy of the served method');
+    expect(table).toHaveTextContent('Scored on the later part of the backtest, Mar 31, 2026 to Sep 29, 2026, at ports with a normal queue under 3 ships. The method was chosen on the whole backtest, which includes that part');
     expect(table).toHaveTextContent('model is the forecasting model and any other name a baseline');
     expect(table).toHaveTextContent('against 90% intended');
     const rows = within(table)

@@ -42,13 +42,14 @@ export function Graticule() {
 /**
  * The scale in nautical miles, in two halves. At the lower right, above the credit for the
  * map; on a small map at the upper right. On the left side instead where it would lie on one
- * of the `marks` and nothing is in its way there.
+ * of the `marks` and nothing is in its way there. `part`: how much of the width it may take,
+ * a quarter if not given.
  */
-export function ScaleBar({ marks = [] }: { marks?: readonly Point[] }) {
+export function ScaleBar({ marks = [], part }: { marks?: readonly Point[]; part?: number }) {
   const map = useMap();
   useMapView(map);
   const { x: width, y: height } = map.getSize();
-  const { miles, px } = scaleBar(map.getCenter().lat, map.getZoom(), width);
+  const { miles, px } = scaleBar(map.getCenter().lat, map.getZoom(), width, part);
   if (width === 0) return null;
   const small = width < SMALL_MAP;
   const margin = small ? 16 : 44;

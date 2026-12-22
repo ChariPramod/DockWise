@@ -16,6 +16,7 @@ import type { Box } from './portLabels';
 import { NARROW_MAP, portMark, ringRadius } from './portMarkers';
 import { PortMarks, UsLand } from './PortMarks';
 import { hasLocation, missingNormal, portMeta, type LocatedPort } from './portWords';
+import { ZoomButtons } from './ZoomButtons';
 
 /**
  * The lower 48 states, from 24.5 to 49.4 north and 124.8 to 66.9 west, and further south: that
@@ -109,6 +110,7 @@ function PortFacts({ port, docked }: { port: LocatedPort; docked: boolean }) {
 /** Room for the size scale in a corner of the map, and for the ports off the map, in px. */
 const SCALE_ROOM = { width: 104, height: 100 };
 const NOTE_ROOM = { width: 150, height: 96 };
+const ZOOM_ROOM = { width: 48, height: 80 };
 
 type Corner = 'right' | 'left' | 'top';
 
@@ -134,8 +136,11 @@ function noteBoxes(map: LeafletMap, corner: Corner, noted: boolean): Box[] {
   const { width: across, height: down } = SCALE_ROOM;
   const left = corner === 'left' ? 0 : width - across;
   const top = corner === 'top' ? 0 : height - down;
-  const scale = { left, right: left + across, top, bottom: top + down };
-  return noted ? [scale, { left: 0, right: NOTE_ROOM.width, top: height - NOTE_ROOM.height, bottom: height }] : [scale];
+  const boxes = [
+    { left, right: left + across, top, bottom: top + down },
+    { left: width - ZOOM_ROOM.width, right: width, top: 0, bottom: ZOOM_ROOM.height },
+  ];
+  return noted ? [...boxes, { left: 0, right: NOTE_ROOM.width, top: height - NOTE_ROOM.height, bottom: height }] : boxes;
 }
 
 /** What Tab can reach in the open card. */
@@ -296,6 +301,8 @@ export function PortMap({ ports, region = null, refit = 0, tableId }: PortMapPro
             ) : null}
           </ChartMap>
         </div>
+        {/* Two fingers, a double tap and the regions zoom a map that is too small for them. */}
+        {map === null || narrow ? null : <ZoomButtons map={map} />}
         {narrow ? null : notes}
       </div>
       <StatusCounts ports={ports} small={narrow} />
