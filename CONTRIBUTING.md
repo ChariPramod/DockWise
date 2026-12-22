@@ -64,6 +64,16 @@ Then change the code, run the model again, and `models compare` lists every
 number that moved. Read the card's `gate` too: a model is served only when it
 beats the best simple rule.
 
+To see your models in the app, publish a snapshot of them:
+
+```bash
+uv run dockwise serve publish --as-of 2026-09-30
+uv run dockwise serve api
+```
+
+This snapshot has no list of ships, because the data pack holds no ship
+positions. `uv run dockwise demo --force` goes back to the demo.
+
 ## Make a change
 
 1. **Find an issue.** [Good first issues](https://github.com/ChariPramod/DockWise/labels/good%20first%20issue)
