@@ -1,5 +1,805 @@
-/* Overview only. */
+/* Overview only: the hero, the status panel, the national map, the port table and the two last bands. */
 
+.overview-body {
+  padding-bottom: var(--section);
+}
+.overview-body > .refresh-bar {
+  position: relative;
+  top: calc(-1 * var(--seam));
+  margin-bottom: 1rem;
+}
+@media (max-width: 767px) {
+  .overview-body > .refresh-bar {
+    margin-inline: calc(var(--margin-panel) - var(--gutter));
+  }
+}
+.overview-body > .state {
+  margin: 1.5rem var(--inset) 0;
+}
+
+/* ── the hero ───────────────────────────────────────────────────────────────── */
+
+/* One column: the text, then the map from edge to edge. The status panel covers the last --seam. */
+.hero {
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr) var(--gutter);
+  padding: 0 0 6rem;
+}
+.hero-text {
+  position: relative;
+  grid-column: 2;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  max-width: 640px;
+  padding: 36px var(--inset) 32px;
+}
+.hero-text > * {
+  margin: 0;
+}
+.hero h1 {
+  font-size: var(--text-hero);
+  font-weight: var(--weight-display);
+  line-height: 1.0476;
+  letter-spacing: -0.03em;
+}
+.hero-lead {
+  font-size: var(--text-hero-lead);
+  line-height: 1.414;
+  letter-spacing: var(--tracking-lead);
+}
+.hero-lead > span {
+  color: var(--ink-soft);
+}
+.hero-actions {
+  display: flex;
+  gap: 8px;
+}
+.dispatch {
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.dispatch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 6px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-dispatch);
+  text-transform: uppercase;
+}
+.dispatch-label::after {
+  content: '';
+  width: 1px;
+  height: 12px;
+  background: var(--line-control);
+}
+.hero-unknown {
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  line-height: 1.0625rem;
+}
+
+.hero-figure {
+  position: relative;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.hero-map {
+  position: relative;
+  /* over the rail */
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 390 / 356;
+  max-height: clamp(356px, 45vw, 480px);
+  border-block: 1px solid var(--ink-2);
+  background: var(--water);
+}
+.hero-map.is-empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding-inline: var(--margin-phone);
+}
+.hero-chart {
+  height: 100%;
+  isolation: isolate;
+}
+/*
+ * The part of the map that is the same in every window, whose middle is that of the map. The
+ * count stands in it, so it is always on the same open water.
+ */
+.hero-stage {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  aspect-ratio: 390 / 354;
+  max-width: 100%;
+  transform: translateX(-50%);
+  container-type: inline-size;
+  pointer-events: none;
+}
+.hero-count {
+  position: absolute;
+  /* above the credit for the map */
+  bottom: 24px;
+  left: 24px;
+  display: grid;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+.hero-count-figure {
+  margin: 0 0 1px -2px;
+  color: var(--waiting-text);
+  font-size: min(var(--text-count), 23.6cqw);
+  font-style: italic;
+  font-weight: var(--weight-display);
+  line-height: 0.913;
+  letter-spacing: var(--tracking-count);
+}
+.hero-key {
+  gap: 6px 18px;
+  padding: 14px var(--margin-phone) 0;
+}
+/* The scale stands lower right here, where this part of the chart is open water. */
+@media (min-width: 390px) {
+  .hero .scale-bar-small {
+    top: auto;
+    bottom: 26px;
+  }
+}
+@media (max-width: 767px) {
+  .hero > .depth-drawing,
+  .dispatch-more {
+    display: none;
+  }
+  .hero-actions > .button {
+    flex: 1 1 0;
+    min-height: 46px;
+  }
+}
+@media (max-width: 389px) {
+  .hero-actions > .button {
+    padding-inline: 8px;
+  }
+  .hero-key {
+    padding-inline: var(--gutter);
+  }
+}
+@media (min-width: 768px) {
+  .hero-text {
+    gap: 20px;
+    padding-block: 76px 48px;
+  }
+  .hero h1 {
+    line-height: 1;
+    letter-spacing: -0.025em;
+  }
+  .hero-actions {
+    margin-top: 4px;
+  }
+  .hero-key {
+    padding-inline: calc(var(--gutter) + var(--inset));
+  }
+}
+/* The header has the data date from here on. */
+@media (min-width: 960px) {
+  .hero-unknown {
+    display: none;
+  }
+}
+/* As BESIDE in overview/Hero.tsx: the text, and the map from its end to the edge of the window. */
+@media (min-width: 1200px) {
+  .hero:not(.hero-plain) {
+    grid-template-columns: var(--gutter) calc(47.22% - var(--gutter)) minmax(0, 1fr);
+  }
+  .hero:not(.hero-plain) > .hero-text {
+    padding-top: 172px;
+  }
+  .hero-figure {
+    grid-column: 3;
+  }
+  .hero-map {
+    aspect-ratio: 760 / 650;
+    max-height: 650px;
+    border-left: 1px solid var(--ink-2);
+  }
+  .hero-stage {
+    aspect-ratio: 760 / 648;
+  }
+  .hero-count {
+    bottom: 18px;
+    left: 36.3%;
+  }
+  .hero-count-figure {
+    margin: 0 0 2px -6px;
+    font-size: min(var(--text-count), 15.8cqw);
+    line-height: 0.867;
+  }
+  .hero-key {
+    gap: 6px 22px;
+    padding: 12px var(--gutter) 0 0;
+  }
+}
+.hero-map.is-empty {
+  border-color: var(--line-control);
+}
+@media (max-width: 1199px) {
+  .hero-map.is-empty {
+    border-color: var(--ink-2);
+  }
+}
+.hero-plain {
+  padding-bottom: 0;
+}
+.hero-plain > .hero-text {
+  padding-bottom: calc(var(--seam) + 40px);
+}
+@media (min-width: 768px) {
+  .hero-plain > .hero-text {
+    padding-bottom: calc(var(--seam) + 3.5rem);
+  }
+}
+
+/* ── the status panel ───────────────────────────────────────────────────────── */
+
+.status-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 26px 28px 0;
+}
+.status-summary-body {
+  padding: 18px 28px 30px;
+}
+.status-summary-wait {
+  display: grid;
+  align-items: center;
+  min-height: 259px;
+}
+.status-summary-wait > .state {
+  margin: 0;
+}
+.status-counts,
+.status-counts > ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 36px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.status-counts {
+  justify-content: space-between;
+}
+.status-counts li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.status-counts p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.status-count {
+  font-size: var(--figure-row);
+  font-weight: var(--weight-display);
+  line-height: 1.14;
+  letter-spacing: var(--tracking-display);
+}
+.status-strip {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin-top: 14px;
+}
+.status-strip > span {
+  flex: 1 1 0;
+  min-width: 2px;
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+.status-none-high {
+  margin: 14px 0 0;
+  color: var(--ink-2);
+}
+.high-ports,
+.high-port-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--line-card);
+}
+/* Two to a row. The lines between them are the gaps, and a last one alone fills its row. */
+.high-ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+}
+.high-port {
+  flex: 1 1 480px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+  padding: 22px 46px 24px 28px;
+  box-shadow: 0 0 0 1px var(--line-card);
+}
+.high-port h3,
+.high-port-row h3 {
+  margin: 0 0 6px;
+  font-weight: 500;
+}
+.high-port .status-badge,
+.high-port-row .status-badge {
+  white-space: normal;
+}
+.high-ports-all {
+  margin: 0;
+  padding: 16px 28px;
+  border-top: 1px solid var(--line-card);
+}
+.high-port-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 0 14px 0 16px;
+}
+.high-port-row + .high-port-row {
+  border-top: 1px solid var(--line-card);
+}
+.high-port-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.high-port-row h3 {
+  margin-bottom: 4px;
+  font-size: 1rem;
+  line-height: 1.375rem;
+  letter-spacing: 0;
+}
+.high-port-row .stretched-link,
+.high-port-row > .icon {
+  color: var(--accent);
+}
+.high-port-row p,
+.port-row-head p {
+  flex: none;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  text-align: right;
+}
+.high-port-row p > .num,
+.port-row-head p > .num {
+  display: block;
+  font-size: var(--figure-sm);
+  line-height: 1.75rem;
+  letter-spacing: var(--tracking-display);
+}
+@media (max-width: 767px) {
+  .status-summary-head {
+    padding: 20px 16px 0;
+  }
+  .status-summary-head h2 {
+    font-size: 1.25rem;
+    line-height: 1.625rem;
+  }
+  .status-summary-body {
+    padding: 14px 16px 22px;
+  }
+  .status-summary-wait {
+    min-height: 287px;
+  }
+  .status-counts > ul {
+    column-gap: 20px;
+    font-size: var(--text-ui);
+    line-height: 1.25rem;
+  }
+  .status-counts .status-icon > svg {
+    width: 10px;
+    height: 10px;
+  }
+  .status-count {
+    font-size: var(--figure-sm);
+    font-weight: 400;
+    line-height: 1.75rem;
+  }
+  .status-strip {
+    height: 10px;
+    margin-top: 12px;
+  }
+}
+
+/* ── the national map ───────────────────────────────────────────────────────── */
+
+.map-section {
+  container-type: inline-size;
+  margin-top: 2rem;
+  padding-inline: var(--inset);
+  scroll-margin-top: 2rem;
+}
+.map-section:focus,
+.port-list:focus {
+  outline: none;
+}
+.map-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 2rem;
+}
+.map-section-head > .section-heading {
+  flex: 0 1 640px;
+}
+.map-section-head .lede {
+  max-width: 34rem;
+}
+.map-section-head > .field {
+  gap: 8px;
+}
+/* The country at this width, and open water below it for the notes. */
+.port-map-frame,
+.map-wait {
+  position: relative;
+  height: min(58.1cqw + 17px, 860px);
+}
+.map-wait {
+  border: 1px solid var(--line);
+}
+.map-wait > .loading {
+  min-height: 0;
+  padding-top: min(24cqw, 120px);
+}
+.port-map {
+  position: relative;
+}
+/* The way past the map, for the keyboard. */
+.skip-map {
+  position: absolute;
+  z-index: 1000;
+  top: 8px;
+  left: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-lift);
+  font-size: var(--text-sm);
+}
+.skip-map:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.port-map-area {
+  height: 100%;
+}
+
+/* Closer than the first view the land runs off the edge: then the map has water and a frame. */
+.port-map-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 600;
+  border: 1px solid var(--ink-2);
+  pointer-events: none;
+}
+.port-map-frame .chart-map.leaflet-container {
+  background: var(--water);
+  transition: background-color var(--hover);
+}
+.port-map-frame[data-alone] .chart-map.leaflet-container {
+  background: transparent;
+}
+.port-map-frame::after,
+.port-map-frame :is(.leaflet-land-pane, .leaflet-coast-pane) {
+  transition: opacity var(--hover);
+}
+.port-map-frame[data-alone]::after,
+.port-map-frame[data-alone] :is(.leaflet-land-pane, .leaflet-coast-pane) {
+  opacity: 0;
+}
+.port-map-frame[data-alone] .leaflet-control-attribution {
+  padding-right: 0;
+  background: transparent;
+  color: var(--ink-2);
+}
+/* In open water: the upper left corner of the first view is Puget Sound. */
+.port-map-frame:not([data-region]) .leaflet-left {
+  top: auto;
+  /* and above the ports that are off the map */
+  bottom: max(14%, 108px);
+}
+.port-map-frame[data-alone] .leaflet-left .leaflet-control-zoom {
+  margin-left: 0;
+}
+
+.port-name {
+  position: absolute;
+  color: var(--ink);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: 1rem;
+  white-space: nowrap;
+  transition: opacity var(--hover);
+  --under: var(--land);
+  text-shadow: 0 0 2px var(--under), 0 0 2px var(--under), 0 0 3px var(--under), 0 0 3px var(--under);
+}
+.port-name.is-on-water {
+  --under: var(--water);
+}
+.port-map-frame[data-alone] .port-name.is-on-water {
+  --under: var(--page);
+}
+.port-name > i {
+  margin-left: 1px;
+  color: var(--waiting-text);
+}
+/* The marks move on their own during a zoom, and the names find new places after it. */
+.leaflet-zoom-anim .port-name {
+  opacity: 0;
+}
+
+.port-map-notes > .off-map,
+.port-map-notes > .size-scale {
+  position: absolute;
+  z-index: 500;
+  bottom: 1.4%;
+  pointer-events: none;
+}
+.port-map-notes > .off-map {
+  left: 0;
+}
+.port-map-notes > .size-scale {
+  right: 0;
+  bottom: calc(1.4% + 14px);
+}
+.port-map-frame:not([data-alone]) .off-map {
+  left: 12px;
+}
+.port-map-frame:not([data-alone]) .size-scale {
+  right: 12px;
+}
+.port-map-frame [data-scale='left'] > .size-scale {
+  right: auto;
+  left: 12px;
+}
+.port-map-frame [data-scale='top'] > .size-scale {
+  top: 12px;
+  bottom: auto;
+}
+.off-map {
+  font-size: var(--text-ui);
+  line-height: 1.375rem;
+}
+.off-map > p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.off-map > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.off-map li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.off-map-name,
+.off-map .num {
+  font-weight: 500;
+}
+.size-scale {
+  margin: 0;
+}
+.size-scale > figcaption {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+.size-scale > svg {
+  display: block;
+  overflow: visible;
+}
+.size-scale :is(circle, path) {
+  fill: none;
+  stroke: var(--ink-2);
+}
+.size-scale text {
+  fill: var(--ink);
+  font-size: var(--text-xs);
+  font-style: italic;
+}
+.port-map-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* Narrow map: the notes stand under it. */
+.port-map > .port-map-notes {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+}
+.port-map > .port-map-notes > :is(.off-map, .size-scale) {
+  position: static;
+}
+.port-map > .port-map-notes > .size-scale {
+  margin-left: auto;
+}
+@container (max-width: 559px) {
+  .port-name {
+    font-size: var(--text-xs);
+  }
+  .port-map-key {
+    column-gap: 16px;
+    margin-top: 16px;
+  }
+  /* Two fingers, a double tap and the regions zoom a map this small. The buttons would hide the coast. */
+  .port-map-frame .leaflet-control-zoom {
+    display: none;
+  }
+}
+
+/* The card of an open port. */
+.map-card > .port-card-count {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+}
+.port-card-count > span:first-child {
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.port-card-count > .num {
+  font-size: var(--figure-md);
+  font-weight: var(--weight-display);
+  line-height: 1.02;
+  letter-spacing: var(--tracking-display);
+}
+.map-card-title > a {
+  color: var(--accent);
+  text-decoration: underline 1px var(--accent-underline);
+  text-underline-offset: 0.22em;
+}
+.map-card:not(.map-card-docked) > .port-card-link {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.map-card-docked > .port-card-link {
+  margin-top: 12px;
+}
+.map-card-docked .button {
+  width: 100%;
+  min-height: 46px;
+}
+
+/* ── the port table ─────────────────────────────────────────────────────────── */
+
+.port-list {
+  margin-top: 4.75rem;
+  scroll-margin-top: 1.5rem;
+}
+.port-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-bottom: 28px;
+  padding: 0 12px 0 var(--inset);
+}
+.port-table {
+  table-layout: fixed;
+}
+.port-table :is(th, td) {
+  height: 44px;
+  padding-block: 0;
+  vertical-align: middle;
+}
+.port-table thead th {
+  height: 40px;
+}
+.port-table :is(th, td):first-child {
+  padding-left: 12px;
+}
+.port-table :is(th, td):last-child {
+  padding-right: 12px;
+}
+.port-table th:nth-child(2) {
+  width: 130px;
+}
+.port-table th:nth-child(3) {
+  width: 125px;
+}
+.port-table th:nth-child(4) {
+  width: 212px;
+}
+.port-table th:nth-child(5) {
+  width: 112px;
+}
+.port-table th:nth-child(6) {
+  width: 128px;
+}
+.port-table th:nth-child(7) {
+  width: 141px;
+}
+.port-table th:nth-child(8) {
+  width: 124px;
+}
+/* The link of a row fills it. Safari needs the transform to measure from a row. */
+.port-table tbody tr {
+  position: relative;
+  transform: translate(0);
+}
+.port-table tbody th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.port-table tbody th > a {
+  text-decoration-color: transparent;
+}
+.port-locode {
+  margin-left: 10px;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
+.port-table-region {
+  color: var(--ink-2);
+}
+.port-table-waiting {
+  font-weight: 500;
+}
+.port-table .port-table-bar,
+.port-table .port-table-status {
+  padding-left: 21px;
+}
+.port-table-bar {
+  position: relative;
+}
+.port-table thead .port-table-bar {
+  line-height: 28px;
+}
+.port-table-bar > .percentile-inline {
+  width: 180px;
+}
+/* Over the line of the 90th percentile, which stands at three quarters of every bar. */
+.port-table-90th {
+  position: absolute;
+  left: 156px;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
 .sort-button {
   display: inline-flex;
   align-items: center;
@@ -8,24 +808,403 @@
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
   color: inherit;
-  cursor: pointer;
+  font: inherit;
   text-align: inherit;
+  cursor: pointer;
 }
-.sort-button:hover {
+.sort-button:hover,
+.port-table th[aria-sort]:not([aria-sort='none']) {
   color: var(--ink);
 }
-.sort-indicator {
-  font-size: 0.75rem;
-  min-width: 1em;
+.port-table th[aria-sort]:not([aria-sort='none']) {
+  font-weight: 500;
 }
-th[aria-sort='ascending'],
-th[aria-sort='descending'] {
-  color: var(--ink) !important;
+/* Room for the arrow only where it is: on the active column, and under the pointer or the focus. */
+.sort-button > .icon {
+  opacity: 0;
 }
-@media (any-pointer: coarse), (max-width: 767px) {
-  .sort-button {
-    min-height: 44px;
+.num-cell > .sort-button {
+  flex-direction: row;
+}
+.port-table th[aria-sort]:not([aria-sort='none']) .icon,
+.sort-button:is(:hover, :focus-visible) > .icon {
+  opacity: 1;
+}
+.port-table .num-cell > .sort-button {
+  margin-right: -17px;
+}
+.port-table th.num-cell[aria-sort]:not([aria-sort='none']) > .sort-button {
+  margin-right: 0;
+}
+.port-list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-top: 28px;
+  padding: 0 12px;
+}
+.port-list-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.port-list-more > p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.port-list-note {
+  flex: 0 1 620px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+
+/* Under 1156px: rows with their parts under each other. */
+.port-sort {
+  margin-bottom: 8px;
+  padding-inline: var(--inset);
+}
+.port-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(342px, 100%), 1fr));
+  gap: 0 24px;
+  margin: 0;
+  padding: 0 var(--inset);
+  list-style: none;
+}
+.port-row {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.port-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+  pointer-events: none;
+}
+.port-row:hover::before {
+  background: var(--wash-row);
+}
+.port-row > .percentile-inline {
+  width: 100%;
+}
+.port-row-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.port-row-head > div {
+  min-width: 0;
+}
+.port-row h3 {
+  margin: 0 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+}
+.port-row .port-locode {
+  margin-left: 8px;
+  font-weight: 400;
+}
+.port-row dl {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.port-row dt {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+.port-row dd {
+  margin: 1px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.port-row-why {
+  display: block;
+  max-width: 7.5rem;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+@media (max-width: 767px) {
+  .map-section {
+    margin-top: 0.75rem;
+  }
+  .map-section-head {
+    display: grid;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  .port-list {
+    margin-top: 4rem;
+  }
+  .port-list-head {
+    display: grid;
+    margin-bottom: 20px;
+  }
+  .port-list-foot {
+    margin-top: 20px;
+    padding: 0;
+  }
+  .port-list-more,
+  .port-list-more > .button {
+    width: 100%;
+  }
+  .port-list-more > .button {
+    min-height: 46px;
+  }
+  .overview-body {
+    padding-bottom: 3.5rem;
+  }
+}
+@media (min-width: 768px) and (max-width: 1155px) {
+  .port-list-head,
+  .port-list-foot {
+    padding-inline: var(--inset);
+  }
+}
+
+/* ── does it match the official count? ──────────────────────────────────────── */
+
+.match-side > .arrow-link {
+  margin-top: 1.5rem;
+}
+.match-main {
+  display: grid;
+  align-content: start;
+  gap: 40px;
+}
+.split-main.match-main {
+  padding-right: 0;
+}
+.match-chart,
+.match-wait {
+  min-height: 440px;
+}
+.match-chart > .loading {
+  min-height: 440px;
+}
+.match-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.match-results > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.match-figure {
+  font-size: var(--figure-lg);
+  font-weight: var(--weight-display);
+  line-height: 1.02;
+  letter-spacing: var(--tracking-display);
+}
+.match-note {
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+.match-limit {
+  max-width: 620px;
+  margin: 0;
+}
+@media (max-width: 1023px) {
+  .split-main.match-main {
+    padding-right: var(--inset);
+  }
+}
+@media (max-width: 767px) {
+  .match-main {
+    gap: 28px;
+  }
+  .match-results {
+    display: block;
+    border-top: 1px solid var(--line);
+  }
+  .match-results > li {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 2px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .match-figure {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    font-size: var(--figure-row);
+    line-height: 2.5rem;
+  }
+  .match-label {
+    grid-column: 2;
+    font-weight: 500;
+  }
+  .match-note {
+    grid-column: 2;
+  }
+}
+
+/* ── go further than one day ────────────────────────────────────────────────── */
+
+.further {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin-block: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.further > li {
+  position: relative;
+  min-height: 345px;
+  box-shadow: 0 0 0 1px var(--line-card);
+}
+.further-picture {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 192px;
+  padding: 14px 22px 0;
+  overflow: hidden;
+}
+.further-words {
+  padding: 24px 22px;
+}
+.further-words > h3 {
+  margin: 0 0 10px;
+  font-size: var(--figure-sm);
+  font-weight: 400;
+  line-height: 1.18;
+  letter-spacing: var(--tracking-display);
+  transition: color var(--hover);
+}
+.further > li:hover h3 {
+  color: var(--accent);
+}
+.further-words .stretched-link:hover {
+  text-decoration-color: transparent;
+}
+.further-words > p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.further-bars {
+  display: grid;
+  gap: 10px;
+}
+.further-bars > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+.further-bars i {
+  color: var(--waiting-text);
+  font-weight: 500;
+}
+.further-bar {
+  grid-column: 1 / -1;
+  height: 16px;
+  background: linear-gradient(90deg, var(--waiting) var(--part), var(--wash-bar) 0);
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+.further-talk {
+  display: grid;
+  gap: 10px;
+  font-size: var(--text-xs);
+  line-height: 1.0625rem;
+}
+.further-talk p {
+  max-width: 253px;
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: var(--radius);
+}
+.further-talk > p {
+  justify-self: end;
+  background: var(--wash-question);
+}
+.further-talk > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.further-talk > div > p {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-card);
+}
+.further-talk b {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 5px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.further-figures {
+  display: flex;
+  gap: 44px;
+}
+.further-figures > p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.further-figures > p > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: var(--figure-md);
+  font-weight: var(--weight-display);
+  line-height: 1;
+  letter-spacing: var(--tracking-display);
+}
+@media (max-width: 767px) {
+  .further {
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: 0;
+  }
+  .further > li {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 0;
+    padding: 16px 14px 18px 16px;
+  }
+  .further > li > .icon {
+    color: var(--accent);
+  }
+  .further-words {
+    flex: 1;
+    padding: 0;
+  }
+  .further-words > h3 {
+    margin-bottom: 3px;
+    color: var(--accent);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.5rem;
+    letter-spacing: 0;
   }
 }
