@@ -1,22 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { CompareResponse, CompareRow, PortSummary } from '../api/types';
 import { aberdeen, charleston, compareResponse, freshness, meta, portsResponse, queueResponse, savannah } from '../test/fixtures';
-import { jsonResponse, mockApi } from '../test/http';
+import { jsonResponse, mockApi, type Routes } from '../test/http';
 import { renderPage } from '../test/render';
-import ComparePage, { MAX_PORTS, pairRows, parseSelection } from './ComparePage';
-
-// jsdom cannot measure; give charts a fixed size.
-vi.mock('recharts', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('recharts')>();
-  return {
-    ...mod,
-    ResponsiveContainer: ({ children }: { children: ReactNode }) =>
-      isValidElement(children) ? cloneElement(children as ReactElement<{ width?: number; height?: number }>, { width: 800, height: 300 }) : null,
-  };
-});
+import { MAX_PORTS, pairRows, parseSelection } from './compare/selection';
+import ComparePage from './ComparePage';
 
 describe('parseSelection', () => {
   it('trims, drops empties and duplicates, and keeps at most four ports', () => {
@@ -75,7 +65,7 @@ function comparison(queries: string[]): CompareResponse {
 }
 
 /** The API for the Compare page; `hold()` makes the next comparisons wait until `release()`. */
-function compareApi() {
+function compareApi(more: Routes = {}) {
   let gate: Promise<void> | null = null;
   let open: () => void = () => {};
   const queues = Object.fromEntries(
@@ -89,6 +79,7 @@ function compareApi() {
       if (gate) await gate;
       return jsonResponse(comparison((url.searchParams.get('ports') ?? '').split(',')));
     },
+    ...more,
   });
   return {
     hold: () => {
@@ -105,70 +96,171 @@ function compareApi() {
 
 const figures = () => screen.getByRole('table', { name: /Figures for/ });
 const columnHeads = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((th) => th.textContent);
-const chips = () => within(screen.getByRole('list', { name: /Selected ports/ })).getAllByRole('listitem').map((li) => li.textContent);
-function cellsOf(table: HTMLElement, measure: string) {
+/** The names in the row of chosen ports, as their remove buttons say them. */
+const chosen = () =>
+  within(screen.getByRole('list', { name: 'Selected ports' }))
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label')?.replace('Remove ', ''));
+/** Each cell begins with the name of its port, which a phone shows in place of the column heads. */
+function cellsOf(table: HTMLElement, measure: RegExp) {
   const tr = within(table).getByRole('rowheader', { name: measure }).closest('tr') as HTMLElement;
   return within(tr).getAllByRole('cell').map((td) => td.textContent);
 }
+const open = (ports?: string) => renderPage(<ComparePage />, { path: '/compare', url: ports ? `/compare?ports=${ports}` : '/compare' });
 
 describe('ComparePage', () => {
-  it('does not call the days of the chart sampled: since 2024 every day is processed', async () => {
-    compareApi();
-    renderPage(<ComparePage />, { path: '/compare', url: '/compare?ports=savannah,charleston' });
-
-    const caption = await screen.findByText(/Each port has its own colour and marker shape/);
-    expect(caption).toHaveTextContent('Gaps between days with data longer than a few weeks are left blank.');
-    expect(caption).not.toHaveTextContent('sampled');
+  it('starts with a few pairs, of ports that are in the list', async () => {
+    const pair = { ...portsResponse, ports: [savannah, charleston] };
+    compareApi({ '/ports': pair });
+    open();
+    expect(await screen.findByRole('heading', { name: 'Pick at least two ports' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Savannah and Charleston' })).toHaveAttribute('href', '/compare?ports=savannah,charleston');
+    expect(screen.queryByRole('link', { name: 'Houston and New Orleans' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('names the port that is left when one of two is removed', async () => {
+  it('draws the history of the chosen ports, and does not call its days sampled: since 2024 every day is processed', async () => {
+    compareApi();
+    open('savannah,charleston');
+    const chart = await screen.findByRole('application');
+    expect(chart).toHaveAccessibleName('Ships waiting at Savannah and Charleston, Dec 19, 2024 to Mar 18, 2025');
+    const figure = screen.getByRole('figure', { name: 'Ships waiting, past 90 days' });
+    expect(within(figure).getByText(/^Daily averages/)).toHaveTextContent('Each port keeps its colour and shape while it is on the page.');
+    expect(figure).not.toHaveTextContent('sampled');
+  });
+
+  it('switches the chart to ships at berth', async () => {
     compareApi();
     const user = userEvent.setup();
-    renderPage(<ComparePage />, { path: '/compare', url: '/compare?ports=savannah,charleston' });
+    open('savannah,charleston');
+    await screen.findByRole('application');
+    await user.click(screen.getByRole('button', { name: 'At berth' }));
+    expect(screen.getByRole('figure', { name: 'Ships at berth, past 90 days' })).toBeInTheDocument();
+    expect(screen.getByRole('application')).toHaveAccessibleName(/^Ships at berth at Savannah and Charleston/);
+  });
+
+  it('puts the figures of each port in a column of its own, with the status the API sent', async () => {
+    compareApi();
+    open('savannah,charleston');
+    await screen.findByRole('table', { name: 'Figures for Mar 18, 2025, one column for each port' });
+    expect(cellsOf(figures(), /^Status/)).toEqual(['SavannahNormal', 'CharlestonHigh']);
+    expect(cellsOf(figures(), /^Against normal/)).toEqual(['Savannah−14%', 'Charleston+54%']);
+    expect(within(figures()).getByRole('link', { name: 'See Savannah' })).toHaveAttribute('href', '/ports/savannah');
+  });
+
+  it('names no winner: a port is only judged by its own past', async () => {
+    compareApi();
+    open('savannah,charleston');
+    await screen.findByRole('table', { name: /Figures for/ });
+    const words = screen.getByRole('region', { name: 'Each port is judged by its own past' });
+    expect(words).toHaveTextContent('These two ports are not the same size. Savannah’s median over the past year is 11.8 ships waiting. Charleston’s is 3.4.');
+    expect(words).toHaveTextContent('By that measure Savannah’s 9.8 is normal, and Charleston’s 5.5 is high.');
+    expect(document.body).not.toHaveTextContent(/fewest|best|worst/i);
+  });
+
+  it('says that a status above Normal needs some ships, only beside a port quiet enough for it to matter', async () => {
+    compareApi();
+    const { unmount } = open('savannah,charleston');
+    expect(await screen.findByRole('table', { name: /Figures for/ })).not.toHaveTextContent('also needs at least');
+    unmount();
+    open('savannah,aberdeen');
+    expect(await screen.findByRole('table', { name: /Figures for/ })).toHaveTextContent('Elevated also needs at least 1 ship waiting, and High at least 2.');
+  });
+
+  it('writes the reason under the dash of a missing figure', async () => {
+    compareApi();
+    open('savannah,charleston');
+    await screen.findByRole('table', { name: /Figures for/ });
+    expect(cellsOf(figures(), /^Forecast for Mar 25/)).toEqual([
+      'SavannahNot available.No forecast for this port',
+      'CharlestonNot available.No forecast for this port',
+    ]);
+    expect(cellsOf(figures(), /^Chance of having to wait/)[0]).toBe('SavannahNot available.No estimate for this port');
+    expect(cellsOf(figures(), /^Change/)[0]).toBe('SavannahNot available.Too few days with data to compare');
+  });
+
+  it('names the port that is left when one of two is removed, and keeps the focus in the row', async () => {
+    compareApi();
+    const user = userEvent.setup();
+    open('savannah,charleston');
     await screen.findByRole('table', { name: /Figures for/ });
 
     await user.click(screen.getByRole('button', { name: 'Remove Savannah' }));
-    expect(chips()).toEqual(['Charleston']);
-    expect(screen.getByRole('button', { name: 'Remove Charleston' })).toBeInTheDocument();
+    expect(chosen()).toEqual(['Charleston']);
+    expect(screen.getByRole('button', { name: 'Remove Charleston' })).toHaveFocus();
     expect(screen.queryByRole('table', { name: /Figures for/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Add one more port to compare')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Add one more port to compare' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Charleston' }));
+    expect(screen.getByRole('combobox', { name: 'Add a port' })).toHaveFocus();
   });
 
   it('never shows a row under another port while the new selection loads', async () => {
     const api = compareApi();
     const user = userEvent.setup();
-    renderPage(<ComparePage />, { path: '/compare', url: '/compare?ports=savannah,charleston,aberdeen' });
+    open('savannah,charleston,aberdeen');
     await screen.findByRole('table', { name: /Figures for/ });
     expect(columnHeads(figures())).toEqual(['Measure', 'Savannah', 'Charleston', 'Aberdeen']);
-    expect(screen.getByText(/Fewest ships waiting on/)).toHaveTextContent('Aberdeen');
 
     api.hold();
     await user.click(screen.getByRole('button', { name: 'Remove Savannah' }));
     // The previous rows stay on screen while charleston,aberdeen loads, each under its own port.
     expect(columnHeads(figures())).toEqual(['Measure', 'Charleston', 'Aberdeen']);
-    expect(cellsOf(figures(), 'Ships waiting')).toEqual(['5.5', '1.8']);
-    expect(chips()).toEqual(['Charleston', 'Aberdeen']);
-    expect(screen.queryByText(/Fewest ships waiting on/)).not.toBeInTheDocument();
+    expect(cellsOf(figures(), /^Ships waiting/)).toEqual(['Charleston5.5', 'Aberdeen1.8']);
+    expect(chosen()).toEqual(['Charleston', 'Aberdeen']);
+    expect(figures().closest('[aria-busy="true"]')).not.toBeNull();
 
     api.release();
-    await waitFor(() => expect(screen.getByText(/Fewest ships waiting on/)).toHaveTextContent('Aberdeen'));
+    await waitFor(() => expect(figures().closest('[aria-busy="true"]')).toBeNull());
     expect(columnHeads(figures())).toEqual(['Measure', 'Charleston', 'Aberdeen']);
   });
 
   it('drops the warning for a name that is no longer selected', async () => {
-    const api = compareApi();
+    const api = compareApi({
+      '/ports/atlantis/queue': () => jsonResponse({ detail: "no single port matches 'atlantis'", candidates: [] }, 404),
+    });
     const user = userEvent.setup();
-    renderPage(<ComparePage />, { path: '/compare', url: '/compare?ports=savannah,atlantis' });
+    open('savannah,atlantis');
     expect(await screen.findByRole('complementary', { name: 'No port matches “atlantis”' })).toBeInTheDocument();
+    // The name has no history either, but that is no failure to try again.
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Remove atlantis' }));
     api.hold();
-    await user.selectOptions(screen.getByLabelText('Add a port'), 'charleston');
-    expect(chips()).toEqual(['Savannah', 'Charleston']);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Add a port' }), 'charleston');
+    expect(chosen()).toEqual(['Savannah', 'Charleston']);
     expect(screen.queryByRole('complementary', { name: 'No port matches “atlantis”' })).not.toBeInTheDocument();
     expect(columnHeads(figures())).toEqual(['Measure', 'Savannah']);
 
     api.release();
     await waitFor(() => expect(columnHeads(figures())).toEqual(['Measure', 'Savannah', 'Charleston']));
+  });
+
+  it('still draws the other ports when the history of one fails, and offers to try again', async () => {
+    let fail = true;
+    const user = userEvent.setup();
+    compareApi({
+      '/ports/charleston/queue': () => (fail ? jsonResponse({ detail: 'broken' }, 500) : jsonResponse({ ...queueResponse, port: 'Charleston', key: 'Charleston' })),
+    });
+    open('savannah,charleston');
+    expect(await screen.findByText('The history of Charleston could not be loaded')).toBeInTheDocument();
+    expect(screen.getByRole('application')).toHaveAccessibleName(/^Ships waiting at Savannah, /);
+
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('application')).toHaveAccessibleName(/^Ships waiting at Savannah and Charleston, /));
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+  });
+
+  it('shows its head and one panel when the API does not answer', async () => {
+    const down = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    mockApi({ '/meta': down, '/ports': down, '/compare': down, '/ports/savannah/queue': down, '/ports/charleston/queue': down });
+    open('savannah,charleston');
+    expect(await screen.findByText('Cannot reach the DockWise API')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Compare ports' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Selected ports' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('figure')).not.toBeInTheDocument();
   });
 });
