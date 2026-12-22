@@ -7,6 +7,11 @@ anchor, so magenta is the one signature colour and it means one thing.
 The code is in `frontend/src/`: colours and sizes in `styles/tokens.css`, status and series
 colours for charts in `lib/display.ts`, shared parts in `components/`.
 
+The drawings are in [design/HANDOFF.md](design/HANDOFF.md): every page at 1440 and 390 px,
+with sizes, words, states and the API field behind each figure. Where the drawings and this
+file differ, this file says what the app does. One difference is on purpose: the search has
+no slash key, because a single-key shortcut that cannot be turned off fails WCAG 2.1.4.
+
 ## Rules
 
 1. **Magenta means waiting**, teal means at berth. Neither is ever a button, a link or
