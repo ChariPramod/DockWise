@@ -99,7 +99,7 @@ ENTRIES: tuple[Entry, ...] = (
           "Waiting-time estimates combine the probability that a ship has to wait at all with quantiles of "
           "the wait, learned from past berth calls at the port given the queue at arrival, the ship's class "
           "and length, and the season. They are estimates for a ship arriving the day after the data date, "
-          "and are made only for monitored ports.",
+          "and are made only for monitored ports that the model was trained on.",
           "docs/experiments/EXP-04-wait-time.md"),
     Entry("remaining_wait", "How long a ship already waiting may still wait", "remaining wait already waiting "
           "still how much longer berth soon queue position survival hazard",
@@ -121,9 +121,9 @@ ENTRIES: tuple[Entry, ...] = (
           "day's average, and a flag can have a cause that no list records.",
           "docs/experiments/EXP-05-anomalies.md"),
     Entry("validation", "How well the counts match official data", "accuracy validation correlation trust error",
-          "The AIS count of ships tagged as container ships is compared with the BTS series. On dates after "
-          "the rules were fixed (from 2024), it agrees with the official counts for Savannah, Los "
-          "Angeles-Long Beach, each coast and the national total to within a ship or two on average. In "
+          "The AIS count of ships tagged as container ships is compared with the BTS series. On the "
+          "dates whose official counts set no rule (from 2024), it is off by less than one ship on average at "
+          "Savannah and at Los Angeles-Long Beach, and by about two ships in the national total. In "
           "2021-22 the Los Angeles-Long Beach queue was held far offshore, beyond the shore receivers, and "
           "the AIS count falls well short there. The count of all cargo ships, which includes bulk carriers "
           "and car carriers, is far above the official container count at most ports.",

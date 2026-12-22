@@ -41,7 +41,28 @@ def test_forecast_summary_and_wait_lookup(snapshot_env):
     assert service.forecast("charleston")["available"] is False
     wait = service.wait_estimate("savannah", length_m=330)
     assert wait["length_m"] == 350.0 and wait["probability_of_waiting"] == 0.62
+    assert wait["length_assumed"] is False
     assert service.wait_estimate("charleston")["available"] is False
+
+
+def test_a_wait_with_no_length_is_for_a_typical_ship_and_says_so(snapshot_env):
+    from dockwise.advisor import offline
+
+    grid = [float(x) for x in service._current().wait_grid["length_m"].unique()]
+    wait = service.wait_estimate("savannah")
+    assert wait["length_assumed"] is True
+    assert abs(wait["length_m"] - service.TYPICAL_LENGTH_M) == min(abs(x - service.TYPICAL_LENGTH_M) for x in grid)
+    assert "a typical size, as none was given" in offline.wait_time("savannah").text
+    assert "typical size" not in offline.wait_time("savannah", length_m=330).text
+
+
+def test_a_monitored_port_the_models_left_out_is_not_said_to_have_too_few_calls(snapshot_env):
+    s = service._current()
+    port = next(p for p in s.ports.loc[s.ports["monitored"], "name"] if p not in set(s.wait_grid["port"]))
+    assert service.wait_estimate(port)["reason"] == service.NOT_MODELLED
+    assert service.forecast(port)["reason"] == service.NOT_MODELLED
+    assert service.wait_estimate("savannah", "tanker")["reason"].startswith("too few tanker calls")
+    assert not any(c.isdigit() for c in service.NOT_MODELLED)
 
 
 def test_forecast_label_names_the_method_of_each_run_of_horizons():

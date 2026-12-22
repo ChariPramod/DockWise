@@ -7,7 +7,7 @@ Two models, so each can be judged against the other on the same held-out set
   training data, brittle to paraphrase.
 * `IntentModel`: TF-IDF over word 1-2 grams and character 2-5 grams, then
   multinomial logistic regression. Trained on the hand-written examples in
-  `data/intents_train.jsonl` (about 260 lines) in well under a second, so it is
+  `data/intents_train.jsonl` (about 300 lines) in well under a second, so it is
   trained on first use instead of being stored as a pickle.
 
 Port names and numbers are masked before either model sees the text
@@ -16,7 +16,8 @@ a few hundred lines learns that "Savannah" means "status" because that is where
 Savannah happened to appear.
 
 `HybridIntentModel` uses the learned model and falls back to the rules when the
-learned model is unsure; on the held-out set it is the most accurate of the three.
+learned model is unsure. On the two held-out sets it is level with the learned model or
+slightly better or worse (EXP-07).
 When the learned model is unsure and no rule decides either, the prediction says
 so (`by_rule` false, confidence under `UNSURE_BELOW`), and the advisor asks what
 the user wants instead of acting on the guess.

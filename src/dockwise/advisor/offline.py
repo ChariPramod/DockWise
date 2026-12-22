@@ -167,6 +167,8 @@ def wait_time(port: str, vessel_class: str = "cargo", length_m: float | None = N
         return Drafted(f"No waiting-time estimate for {r['port']}{_through(r)}: {reason}.{_waiting_now(r)}",
                        calls, (reason,))
     size = f" of about {_fmt(r['length_m'])} m" if r.get("length_m") else ""
+    if size and r.get("length_assumed"):
+        size += " (a typical size, as none was given)"
     text = (
         f"For a {r['vessel_class']} ship{size} arriving at {r['port']} on {r['arrival_date']}, the day after the "
         f"data date: chance of having to wait {_fmt(round(100 * r['probability_of_waiting']), '%')}; "

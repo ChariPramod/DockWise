@@ -128,6 +128,11 @@ def _table(s: snap.Snapshot, name: str) -> dict:
     return (s.manifest.get("tables") or {}).get(name) or {}
 
 
+# A port monitored now but missing from the panel the models chose their ports on. No digits here either.
+NOT_MODELLED = ("the models cover the ports that were busy enough over the year their ports were chosen on, and "
+                "this is not one of them")
+
+
 def _not_monitored(row: pd.Series) -> str:
     """Why a port is not monitored, as a clause without digits (no tool field would back them)."""
     if not bool(row.get("in_us_waters", True)):
@@ -297,7 +302,8 @@ def forecast(port: str) -> dict:
         f = f[f["origin"] == s.as_of]
     f = f.sort_values("horizon")
     if f.empty:
-        out["reason"] = "no forecast from the data date is published for this port"
+        out["reason"] = (NOT_MODELLED if not s.forecasts["port"].eq(row["name"]).any()
+                         else "no forecast from the data date is published for this port")
         return out
     out.update(available=True, model=_model_spans(f), target="ships waiting (daily mean)",
                interval={"coverage_pct": INTERVAL_COVERAGE_PCT, "lower": "p10", "upper": "p90"})
@@ -332,6 +338,9 @@ def forecast(port: str) -> dict:
 
 
 REMAINING_HORIZON_HOURS = 24
+# The size assumed when a question gives none: the middle cargo ship in the episode table is 199 m
+# long, the middle tanker 183 m.
+TYPICAL_LENGTH_M = 200.0
 
 
 def _waiting_now(s: snap.Snapshot, key: str, vessel_class: str) -> dict | None:
@@ -356,7 +365,9 @@ def _waiting_now(s: snap.Snapshot, key: str, vessel_class: str) -> dict | None:
 
 def wait_estimate(port: str, vessel_class: str = "cargo", length_m: float | None = None) -> dict:
     """The waiting-time estimate for a ship arriving the day after the data date (`arrival_date`),
-    the day the model's grid is computed for. A port that is not monitored gets none."""
+    the day the model's grid is computed for. A port that is not monitored, or that the model was not
+    trained on, gets none. With no `length_m` the estimate is for a ship of typical size, and
+    `length_assumed` says so."""
     s = _current()
     row = _port_row(s, port)
     if length_m is not None and not (math.isfinite(length_m) and SHIP_LENGTH_M[0] <= length_m <= SHIP_LENGTH_M[1]):
@@ -380,19 +391,21 @@ def wait_estimate(port: str, vessel_class: str = "cargo", length_m: float | None
     if g.empty:
         out["reason"] = _table(s, "wait_grid").get("reason") or "waiting-time model not published yet"
         return out
-    g = g[(g["port"] == row["name"]) & (g["vessel_class"] == vessel_class)]
+    g = g[g["port"] == row["name"]]
+    if g.empty:
+        out["reason"] = NOT_MODELLED
+        return out
+    g = g[g["vessel_class"] == vessel_class]
     if g.empty:
         out["reason"] = f"too few {vessel_class} calls at this port to estimate a wait"
         return out
-    if length_m is not None and g["length_m"].notna().any():
-        g = g.iloc[[int((g["length_m"] - float(length_m)).abs().argmin())]]
-    else:
-        g = g.iloc[[len(g) // 2]]
-    r = g.iloc[0]
+    wanted = TYPICAL_LENGTH_M if length_m is None else float(length_m)
+    r = g.iloc[int((g["length_m"] - wanted).abs().argmin())]
     out.update(
         available=True,
         basis=str(r.get("basis", "model")),
         length_m=_num(r.get("length_m"), 0),
+        length_assumed=length_m is None,
         probability_of_waiting=_num(r["p_wait"], 2),
         wait_hours_p50=_num(r["wait_hours_p50"], HOUR_DECIMALS),
         wait_hours_p90=_num(r["wait_hours_p90"], HOUR_DECIMALS),

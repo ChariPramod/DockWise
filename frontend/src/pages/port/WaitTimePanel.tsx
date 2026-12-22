@@ -21,7 +21,7 @@ export function parseLength(text: string): number | null | 'invalid' {
 }
 
 function WaitResult({ wait, portName }: { wait: WaitAvailable; portName: string }) {
-  const size = wait.length_m ? ` of about ${formatLength(wait.length_m)}` : '';
+  const size = wait.length_m ? ` of about ${formatLength(wait.length_m)}${wait.length_assumed ? ' (a typical size, as none was given)' : ''}` : '';
   return (
     <div className="wait-result">
       <p className="summary-line">

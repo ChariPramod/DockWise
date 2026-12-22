@@ -258,6 +258,8 @@ interface WaitBase {
 
 export interface WaitAvailable extends WaitBase {
   available: true;
+  /** No length was asked for, so `length_m` is a typical size. */
+  length_assumed?: boolean;
   basis: string;
   probability_of_waiting: number | null;
   wait_hours_p50: number | null;
@@ -267,7 +269,7 @@ export interface WaitAvailable extends WaitBase {
   queue_now: number | null;
 }
 
-/** No estimate: the model is not published, too few calls, or the port is not monitored. */
+/** No estimate: the model is not published, too few calls, or the port is not monitored or not modelled. */
 export interface WaitUnavailable extends WaitBase {
   available: false;
   reason: string;

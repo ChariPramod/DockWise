@@ -2,9 +2,11 @@
 
 The test data in `tests/data/nlp_eval/` was written by a separate agent that
 was not allowed to read this code, from a description of the product and the
-port list only. Nothing in it was used to build or tune the resolver, the
-intent models or the advisor, and it must stay that way: fixes go into
-`nlp/data/intents_train.jsonl` and the alias tables, never into the test files.
+port list only. Nothing in it was used to build the code it first scored. Its
+errors were read afterwards and guided fixes, so later runs on it are not blind;
+`tests/data/nlp_eval_v2/` was written after those fixes for a second blind run.
+Fixes go into `nlp/data/intents_train.jsonl` and the alias tables, never into
+the test files.
 
 Four evaluations:
 

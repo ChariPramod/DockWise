@@ -40,7 +40,7 @@ Baselines:
     littles_law  mean wait = 24 * ships waiting / calls arriving per day,
                  both over the previous 7 days (Little's law, L = lambda * W)
 
-Split: training calls are those that arrived at least two weeks before the
+Split: training calls are those that arrived more than two weeks before the
 test start and had berthed by it (`resolved`): what production would have
 known, without keeping only the short waits of the last few days. Calls
 arriving from the test start are the test set. The two weeks before the data

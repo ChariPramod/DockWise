@@ -183,7 +183,7 @@ describe.skipIf(!LIVE)('live API contract', () => {
     if (v.items.length) expect(v.as_of_hour).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
     for (const item of v.items) {
       expect(typeof item.mmsi).toBe('number');
-      expect(['waiting', 'berth']).toContain(item.state);
+      expect(['waiting', 'idle', 'berth']).toContain(item.state);
       expect(numberOrNull(item.length_m)).toBe(true);
       expect(numberOrNull(item.lat)).toBe(true);
     }

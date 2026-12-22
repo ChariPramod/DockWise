@@ -59,7 +59,7 @@ ORIGIN_FEATURES = (
     "region_code",
 )
 HORIZON_FEATURES = ("horizon", "same_weekday", "dow_target")
-SEASON_FEATURES = ("doy_sin", "doy_cos")  # computed for ablations, not in FEATURES
+SEASON_FEATURES = ("doy_sin", "doy_cos")  # not in FEATURES: added by the candidate sets that use them
 FEATURES = (*ORIGIN_FEATURES, *HORIZON_FEATURES)
 CATEGORICAL = ("port_code", "region_code", "dow_target")
 WAIT_TOTALS = ("waits_ended", "wait_days_ended", "wait_days_sq_ended")  # waits that ended on the origin day

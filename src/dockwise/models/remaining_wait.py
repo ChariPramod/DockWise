@@ -17,8 +17,8 @@ Which port a wait belongs to
     A ship still waiting has not berthed, so all that is known of its port is
     what the attribution rule made of its anchorage. Training uses the same:
     each wait is charged to its attributed port, and the berth that ends it is
-    counted there too, even when the ship berths at a neighbouring port (a
-    quarter of the waits that end in a berth). Charging finished waits to the
+    counted there too, even when the ship berths at a neighbouring port (three
+    in ten of the waits that end in a berth). Charging finished waits to the
     port of the berth instead, as the episode table does, chooses the port with
     the outcome and moves the queue-position counts with it; EXP-08 measures
     what that costs at serving time.
@@ -592,7 +592,7 @@ def run(panel: pd.DataFrame | None = None, ep: pd.DataFrame | None = None, n_boo
             "A ship waiting beyond shore-receiver range is not seen, so its wait is not counted.",
             "Waits are followed for 14 days at most, and no chance is served beyond that.",
             "A wait counts as ending at a berth wherever the ship berths next; the port it is listed under is "
-            "the attribution estimate, which for a quarter of finished waits differs from the berth port.",
+            "the attribution estimate, which for about 30% of finished waits differs from the berth port.",
         ],
     }
     common.write_card(NAME, card)

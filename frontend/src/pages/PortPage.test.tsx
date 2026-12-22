@@ -65,6 +65,14 @@ describe('WaitTimePanel', () => {
     expect(panel.querySelector('.data-date-pill')).toHaveTextContent('For a ship arriving Mar 19, 2025');
     expect(panel).not.toHaveTextContent('(the data date)');
   });
+
+  it('says so when the ship size is a typical one, not one that was asked for', async () => {
+    mockApi({ '/ports/savannah/wait-time': { ...waitEstimate, length_m: 200, length_assumed: true } });
+    renderPage(<WaitTimePanel slug="savannah" portName="Savannah" />);
+    const panel = screen.getByRole('region', { name: 'Waiting-time estimate' });
+    await waitFor(() => expect(panel).toHaveTextContent('62%'));
+    expect(panel).toHaveTextContent('For a cargo ship of about 200 m (a typical size, as none was given) arriving at Savannah');
+  });
 });
 
 // Empire, OR: one of the ports the archive covers but that is too quiet to monitor.
