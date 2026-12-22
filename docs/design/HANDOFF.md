@@ -331,7 +331,7 @@ Use `position: relative; top: -56px`. The design does this too, so the panel sti
 
 Rails are thin vertical scales, like the latitude scale at the edge of a chart. They are decoration: hide them from screen readers.
 
-**Shape.** A 1px line in `--rail` at 70% opacity. Ticks in `--rail`, 1px thick, one every 36px. The first is 36 below the top of the band. Each is 5 long, every fifth is 9 long. The scale starts again at the top of every band.
+**Shape.** A 1px line in `--rail`. Ticks in `--rail`, 1px thick, one every 36px. The first is 36 below the top of the band. Each is 5 long, every fifth is 9 long. The scale starts again at the top of every band.
 
 **Direction.** On the left rail and the column rail the ticks point left, away from the content. On the right rail they point right.
 
@@ -364,7 +364,7 @@ At 390 there are no rails.
 ```html
 <!-- rail.svg -->
 <svg xmlns="http://www.w3.org/2000/svg" width="10" height="180" fill="none" stroke="#000">
-  <path d="M9.5 0V180" stroke-opacity=".7"/>
+  <path d="M9.5 0V180"/>
   <path d="M9 35.5H4M9 71.5H4M9 107.5H4M9 143.5H4M9 179.5H0"/>
 </svg>
 ```
