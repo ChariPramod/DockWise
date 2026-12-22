@@ -2,7 +2,7 @@ import { usePortVessels } from '../../api/queries';
 import type { Vessel, VesselsResponse } from '../../api/types';
 import { DataTableDisclosure } from '../../components/charts/common';
 import { VesselLegend, VesselMap } from '../../components/maps/VesselMap';
-import { vesselStyle } from '../../components/maps/markers';
+import { vesselStyle } from '../../components/maps/vesselMarkers';
 import { Num } from '../../components/Num';
 import { Panel } from '../../components/Panel';
 import { QueryView } from '../../components/QueryView';

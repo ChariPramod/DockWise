@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { MapContainer, Marker, Popup } from 'react-leaflet';
+import { Marker, Popup } from 'react-leaflet';
 import type { Vessel } from '../../api/types';
 import { formatLength } from '../../lib/display';
 import { Num } from '../Num';
-import { BaseTiles, boundsOf, FitView, ResizeWatcher } from './BaseMap';
-import { VESSEL_STYLE, vesselIcon, vesselStyle, vesselSvg } from './markers';
+import { boundsOf, ChartMap } from './BaseMap';
+import { slugOf } from './chart';
+import { VESSEL_STYLE, vesselIcon, vesselStyle, vesselSvg } from './vesselMarkers';
 
 type Located = Vessel & { lat: number; lon: number };
 
@@ -65,20 +66,25 @@ export function VesselLegend({ waiting, idle, berth }: { waiting: number; idle: 
   );
 }
 
-export function VesselMap({ vessels, label }: { vessels: Vessel[]; label: string }) {
+interface VesselMapProps {
+  vessels: Vessel[];
+  label: string;
+  /** Slug of the port, for the coast around it. Default: the port of the first ship. */
+  port?: string;
+}
+
+export function VesselMap({ vessels, label, port }: VesselMapProps) {
   const located = useMemo(() => vessels.filter((v): v is Located => v.lat !== null && v.lon !== null), [vessels]);
   const bounds = boundsOf(located.map((v) => [v.lat, v.lon] as [number, number]));
-  if (!bounds) return null;
+  const first = located[0];
+  if (!bounds || !first) return null;
   return (
     <div className="map-frame map-frame-small" role="region" aria-label={label}>
-      <MapContainer bounds={bounds} scrollWheelZoom={false} className="map">
-        <BaseTiles />
-        <FitView bounds={bounds} maxZoom={12} />
-        <ResizeWatcher />
+      <ChartMap bounds={bounds} port={port ?? slugOf(first.port)} maxZoom={12}>
         {located.map((vessel) => (
           <VesselMarker key={`${vessel.mmsi}-${vessel.state}`} vessel={vessel} />
         ))}
-      </MapContainer>
+      </ChartMap>
     </div>
   );
 }

@@ -13,7 +13,9 @@ project. It does not cover the data, which keeps the terms of its source.
 | Country outlines | [Natural Earth](https://www.naturalearthdata.com/) | public domain |
 | Disruption events in `src/dockwise/models/data/port_disruptions.json` | compiled for this project from public notices and news, most often the port updates of the ship agent [Moran Shipping](https://www.moranshipping.com/). It holds dates, times and a summary in our own words; each entry links to its source | MIT, like the code. The source pages keep their own terms. Moran's `robots.txt` asks AI crawlers to stay away, so read those pages by hand |
 | Ship counts in `docs/research/data/` | counted from [Open Waters AIS](https://openwaters.io/ais/) and its sources, including [AISHub contributors](https://www.aishub.net/) | counts only; credit both |
-| Map tiles shown by the frontend | [USGS National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map) | US government work, credited on the map. The tiles are loaded by the browser and are not part of any download |
+| National map in `frontend/public/maps/us.json`, and the land far from a port in the port maps | [Natural Earth](https://www.naturalearthdata.com/) 1:10m, version 5.1.2 | public domain |
+| Land around each port in `frontend/public/maps/ports/` | US Census Bureau, [TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) 2025 (one county from 2024): counties and their water areas, simplified | not copyrighted. The Bureau asks to be named as the source, and the map does so. TIGER/Line is its trademark |
+| Canadian and Mexican shores near a port, in the same files | NOAA Office of Coast Survey, [ENC Direct to GIS](https://nauticalcharts.noaa.gov/learn/encdirect/), simplified | [CC0](https://nauticalcharts.noaa.gov/data/data-licensing.html). Not for navigation |
 
 The downloads made by `dockwise demo` and `dockwise data-pack` hold data from
 the first four rows, and PortWatch's port names, ids and coordinates. So the

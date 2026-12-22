@@ -6,9 +6,11 @@ It reads everything from the DockWise API (`/api/v3`) and never computes a figur
 status itself.
 
 Vite, React 19, TypeScript (strict), React Router, TanStack Query, Leaflet
-(react-leaflet) and Recharts. Plain CSS in one stylesheet. No UI kit, analytics, trackers
-or external fonts. The only third-party requests are map tiles (USGS National Map, no key
-needed, credited on the map).
+(react-leaflet) and Recharts. Plain CSS. No UI kit, analytics or trackers, and no request
+to any other site: the app serves its own maps (see [Maps](#maps)) and fonts.
+
+**[docs/DESIGN.md](../docs/DESIGN.md)** has the rules of the look, the colour and size
+tokens, the shared parts, and where the styles of a page go.
 
 ## Run it with the backend
 
@@ -84,8 +86,8 @@ Put them in `.env.local` (see `.env.example`) or in the environment.
 |---|---|---|
 | `VITE_API_BASE` | `http://127.0.0.1:8000` | API origin, without `/api/v3`. `/` (or empty) means the page's own origin |
 | `DOCKWISE_API_PROXY` | `http://127.0.0.1:8000` | Where the dev and preview servers forward `/api`. Only matters with `VITE_API_BASE=/` |
-| `VITE_TILE_URL` | USGS National Map | Map tile URL template |
-| `VITE_TILE_ATTRIBUTION` | none | Credit for the tiles of `VITE_TILE_URL` (HTML). The default tiles carry their own |
+| `VITE_TILE_URL` | unset | URL template of map tiles to show in place of the app's own land and coast |
+| `VITE_TILE_ATTRIBUTION` | none | Credit for the tiles of `VITE_TILE_URL` (HTML) |
 | `VITE_DOCS_BASE` | unset | http(s) base that turns docs paths from `/explain` (e.g. `docs/PLAN.md#…`) into links; unset shows them as text |
 
 ## Pages
@@ -103,28 +105,54 @@ The advisor's conversation id comes from `crypto.randomUUID()` and is kept in
 `sessionStorage` with the transcript, so it survives moving between pages but not closing
 the tab. **New chat** starts a new id.
 
+## Maps
+
+The land, the coast and the anchorage areas are static files in `public/maps/`, drawn by
+Leaflet as SVG shapes in the colours of the theme:
+
+- `us.json`: the national map, about 60 kB compressed.
+- `ports/<slug>.json`: the coast, rivers and anchorage areas around one port, at most
+  32 kB compressed. It loads when that port's map opens.
+
+`docs/make_maps.py` makes them from public domain sources; its first lines say which, how to
+run it, and what is in a file. The map names the sources in its corner, and the terms are in
+[DATA_LICENSES.md](../DATA_LICENSES.md). They are for orientation, not for navigation.
+
+In `src/components/maps/`, `<ChartMap>` is the map every page uses. With `port` (a slug) it
+shows the surroundings of that port, without it the country. It fills its parent, so nothing
+moves when the file arrives. `still` makes it a picture, without zoom and dragging. If a file
+is missing, the marks stay on plain water. The panes in `PANES` leave room for a grid between
+the land and its coast. `usePortArea(slug, points)` says what the map of a port should show,
+and which charted anchorages are in it: an empty list if there are none, `undefined` while
+that is not known. The drawing itself is styled in `src/styles/coast.css`.
+
+If a new port gets a page, run the script for it: `--only <slug>`.
+
 ## How figures are shown
 
 - **Status comes from the API.** `src/lib/display.ts` only maps `normal`, `elevated` and
   `high` to a label, a colour and a shape. A missing or unknown status is shown as
   "No status", never "Normal". Ports with `monitored: false` show "Not monitored".
-- **Colour is never the only cue.** Status: blue circle (normal), amber triangle
+- **Colour is never the only cue.** Status: slate circle (normal), amber triangle
   (elevated), red diamond (high), always with the word. The usual green/amber/red fails
-  colour-vision checks (red vs green ΔE 4.0 under deuteranopia); these three are at least
-  19 apart. Chart series use four validated categorical colours plus marker shapes, and
-  never reuse a status colour. Every chart has a legend and a table version.
+  colour-vision checks, so normal is not green. Magenta always means ships waiting and teal
+  ships at berth; the ports on the Compare page have four checked colours plus marker
+  shapes. Every chart has a legend and a table version.
 - **Missing is not zero.** A null figure shows as a dash, with "Not available: reason"
   for screen readers and on hover.
-- **Every panel names its data date.** The banner gives the snapshot's data date and how
-  old it is. The archive is months old, so pages describe that date, not today.
+- **Every panel names its data date.** The header, or the bar under it on a narrow screen,
+  gives the snapshot's data date, and the bar says how old it is. The archive is months
+  old, so pages describe that date, not today.
 - **Failures never look calm.** Each panel has loading, empty, "not published yet" and
-  error states. An error is red, with a warning sign, a plain title and "Error:" for
-  screen readers, and it replaces the figures rather than showing an empty map or zeros. If a refresh fails, the older figures stay up with a
+  error states. An error has a dark border, a cross, a plain title and "Error:" for screen
+  readers, and it replaces the figures rather than showing an empty map or zeros. It is not
+  red, because red is the High status. If a refresh fails, the older figures stay up with a
   warning. A render error inside one panel is contained by an error boundary.
+- **Light and dark.** The app follows the system setting.
 - **Accessible.** Skip link, visible focus, labelled controls, `aria-sort` on table
   headers, keyboard-reachable port markers, a link past the map to the table, 44 px
-  buttons, nav links and form fields (no target under 24 px), and layouts that work from
-  375 px wide.
+  buttons, nav links and form fields on phones and touch screens (no target under 24 px),
+  and layouts that work from 375 px wide.
 
 ## Layout
 
@@ -132,11 +160,12 @@ the tab. **New chat** starts a new id.
 frontend/
 ├── index.html, vite.config.ts, vitest.config.ts, eslint.config.js, tsconfig*.json
 ├── .env.example
-├── public/favicon.svg
+├── public/               favicon, maps/, the licence of the fonts
 └── src/
     ├── main.tsx              entry: QueryClientProvider, styles
     ├── App.tsx, routes.tsx   router; pages other than the overview load lazily
-    ├── styles.css            the one stylesheet
+    ├── styles/               index.css imports the rest: tokens, fonts, base, shell,
+    │                         components, charts, maps, and one file per page in pages/
     ├── api/
     │   ├── client.ts         the only code that calls the API; typed errors (ApiError kinds)
     │   ├── types.ts          response types, mirroring serving/service.py
@@ -147,12 +176,16 @@ frontend/
     │   ├── display.ts        status labels, colours, shapes, number and date formatting
     │   ├── chart.ts          gap breaking and ticks for sparse daily series
     │   ├── session.ts        advisor session id and transcript (sessionStorage)
+    │   ├── site.ts           pages, sources and section links for the header and the footer
     │   └── misc.ts           page titles, docs links, stable colour slots
     ├── components/
-    │   ├── Layout, DataDateBanner, Panel, QueryView, States, ErrorBoundary, Num,
-    │   │   StatusBadge, SegmentedControl, KeyValue, AnomalyList
-    │   ├── charts/           QueueChart, ForecastChart, CompareChart, ValidationChart, common
-    │   └── maps/             BaseMap, PortMap, VesselMap, markers
+    │   ├── Layout, SiteHeader, FindPort, DataDateBanner, SiteFooter, Wordmark, Icon
+    │   ├── Band, Headings (PageHead, SectionHeading), Panel
+    │   ├── Num (Num, Missing, Figure, DataDate, DateText), StatusBadge, SegmentedControl,
+    │   │   KeyValue, AnomalyList, QueryView, States, ErrorBoundary
+    │   ├── charts/           QueueChart, ForecastChart, CompareChart, ValidationChart,
+    │   │                     PercentileBar, common (legend, tooltip, table)
+    │   └── maps/             BaseMap (ChartMap), chart (map files), PortMap, VesselMap and their markers
     ├── pages/                OverviewPage, PortPage (+ port/ panels), ComparePage,
     │                         AlertsPage, AdvisorPage, MethodsPage (+ methodNotes), NotFoundPage
     └── test/                 setup, fixtures (copied from a live API), fetch mock, render helper

@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
-import { MapContainer, Marker, Popup } from 'react-leaflet';
+import { Marker, Popup } from 'react-leaflet';
 import { Link } from 'react-router';
 import type { PortSummary } from '../../api/types';
 import { formatCount, formatPercentChange, statusMeta } from '../../lib/display';
 import { Num } from '../Num';
 import { SegmentedControl } from '../SegmentedControl';
 import { StatusBadge, StatusIcon, shapeSvg } from '../StatusBadge';
-import { ALASKA, BaseTiles, boundsOf, FitView, HAWAII, LOWER_48, ResizeWatcher } from './BaseMap';
-import { markerDiameter, portIcon } from './markers';
+import { ALASKA, boundsOf, ChartMap, HAWAII, LOWER_48 } from './BaseMap';
+import { markerDiameter, portIcon } from './portMarkers';
 
 type Located = PortSummary & { lat: number; lon: number };
 type View = 'default' | 'hawaii' | 'alaska';
@@ -143,14 +143,11 @@ export function PortMap({ ports, fitToPorts, tableId }: PortMapProps) {
         ) : null}
       </div>
       <div className="map-frame" role="region" aria-label="Map of monitored ports, coloured and shaped by status, sized by ships waiting">
-        <MapContainer bounds={bounds} scrollWheelZoom={false} className="map" worldCopyJump>
-          <BaseTiles />
-          <FitView bounds={bounds} maxZoom={8} />
-          <ResizeWatcher />
+        <ChartMap bounds={bounds} maxZoom={8}>
           {ordered.map((port) => (
             <PortMarker key={port.slug} port={port} />
           ))}
-        </MapContainer>
+        </ChartMap>
       </div>
       <MapLegend />
     </div>
