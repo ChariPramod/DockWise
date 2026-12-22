@@ -15,6 +15,7 @@ dependencies = [
     "pyarrow>=16",
     "rapidfuzz>=3.14.7",
     "scikit-learn>=1.5",
+    "scipy>=1.11",
     "shapely>=2.0",
     "typer>=0.12",
     "uvicorn[standard]>=0.57.0",

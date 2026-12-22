@@ -110,7 +110,9 @@ These keep the numbers honest, so they are not negotiable in review.
   looked at test results before choosing, say so.
 * **Don't read the question sets in `tests/data/nlp_eval/` and
   `tests/data/nlp_eval_v2/`** if you work on the advisor or the port matcher.
-  They measure how it does on questions nobody tuned it on.
+  They measure how it does on questions nobody tuned it on. Skip sections 5, 7
+  and 9 of [EXP-07](docs/experiments/EXP-07-nlp.md) and its reports in
+  `docs/experiments/results/` too: they quote some of the questions.
 * **Only use what was known at the time.** A forecast made on Monday can't use
   Tuesday's data.
 * **Write down failures.** An experiment that didn't help is a result. The
