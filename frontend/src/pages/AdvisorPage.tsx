@@ -1,278 +1,174 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { useAdvisorChat, useMeta } from '../api/queries';
-import type { AdvisorAnswer, AdvisorToolCall, Grounding } from '../api/types';
+import { useEffect, useRef } from 'react';
+import { useAdvisorChat, usePorts } from '../api/queries';
 import { Band } from '../components/Band';
-import { PageHead } from '../components/Headings';
+import { Fold } from '../components/Fold';
+import { PageHead, SectionHeading } from '../components/Headings';
+import { Outage, useOutage } from '../components/Outage';
 import { PageDate } from '../components/PageDate';
-import { Icon } from '../components/Icon';
-import { DateText } from '../components/Num';
-import { Panel } from '../components/Panel';
-import { Callout, ErrorNotice, Loading } from '../components/States';
+import { ErrorNotice, Loading } from '../components/States';
 import { usePageTitle } from '../lib/misc';
+import { PHONE, useMediaQuery } from '../lib/useMediaQuery';
+import { Answer } from './advisor/Answer';
+import { AskForm, MAX_MESSAGE } from './advisor/AskForm';
+import { ExampleQuestions, HowChecked, SCOPE } from './advisor/Help';
 import { advisorChat, chatHandlers, useConversation } from './advisorChat';
-
-export const EXAMPLE_QUESTIONS = [
-  'How many ships are waiting at Savannah?',
-  'Will the queue at Houston grow next week?',
-  'How long would a 300 m container ship wait at LA/LB?',
-  'Compare Charleston and Savannah.',
-  'Which Gulf Coast ports are busiest?',
-  'How do you decide a ship is waiting?',
-] as const;
-
-const MAX_MESSAGE = 2000;
-
-/** What the grounding check found, in words. */
-export function groundingSummary(g: Grounding): { tone: 'ok' | 'warning' | 'neutral'; label: string; detail: string } {
-  if (!g.grounded || g.ungrounded.length > 0) {
-    const n = g.ungrounded.length;
-    return {
-      tone: 'warning',
-      label: n === 1 ? '1 number not found in the data' : `${n} numbers not found in the data`,
-      detail: `Check these against the port pages before relying on them: ${g.ungrounded.join(', ')}.`,
-    };
-  }
-  if (g.numbers_checked === 0) {
-    return { tone: 'neutral', label: 'No figures to check', detail: 'The answer quotes no numbers from the data.' };
-  }
-  return {
-    tone: 'ok',
-    label: g.numbers_checked === 1 ? '1 number checked, matches the data' : `${g.numbers_checked} numbers checked, all match the data`,
-    detail: 'Every number in the answer was found in the figures the advisor looked up.',
-  };
-}
-
-function GroundingBadge({ grounding }: { grounding: Grounding }) {
-  const s = groundingSummary(grounding);
-  const glyph = { ok: '✓', warning: '!', neutral: 'i' }[s.tone];
-  return (
-    <span className={`grounding grounding-${s.tone}`} title={s.detail}>
-      <span className="grounding-glyph" aria-hidden="true">
-        {glyph}
-      </span>
-      <span>
-        <span className="visually-hidden">Grounding check: </span>
-        {s.label}
-      </span>
-    </span>
-  );
-}
-
-function ToolCalls({ calls }: { calls: AdvisorToolCall[] }) {
-  if (calls.length === 0) return <p className="muted small">No data was looked up for this answer.</p>;
-  return (
-    <details className="tool-calls">
-      <summary>
-        <Icon name="chevron-down" size={14} />
-        Data lookups ({calls.length})
-      </summary>
-      <ol>
-        {calls.map((call, i) => (
-          <li key={i}>
-            <code>{call.name ?? 'unknown tool'}</code>
-            {call.args && Object.keys(call.args).length ? <code className="tool-args">{JSON.stringify(call.args)}</code> : null}
-            <span className={call.ok === false ? 'tool-status tool-failed' : 'tool-status'}>
-              {call.ok === true ? 'worked' : call.ok === false ? 'failed' : 'result not reported'}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </details>
-  );
-}
-
-function AnswerTurn({ answer }: { answer: AdvisorAnswer }) {
-  const summary = groundingSummary(answer.grounding);
-  return (
-    <>
-      {answer.fallback_used ? (
-        <Callout title="The language model was not used for this answer" tone="warning">
-          <p>
-            The built-in offline advisor answered instead
-            {answer.fallback_reason ? ` (${answer.fallback_reason})` : ''}. It reads the same data but phrases answers from templates.
-          </p>
-        </Callout>
-      ) : null}
-      <div className="answer-text">{answer.answer}</div>
-      <dl className="answer-meta">
-        <div>
-          <dt>Check</dt>
-          <dd>
-            <GroundingBadge grounding={answer.grounding} />
-          </dd>
-        </div>
-        <div>
-          <dt>Data date</dt>
-          <dd>{answer.as_of ? <DateText iso={answer.as_of} /> : <span className="muted">no figures looked up</span>}</dd>
-        </div>
-        <div>
-          <dt>Provider</dt>
-          <dd>
-            <code>{answer.provider}</code>
-          </dd>
-        </div>
-      </dl>
-      {summary.tone === 'warning' ? <p className="grounding-detail">{summary.detail}</p> : null}
-      <ToolCalls calls={answer.tool_calls} />
-    </>
-  );
-}
 
 export default function AdvisorPage() {
   usePageTitle('Advisor');
-  const meta = useMeta();
+  const phone = useMediaQuery(PHONE);
+  const outage = useOutage();
+  // Only for the names of the ports in the source line, which come as registry keys.
+  const ports = usePorts(false).data?.ports ?? [];
   // The conversation lives outside the page and the answer is added by the mutation's own
   // callbacks, so both survive leaving the page while a question is being answered.
   const chat = useAdvisorChat(chatHandlers);
   const { sessionId, turns, pendingSession } = useConversation();
   const waiting = pendingSession === sessionId;
-  const [draft, setDraft] = useState('');
-  const endRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const inputId = useId();
-  const hintId = useId();
+  const started = turns.length > 0 || waiting;
+  const question = useRef<HTMLLIElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const lastQuestion = turns.findLastIndex((t) => t.role === 'user');
 
+  // The reader goes on from the top of the last question, also when its answer is long. An
+  // answer moves the page only when the question is still in view.
+  const seen = useRef({ question: lastQuestion, turns: turns.length });
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [turns.length, waiting]);
+    const before = seen.current;
+    seen.current = { question: lastQuestion, turns: turns.length };
+    const element = question.current;
+    if (!element || turns.length <= before.turns) return;
+    const { top, bottom } = element.getBoundingClientRect();
+    if (lastQuestion !== before.question || (bottom > 0 && top < window.innerHeight)) element.scrollIntoView?.({ block: 'start' });
+    // What was pressed may be gone, such as an example or "Try again".
+    if (document.activeElement === document.body) element.focus({ preventScroll: true });
+  }, [lastQuestion, turns.length]);
 
-  const ask = (message: string, opts: { appendQuestion: boolean }) => {
+  const ask = (message: string, { again = false } = {}) => {
     const text = message.trim().slice(0, MAX_MESSAGE);
     if (!text || waiting) return;
-    const sid = advisorChat.asked(text, opts.appendQuestion);
+    const sid = advisorChat.asked(text, !again);
     chat.mutate({ message: text, sessionId: sid });
   };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!draft.trim() || waiting) return;
-    ask(draft, { appendQuestion: true });
-    setDraft('');
+  const askExample = (text: string) => {
+    ask(text);
+    // Not on a phone, where it would open the keyboard over the answer.
+    if (!phone) field.current?.focus({ preventScroll: true });
   };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      e.currentTarget.form?.requestSubmit();
-    }
-  };
-
   const newChat = () => {
     advisorChat.newChat(); // an answer still on its way to the old conversation is dropped
-    setDraft('');
-    inputRef.current?.focus();
+    if (!phone) field.current?.focus();
   };
 
-  const askExample = (question: string) => {
-    ask(question, { appendQuestion: true });
-    inputRef.current?.focus();
-  };
+  const messages = (
+    <div className="messages" role="log" aria-label="Conversation with the advisor">
+      {started ? null : <p className="muted">No questions yet. Type one below or start from an example.</p>}
+      <ol className="turns">
+        {turns.map((turn, i) => (
+          <li
+            key={turn.id}
+            ref={i === lastQuestion ? question : undefined}
+            tabIndex={i === lastQuestion ? -1 : undefined}
+            className={`turn turn-${turn.role}`}
+          >
+            {turn.role === 'user' ? (
+              <>
+                <span className="visually-hidden">You asked: </span>
+                {turn.text}
+              </>
+            ) : turn.role === 'assistant' && turn.answer ? (
+              <Answer answer={turn.answer} ports={ports} />
+            ) : (
+              <ErrorNotice
+                title="The advisor could not answer"
+                onRetry={turn.retry && i === turns.length - 1 && !waiting ? () => ask(turn.retry ?? '', { again: true }) : undefined}
+              >
+                <p>{turn.text}</p>
+              </ErrorNotice>
+            )}
+          </li>
+        ))}
+      </ol>
+      {waiting ? <Loading label="The advisor is looking this up" /> : null}
+    </div>
+  );
+  const newChatButton = (
+    <button type="button" className="button button-outline" onClick={newChat} disabled={!started}>
+      New chat
+    </button>
+  );
+  const head = (
+    <PageHead
+      title="Advisor"
+      lede="Ask about ship queues, berths and waiting times at US ports. The numbers in an answer are checked against the data."
+      aside={<PageDate />}
+    />
+  );
 
+  if (outage) {
+    return (
+      <>
+        {head}
+        <Outage outage={outage} />
+      </>
+    );
+  }
+  if (phone) {
+    return (
+      <>
+        {head}
+        <Band space="none" className="advisor">
+          {started ? (
+            <section className="advisor-talk" aria-labelledby="conversation-title">
+              <div className="advisor-head">
+                <SectionHeading id="conversation-title">Conversation</SectionHeading>
+                {newChatButton}
+                <p className="muted small">The conversation is kept for this browser tab only.</p>
+              </div>
+              {messages}
+            </section>
+          ) : (
+            <section className="advisor-first" aria-labelledby="examples-title">
+              <SectionHeading id="examples-title">Example questions</SectionHeading>
+              <ExampleQuestions onAsk={askExample} waiting={waiting} />
+              <p className="muted">{SCOPE}</p>
+            </section>
+          )}
+          <Fold label="How answers are checked">
+            <HowChecked />
+          </Fold>
+        </Band>
+        {/* Sticks to the bottom of the screen until the footer comes: it has to be the last thing on the page. */}
+        <AskForm phone waiting={waiting} examples={started} fieldRef={field} onAsk={ask} />
+      </>
+    );
+  }
   return (
     <>
-      <PageHead
-        title="Advisor"
-        aside={<PageDate />}
-        lede={
-          <>
-            Ask about ship queues, berths and waiting times at US ports. Answers use the same published figures as the rest of this
-            site
-            {meta.data ? (
-              <>
-                {' '}
-                (data date <DateText iso={meta.data.as_of} />)
-              </>
-            ) : null}
-            , and every number in an answer is checked against them.
-          </>
-        }
-      />
-      <Band space="none">
-        <Panel
-          title="Conversation"
-          className="advisor"
-          actions={
-            <button type="button" className="button button-outline" onClick={newChat} disabled={turns.length === 0 && !waiting}>
-              New chat
-            </button>
-          }
-        >
-          <div className="transcript" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation with the advisor">
-            {turns.length === 0 && !waiting ? (
-              <p className="muted">No questions yet. Type one below or start from an example.</p>
-            ) : null}
-            <ol className="turns">
-              {turns.map((turn, i) => (
-                <li key={turn.id} className={`turn turn-${turn.role}`}>
-                  <p className="turn-role">{turn.role === 'user' ? 'You' : turn.role === 'assistant' ? 'Advisor' : 'Not answered'}</p>
-                  {turn.role === 'assistant' && turn.answer ? (
-                    <AnswerTurn answer={turn.answer} />
-                  ) : turn.role === 'error' ? (
-                    <ErrorNotice title="The advisor could not answer">
-                      <p>{turn.text}</p>
-                      {turn.retry && i === turns.length - 1 ? (
-                        <button
-                          type="button"
-                          className="button button-outline"
-                          onClick={() => ask(turn.retry ?? '', { appendQuestion: false })}
-                          disabled={waiting}
-                        >
-                          Try again
-                        </button>
-                      ) : null}
-                    </ErrorNotice>
-                  ) : (
-                    <div className="turn-text">{turn.text}</div>
-                  )}
-                </li>
-              ))}
-            </ol>
-            {waiting ? <Loading label="The advisor is looking this up" /> : null}
-            <div ref={endRef} />
+      {head}
+      <Band space="none" className="advisor">
+        <section className="advisor-talk" aria-labelledby="conversation-title">
+          <div className="advisor-head">
+            <SectionHeading id="conversation-title">Conversation</SectionHeading>
+            {newChatButton}
           </div>
-
-          <form className="ask-form" onSubmit={submit}>
-            <label htmlFor={inputId} className="field-label">
-              Your question
-            </label>
-            <textarea
-              id={inputId}
-              ref={inputRef}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={onKeyDown}
-              rows={3}
-              maxLength={MAX_MESSAGE}
-              aria-describedby={hintId}
-              placeholder="For example: how many ships are waiting at Savannah?"
-            />
-            <div className="ask-row">
-              <p id={hintId} className="field-hint">
-                Enter sends, Shift+Enter starts a new line.
-                {draft.length > MAX_MESSAGE - 200 ? ` ${MAX_MESSAGE - draft.length} characters left.` : ''}
-              </p>
-              <button type="submit" className="button" disabled={waiting || !draft.trim()}>
-                {waiting ? 'Answering…' : 'Ask'}
-              </button>
-            </div>
-          </form>
-        </Panel>
-
-        <Panel title="Example questions">
-          <ul className="example-list">
-            {EXAMPLE_QUESTIONS.map((q) => (
-              <li key={q}>
-                <button type="button" className="example" onClick={() => askExample(q)} disabled={waiting}>
-                  {q}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="muted small">
-            The advisor only covers US port queues and how these figures are made. Conversation id <code>{sessionId.slice(0, 8)}</code>,
-            kept for this browser tab only.
-          </p>
-        </Panel>
+          {messages}
+          <AskForm phone={false} waiting={waiting} examples={false} fieldRef={field} onAsk={ask} />
+        </section>
+        <div className="advisor-help">
+          <section aria-labelledby="examples-title">
+            <SectionHeading id="examples-title" size="lead">
+              Example questions
+            </SectionHeading>
+            <ExampleQuestions onAsk={askExample} waiting={waiting} />
+            <p className="muted small">{SCOPE}</p>
+          </section>
+          <section aria-labelledby="how-checked-title">
+            <SectionHeading id="how-checked-title" size="lead">
+              How answers are checked
+            </SectionHeading>
+            <HowChecked />
+          </section>
+        </div>
       </Band>
     </>
   );

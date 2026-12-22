@@ -1,14 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { advisorAnswer, meta } from '../test/fixtures';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AdvisorAnswer } from '../api/types';
+import { advisorAnswer as fixture, meta, portsResponse } from '../test/fixtures';
 import { jsonResponse, mockApi } from '../test/http';
 import { renderPage } from '../test/render';
+import { checkResult, nameList, sourceLine } from './advisor/answerCheck';
 import { advisorChat, isTurn } from './advisorChat';
-import AdvisorPage, { groundingSummary } from './AdvisorPage';
+import AdvisorPage from './AdvisorPage';
 
+const advisorAnswer: AdvisorAnswer = { ...fixture, tool_calls: [{ name: 'get_port_status', args: { port: 'Savannah' }, ok: true }] };
 const SESSION_KEY = 'dockwise.advisor.session';
 const SPINNER = 'The advisor is looking this up…';
 
@@ -51,9 +54,25 @@ function heldChat(response: () => Response) {
   return () => release();
 }
 
+/** Finds the words of an answer, whose dates have an element of their own. */
+const saying = (text: string) => (_: string, element: Element | null) => element?.parentElement?.className === 'answer-text' && element.textContent === text;
+
 describe('AdvisorPage', () => {
-  it('sends the question with a stored session id and shows provider, grounding and data date', async () => {
-    const fetchMock = mockApi({ '/meta': meta, '/advisor/chat': advisorAnswer });
+  it('sets the lines of a comparison as a list, and nothing else of the text as markup', async () => {
+    const answer = 'Comparison on 2026-09-30:\n- Charleston: 0.1 waiting, median wait 0 h\n- Savannah: 3.1 waiting\n**Fewest** <b>ships</b> waiting: Charleston.';
+    mockApi({ '/meta': meta, '/ports': portsResponse, '/advisor/chat': { ...advisorAnswer, answer } });
+    const user = userEvent.setup();
+    renderPage(<AdvisorPage />);
+    await user.type(screen.getByLabelText('Your question'), 'Compare them');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    const line = await screen.findByText(/^Savannah: 3.1 waiting$/);
+    expect(line.parentElement?.tagName).toBe('UL');
+    expect(line.parentElement).toHaveTextContent('Charleston: 0.1 waiting, median wait 0 hSavannah: 3.1 waiting');
+    expect(screen.getByText('**Fewest** <b>ships</b> waiting: Charleston.')).toBeInTheDocument();
+  });
+
+  it('sends the question with a stored session id, and says what was checked and where the figures come from', async () => {
+    const fetchMock = mockApi({ '/meta': meta, '/ports': portsResponse, '/advisor/chat': advisorAnswer });
     const user = userEvent.setup();
     renderPage(<AdvisorPage />);
 
@@ -61,15 +80,17 @@ describe('AdvisorPage', () => {
     expect(sessionId).toMatch(/^[0-9a-f-]{36}$/);
 
     await user.type(screen.getByLabelText('Your question'), 'How many ships are waiting at Savannah?');
-    await user.click(screen.getByRole('button', { name: 'Ask' }));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
 
     const log = screen.getByRole('log');
-    expect(await within(log).findByText(advisorAnswer.answer)).toBeInTheDocument();
-    expect(within(log).getByText('How many ships are waiting at Savannah?')).toBeInTheDocument();
-    expect(within(log).getByText('offline')).toBeInTheDocument();
-    expect(within(log).getByText('1 number checked, matches the data')).toBeInTheDocument();
+    expect(await within(log).findByText(saying(advisorAnswer.answer))).toBeInTheDocument();
+    expect(log).toHaveTextContent('You asked: How many ships are waiting at Savannah?');
+    expect(within(log).getByText('1 number checked, found in the data')).toBeInTheDocument();
     expect(within(log).getByText('Mar 18, 2025')).toBeInTheDocument();
-    expect(within(log).getByText('Data lookups (1)')).toBeInTheDocument();
+    expect(within(log).getByText('Source: Port status, Savannah')).toBeInTheDocument();
+    // For developers, not for readers: the provider, the tool names, the conversation id.
+    expect(log).not.toHaveTextContent(/offline|get_port_status/);
+    expect(document.body).not.toHaveTextContent(String(sessionId).slice(0, 8));
 
     const chatCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/advisor/chat'));
     expect(JSON.parse(String(chatCall?.[1]?.body))).toEqual({
@@ -93,10 +114,11 @@ describe('AdvisorPage', () => {
     renderPage(<AdvisorPage />);
     await user.click(screen.getByRole('button', { name: 'Compare Charleston and Savannah.' }));
 
-    const warning = await screen.findByRole('complementary', { name: 'The language model was not used for this answer' });
-    expect(warning).toHaveTextContent('rate limited');
-    expect(screen.getByText('1 number not found in the data')).toBeInTheDocument();
-    expect(screen.getByText(/Check these against the port pages before relying on them: 42\.0/)).toBeInTheDocument();
+    expect(await screen.findByText(/^The language model was not used for this answer/)).toHaveTextContent('(rate limited)');
+    expect(screen.getByText('1 number not found in the data: 42.0')).toBeInTheDocument();
+    expect(screen.getByText('Check it against the port pages before you rely on it.')).toBeInTheDocument();
+    // The answer itself is not changed.
+    expect(screen.getByText(saying(advisorAnswer.answer))).toBeInTheDocument();
   });
 
   it('shows a failed request as an error with a retry, never as an answer', async () => {
@@ -116,9 +138,10 @@ describe('AdvisorPage', () => {
     expect(alert).toHaveTextContent('The advisor could not answer');
     expect(alert).toHaveTextContent('No data snapshot is published');
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText(advisorAnswer.answer)).toBeInTheDocument();
+    expect(await screen.findByText(saying(advisorAnswer.answer))).toBeInTheDocument();
     // The question was not repeated in the transcript.
     expect(screen.getAllByText('Savannah?')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('starts a new chat with a new session id and an empty transcript', async () => {
@@ -127,10 +150,10 @@ describe('AdvisorPage', () => {
     renderPage(<AdvisorPage />);
     const first = window.sessionStorage.getItem(SESSION_KEY);
     await user.click(screen.getByRole('button', { name: 'How many ships are waiting at Savannah?' }));
-    await screen.findByText(advisorAnswer.answer);
+    await screen.findByText(saying(advisorAnswer.answer));
 
     await user.click(screen.getByRole('button', { name: 'New chat' }));
-    await waitFor(() => expect(screen.queryByText(advisorAnswer.answer)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(saying(advisorAnswer.answer))).not.toBeInTheDocument());
     const second = window.sessionStorage.getItem(SESSION_KEY);
     expect(second).toMatch(/^[0-9a-f-]{36}$/);
     expect(second).not.toBe(first);
@@ -150,7 +173,7 @@ describe('AdvisorPage', () => {
     await act(() => router.navigate('/advisor'));
     expect(screen.getByText('Savannah?')).toBeInTheDocument();
     expect(screen.getByText(SPINNER)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Answering…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true');
 
     // Leave again; the answer arrives while the page is closed.
     await act(() => router.navigate('/elsewhere'));
@@ -159,7 +182,7 @@ describe('AdvisorPage', () => {
     await act(() => router.navigate('/advisor'));
 
     const log = screen.getByRole('log');
-    expect(within(log).getByText(advisorAnswer.answer)).toBeInTheDocument();
+    expect(within(log).getByText(saying(advisorAnswer.answer))).toBeInTheDocument();
     expect(within(log).getByText('Savannah?')).toBeInTheDocument();
     expect(screen.queryByText(SPINNER)).not.toBeInTheDocument();
     expect(JSON.parse(window.sessionStorage.getItem('dockwise.advisor.transcript') ?? '[]')).toHaveLength(2);
@@ -195,16 +218,138 @@ describe('AdvisorPage', () => {
     expect(screen.queryByText(SPINNER)).not.toBeInTheDocument();
     release();
     await waitFor(() => expect(client.isMutating()).toBe(0));
-    expect(screen.queryByText(advisorAnswer.answer)).not.toBeInTheDocument();
+    expect(screen.queryByText(saying(advisorAnswer.answer))).not.toBeInTheDocument();
     expect(screen.getByText('No questions yet. Type one below or start from an example.')).toBeInTheDocument();
   });
 });
 
+describe('the question field', () => {
+  it('sends on Enter, not on Shift and Enter and not while a word is being composed', async () => {
+    const fetchMock = mockApi({ '/meta': meta, '/advisor/chat': advisorAnswer });
+    const asked = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/advisor/chat')).length;
+    const user = userEvent.setup();
+    renderPage(<AdvisorPage />);
+    const field = screen.getByLabelText('Your question');
+    await user.type(field, 'Savannah?{Shift>}{Enter}{/Shift}');
+    expect(field).toHaveValue('Savannah?\n');
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    expect(asked()).toBe(0);
+    await user.type(field, '{Enter}');
+    await waitFor(() => expect(asked()).toBe(1));
+    expect(field).toHaveValue('');
+  });
+
+  it('says how many characters are left near the end, and not before', () => {
+    mockApi({ '/meta': meta });
+    renderPage(<AdvisorPage />);
+    const field = screen.getByLabelText('Your question');
+    expect(field).toHaveAccessibleDescription('Enter sends, Shift and Enter starts a new line');
+    fireEvent.change(field, { target: { value: 'a'.repeat(1850) } });
+    expect(field).toHaveAccessibleDescription('150 characters left');
+  });
+
+  it('takes no second question while an answer is on its way, and keeps the focus', async () => {
+    const release = heldChat(() => jsonResponse(advisorAnswer));
+    const user = userEvent.setup();
+    renderPage(<AdvisorPage />);
+    const field = screen.getByLabelText('Your question');
+    await user.type(field, 'Savannah?{Enter}');
+    await screen.findByText(SPINNER);
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('readonly');
+    await user.click(screen.getByRole('button', { name: 'Compare Charleston and Savannah.' }));
+    expect(within(screen.getByRole('log')).queryByText('Compare Charleston and Savannah.')).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByText(saying(advisorAnswer.answer))).toBeInTheDocument();
+  });
+});
+
+describe('on a phone', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('opens with the examples and folds them into the ask bar once there is a conversation', async () => {
+    mockApi({ '/meta': meta, '/advisor/chat': advisorAnswer });
+    const user = userEvent.setup();
+    renderPage(<AdvisorPage />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Example questions' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Conversation' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'How many ships are waiting at Savannah?' }));
+    expect(await screen.findByText(saying(advisorAnswer.answer))).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Conversation' })).toBeInTheDocument();
+    // The pressed example is gone, so the focus is on the question it asked.
+    expect(document.activeElement).toHaveTextContent('How many ships are waiting at Savannah?');
+
+    const row = screen.getByRole('button', { name: 'Example questions' });
+    expect(screen.queryByRole('button', { name: 'Compare Charleston and Savannah.' })).not.toBeInTheDocument();
+    await user.click(row);
+    await user.keyboard('{Escape}');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(row).toHaveFocus();
+    await user.click(row);
+    await user.click(screen.getByRole('button', { name: 'Compare Charleston and Savannah.' }));
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(screen.getAllByText(saying(advisorAnswer.answer))).toHaveLength(2));
+  });
+
+  it('starts a new line on Enter: only the button sends', async () => {
+    mockApi({ '/meta': meta, '/advisor/chat': advisorAnswer });
+    const user = userEvent.setup();
+    renderPage(<AdvisorPage />);
+    const field = screen.getByLabelText('Your question');
+    await user.type(field, 'Savannah?{Enter}');
+    expect(field).toHaveValue('Savannah?\n');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(saying(advisorAnswer.answer))).toBeInTheDocument();
+  });
+});
+
 describe('advisor helpers', () => {
-  it('describes the grounding check', () => {
-    expect(groundingSummary({ numbers_checked: 0, ungrounded: [], grounded: true }).label).toBe('No figures to check');
-    expect(groundingSummary({ numbers_checked: 4, ungrounded: [], grounded: true }).tone).toBe('ok');
-    expect(groundingSummary({ numbers_checked: 4, ungrounded: ['1', '2'], grounded: false }).label).toBe('2 numbers not found in the data');
+  const check = (numbers_checked: number, ungrounded: string[] = [], answer = 'words') =>
+    checkResult({ answer, grounding: { numbers_checked, ungrounded, grounded: ungrounded.length === 0 } });
+
+  it('says what the number check found, and no more', () => {
+    expect(check(6)).toEqual({ icon: 'check', label: '6 numbers checked, all found in the data' });
+    expect(check(1).label).toBe('1 number checked, found in the data');
+    expect(check(4, ['17', '240'])).toEqual({
+      icon: 'info',
+      label: '2 numbers not found in the data: 17, 240',
+      advice: 'Check them against the port pages before you rely on them.',
+    });
+  });
+
+  it('does not call an answer without figures when it only repeats text with figures, which is not counted', () => {
+    expect(check(0).label).toBe('No figures to check');
+    expect(check(0, [], 'Backtest: off by 1.07 ships on average.').label).toBe('No numbers checked');
+  });
+
+  it('names each source once, with the names of the ports, and only lookups that worked', () => {
+    const line = (tool_calls: AdvisorAnswer['tool_calls'], ports: string[] = []) => sourceLine({ tool_calls, ports }, portsResponse.ports);
+    expect(line([{ name: 'compare_ports', args: { ports: ['Charleston', 'Savannah'] }, ok: true }])).toBe(
+      'Source: Port comparison, Charleston and Savannah',
+    );
+    expect(
+      line([
+        { name: 'get_port_status', args: { port: 'savannah' }, ok: true },
+        { name: 'get_port_status', args: { port: 'Savannah' }, ok: true },
+        { name: 'get_forecast', args: { port: 'Atlantis' }, ok: false },
+        { name: 'explain_method', args: { topic: 'waiting' }, ok: true },
+      ], ['Savannah']),
+    ).toBe('Sources: Port status, Savannah; Method notes');
+    expect(line([{ name: 'rank_ports', args: { region: 'Gulf Coast' }, ok: true }])).toBe('Source: Port ranking, Gulf Coast');
+    expect(line([{ name: 'get_anomalies', args: {}, ok: true }], ['Savannah'])).toBe('Source: Flagged periods, Savannah');
+    expect(line([])).toBeNull();
+    expect(nameList(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more');
   });
 
   it('accepts only well-formed stored turns', () => {

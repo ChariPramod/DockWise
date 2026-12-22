@@ -79,10 +79,14 @@ export const advisorChat = {
 
   getSnapshot: current,
 
-  /** A question goes out: show it (a retry is already shown) and wait for its answer. Returns the conversation id. */
+  /**
+   * A question goes out: show it and wait for its answer. When it is asked again it is
+   * already shown, and the error under it goes. Returns the conversation id.
+   */
   asked(text: string, appendQuestion: boolean): string {
     const c = current();
-    update({ ...c, turns: appendQuestion ? [...c.turns, turn('user', text)] : c.turns, pendingSession: c.sessionId });
+    const turns = appendQuestion ? [...c.turns, turn('user', text)] : c.turns.at(-1)?.role === 'error' ? c.turns.slice(0, -1) : c.turns;
+    update({ ...c, turns, pendingSession: c.sessionId });
     return c.sessionId;
   },
 
