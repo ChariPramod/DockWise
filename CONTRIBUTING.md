@@ -57,7 +57,7 @@ anything:
 uv run dockwise data-pack
 uv run dockwise models run anomaly labels     # a few seconds
 uv run dockwise models compare                # "same as the reference"
-uv run dockwise models run                    # everything; allow 15 to 45 minutes
+uv run dockwise models run                    # everything; 6 minutes on an Apple M5, longer on older machines
 ```
 
 Then change the code, run the model again, and `models compare` lists every

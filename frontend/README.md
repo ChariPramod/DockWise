@@ -7,8 +7,8 @@ status itself.
 
 Vite, React 19, TypeScript (strict), React Router, TanStack Query, Leaflet
 (react-leaflet) and Recharts. Plain CSS in one stylesheet. No UI kit, analytics, trackers
-or external fonts. The only third-party requests are map tiles (CARTO, from OpenStreetMap
-data, credited on the map).
+or external fonts. The only third-party requests are map tiles (USGS National Map, no key
+needed, credited on the map).
 
 ## Run it with the backend
 
@@ -84,8 +84,8 @@ Put them in `.env.local` (see `.env.example`) or in the environment.
 |---|---|---|
 | `VITE_API_BASE` | `http://127.0.0.1:8000` | API origin, without `/api/v3`. `/` (or empty) means the page's own origin |
 | `DOCKWISE_API_PROXY` | `http://127.0.0.1:8000` | Where the dev and preview servers forward `/api`. Only matters with `VITE_API_BASE=/` |
-| `VITE_TILE_URL` | CARTO Positron | Map tile URL template |
-| `VITE_TILE_ATTRIBUTION` | OpenStreetMap and CARTO credit | Attribution for those tiles (HTML) |
+| `VITE_TILE_URL` | USGS National Map | Map tile URL template |
+| `VITE_TILE_ATTRIBUTION` | none | Credit for the tiles of `VITE_TILE_URL` (HTML). The default tiles carry their own |
 | `VITE_DOCS_BASE` | unset | http(s) base that turns docs paths from `/explain` (e.g. `docs/PLAN.md#…`) into links; unset shows them as text |
 
 ## Pages

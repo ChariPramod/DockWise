@@ -54,8 +54,8 @@ class Asset:
 
 
 ASSETS = {
-    "demo": Asset("dockwise-demo-2026-09-30.tar.gz", "61ec5960c05c6e84fc38b55d3c11d767e04c2d02462b2d0eb4794240dc7f3466"),
-    "data-pack": Asset("dockwise-data-pack-2026-09-30.tar.gz", "b69a16cc5a02a40a1bd2b938cb61187217b935aaebf7abcee7968e22241ca502"),
+    "demo": Asset("dockwise-demo-2026-09-30.tar.gz", "048bfbcbe5fb3f393a781b703658cadb9e19c827423a66bca0273f59a3bc02a8"),
+    "data-pack": Asset("dockwise-data-pack-2026-09-30.tar.gz", "e3ce1d0ee364e4f1df78c230b8c025314335dc208359efbe6c1e05cbdea5fb15"),
 }
 
 

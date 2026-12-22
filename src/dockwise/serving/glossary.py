@@ -66,7 +66,7 @@ ENTRIES: tuple[Entry, ...] = (
           "NOAA publishes its AIS archive quarterly, so archive-based figures describe a date months in the "
           "past; every answer states that date. A live AIS feed would make the same figures current within "
           "the hour; until it is connected, nothing here describes today.",
-          "docs/PLAN.md#7-hosting"),
+          "docs/PLAN.md#7-where-to-run-it"),
     Entry("ais", "AIS", "ais automatic identification system transponder position report",
           "AIS (Automatic Identification System) is the radio transponder large ships must carry. It "
           "broadcasts identity, position, speed, course and navigational status every few seconds to minutes.",
@@ -134,7 +134,7 @@ ENTRIES: tuple[Entry, ...] = (
           "headline count covers all cargo ships, of which container ships are only a part; the "
           "container-ship tag misses ships that have never berthed in the data; small ports have too few "
           "ships for stable statistics; and the archive is months old.",
-          "docs/PLAN.md#5-new-approach"),
+          "docs/PLAN.md#5-the-new-approach"),
     Entry("monitored", "Monitored ports", "monitored coverage which ports covered list",
           "A port is monitored when, over the last year, at least one ship was at berth or waiting there on "
           "an average day, and its recorded location is in US waters. Others are listed without a status.",

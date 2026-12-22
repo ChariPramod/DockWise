@@ -25,6 +25,7 @@ the user wants instead of acting on the guess.
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 from dataclasses import dataclass
@@ -164,6 +165,17 @@ class KeywordIntentModel:
 # ── learned ───────────────────────────────────────────────────────────────────
 
 
+def _strength(c: float) -> dict[str, float]:
+    """The regularisation argument under the name the installed scikit-learn uses.
+
+    scikit-learn 1.10 renamed `C` to `alpha` (= 1/C) and needs Python 3.12; on
+    Python 3.11 the lockfile installs 1.9, which only knows `C`.
+    """
+    if "alpha" in inspect.signature(LogisticRegression).parameters:
+        return {"alpha": 1.0 / c}
+    return {"C": c}
+
+
 class IntentModel:
     name = "tfidf_logreg"
 
@@ -181,7 +193,7 @@ class IntentModel:
                         ]
                     ),
                 ),
-                ("clf", LogisticRegression(alpha=1.0 / c, max_iter=5000, class_weight="balanced")),
+                ("clf", LogisticRegression(**_strength(c), max_iter=5000, class_weight="balanced")),
             ]
         )
 

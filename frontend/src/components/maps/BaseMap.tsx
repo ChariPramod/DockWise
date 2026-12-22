@@ -2,9 +2,16 @@ import type { LatLngBoundsLiteral } from 'leaflet';
 import { useEffect } from 'react';
 import { TileLayer, useMap } from 'react-leaflet';
 
-const DEFAULT_TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-const DEFAULT_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// USGS National Map: US government data, no key needed. Its tile order is z/y/x, and it has no
+// tiles above zoom 16. Some open-sea tiles do not exist, which leaves plain background there.
+const DEFAULT_TILES = {
+  url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
+  attribution:
+    'Map: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS National Map</a>',
+  maxNativeZoom: 16,
+  // It is a colourful map: fade it so that the status marks stand out.
+  opacity: 0.55,
+};
 
 export const LOWER_48: LatLngBoundsLiteral = [
   [24.3, -125.0],
@@ -19,10 +26,14 @@ export const ALASKA: LatLngBoundsLiteral = [
   [71.5, -129.5],
 ];
 
-/** Basemap tiles with their required credit. Configurable with VITE_TILE_URL / VITE_TILE_ATTRIBUTION. */
+/**
+ * Basemap tiles with their required credit. VITE_TILE_URL replaces the default source;
+ * VITE_TILE_ATTRIBUTION is the credit for it.
+ */
 export function BaseTiles() {
-  const url = import.meta.env.VITE_TILE_URL?.trim() || DEFAULT_TILE_URL;
-  const attribution = import.meta.env.VITE_TILE_ATTRIBUTION?.trim() || DEFAULT_ATTRIBUTION;
+  const url = import.meta.env.VITE_TILE_URL?.trim();
+  const attribution = import.meta.env.VITE_TILE_ATTRIBUTION?.trim();
+  if (!url) return <TileLayer {...DEFAULT_TILES} maxZoom={19} />;
   return <TileLayer url={url} attribution={attribution} subdomains="abcd" maxZoom={19} />;
 }
 

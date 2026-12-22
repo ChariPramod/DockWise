@@ -1,5 +1,7 @@
 import json
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -355,6 +357,20 @@ def test_wait_estimate_is_for_a_ship_arriving_the_day_after_the_data_date(snapsh
     assert "arriving the day after the data date" in method and "arriving on the data date" not in method
     spec = next(s["description"] for s in tools.SPECS if s["name"] == "get_wait_estimate")
     assert "day after the data date" in spec and "day after the data date" in agent.SYSTEM_PROMPT
+
+
+def test_every_glossary_source_names_a_file_and_heading_that_exist():
+    from dockwise.serving import glossary
+
+    root = Path(__file__).resolve().parents[1]
+    for entry in glossary.ENTRIES:
+        path, _, anchor = entry.source.partition("#")
+        text = (root / path).read_text(encoding="utf-8")
+        if anchor:
+            headings = re.findall(r"^#+ (.+)$", text, flags=re.M)
+            # GitHub's rule: lower case, punctuation dropped, spaces to hyphens.
+            slugs = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+            assert anchor in slugs, f"{entry.key}: {entry.source}"
 
 
 # ── a missing ship list (S13) ─────────────────────────────────────────────────

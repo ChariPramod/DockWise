@@ -13,7 +13,7 @@ project. It does not cover the data, which keeps the terms of its source.
 | Country outlines | [Natural Earth](https://www.naturalearthdata.com/) | public domain |
 | Disruption events in `src/dockwise/models/data/port_disruptions.json` | compiled for this project from public notices; each entry cites its source | MIT, like the code |
 | Ship counts in `docs/research/data/` | counted from [Open Waters AIS](https://openwaters.io/ais/) and its sources, including [AISHub contributors](https://www.aishub.net/) | counts only; credit both |
-| Map tiles shown by the frontend | [CARTO](https://carto.com/attributions), from [OpenStreetMap](https://www.openstreetmap.org/copyright) | credited on the map; CARTO's own terms apply to the tile service |
+| Map tiles shown by the frontend | [USGS National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map) | US government work, credited on the map. The tiles are loaded by the browser and are not part of any download |
 
 The downloads made by `dockwise demo` and `dockwise data-pack` hold data from
 the first four rows, and PortWatch's port names, ids and coordinates. So the

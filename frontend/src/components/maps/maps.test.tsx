@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { aberdeen, albany, charleston, savannah } from '../../test/fixtures';
 import { markerDiameter } from './markers';
 import { PortMap } from './PortMap';
@@ -24,6 +24,38 @@ function markers(container: HTMLElement) {
   return Array.from(container.querySelectorAll<HTMLElement>('.leaflet-marker-icon'));
 }
 
+describe('map tiles', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  function firstTile() {
+    const { container } = render(
+      <MemoryRouter>
+        <PortMap ports={[savannah]} fitToPorts={false} />
+      </MemoryRouter>,
+    );
+    return {
+      src: container.querySelector<HTMLImageElement>('img.leaflet-tile')?.src ?? '',
+      credit: container.querySelector('.leaflet-control-attribution')?.textContent ?? '',
+    };
+  }
+
+  it('come from a source that needs no key', () => {
+    vi.stubEnv('VITE_TILE_URL', '');
+    const { src, credit } = firstTile();
+    expect(src).toMatch(/^https:\/\/basemap\.nationalmap\.gov\/.+\/tile\/\d+\/\d+\/\d+$/);
+    expect(credit).toContain('USGS National Map');
+  });
+
+  it('can come from another source, with its own credit', () => {
+    vi.stubEnv('VITE_TILE_URL', 'https://tiles.example.org/{z}/{x}/{y}.png');
+    vi.stubEnv('VITE_TILE_ATTRIBUTION', 'Example tiles');
+    const { src, credit } = firstTile();
+    expect(src).toMatch(/^https:\/\/tiles\.example\.org\/\d+\/\d+\/\d+\.png$/);
+    expect(credit).toContain('Example tiles');
+    expect(credit).not.toContain('USGS');
+  });
+});
+
 describe('PortMap', () => {
   it('draws one keyboard-focusable, named marker per located port', () => {
     const { container } = render(
@@ -42,7 +74,7 @@ describe('PortMap', () => {
     expect(titles).toContain('Albany: no figure for ships waiting, status No status');
     expect(screen.getByRole('link', { name: 'Skip map: same figures in the table' })).toHaveAttribute('href', '#ports-table');
     expect(screen.getByRole('list', { name: 'Marker shape and colour: status' })).toHaveTextContent('No figure');
-    expect(container.querySelector('.leaflet-control-attribution')).toHaveTextContent('OpenStreetMap');
+    expect(container.querySelector('.leaflet-control-attribution')).toHaveTextContent('USGS National Map');
   });
 
   it('opens a popup with the figures and a link to the port page', async () => {
