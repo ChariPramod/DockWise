@@ -78,9 +78,10 @@ A new colour or size goes into `tokens.css` with a comment, not into a page.
 ## Layout
 
 From 1024 px up, every band has a ruled line at both margins, with a tick every 36 px and a
-longer one every fifth. Text starts one `--inset` inside it: put it in a `<Panel>`, in `.inset`,
-or in `.split` with `.split-side` (a quarter) and `.split-main` (three quarters). Below 1024 px
-there is one column and no ruled lines.
+longer one every fifth. Text starts one `--inset` inside it: put it in `.inset`
+or in `.split` with `.split-side` (a quarter) and `.split-main` (three quarters). A band whose
+heading has the quarter to itself also gets a ruled line between the two: add `.split-ruled`.
+Below 1024 px there is one column and no ruled lines.
 
 | Width | Changes |
 |---|---|
@@ -94,9 +95,9 @@ there is one column and no ruled lines.
 | Part | Use |
 |---|---|
 | `<Band tone space rails line as>` | A strip as wide as the window |
-| `<PageHead title lede eyebrow aside size>` | The dark band that opens a page, with its only `h1`. `size="lg"` for a port's name |
+| `<PageHead title lede eyebrow aside size backdrop>` | The dark band that opens a page, with its only `h1`. `size="lg"` for a port's name. `backdrop` lies behind it all |
+| `<DepthDrawing scale without>` | Depth lines and soundings behind a page head, of no real place. `scale` is 1.4 behind the name of a port. `without` leaves out soundings that would run into text, as "x,y" |
 | `<SectionHeading level size tick lede>` | A heading with the thick mark on the ruled line. `level` is its rank, `size` its look (`h1`, `h2`, `h3`, `lead`) |
-| `<Panel title dataDate actions description id>` | A section of a tool page: heading, data date, hairline to the next one. It keeps a rendering error to itself |
 | `.slab`, `.slab-seam` | The white sheet, and the class that pulls it over the band above |
 | `<Num value format unit waiting missing>` | A figure, or its dash when the API sent `null`. `waiting` for waiting ships |
 | `<Missing reason inline>` | The drawn dash. `inline` writes the reason beside it. Without it only screen readers get the reason, so write it as the note of the figure |
@@ -107,11 +108,16 @@ there is one column and no ruled lines.
 | `<PageDate>` | The data date for the head of a page, with the age of the archive: "Archive, 83 days old". Once on every page. It has its own loading and error states |
 | `<DateText iso weekday long>` | A date in a sentence or a table |
 | `<StatusBadge status monitored size note>` | Shape, word and an optional note |
-| `<StatusLegend>` | The three levels, with or without their rules |
 | `<PercentileBar waiting normal size>` | A queue against its own past year. `size="inline"` for a table row |
-| `<ChartLegend items>`, `<LegendKey item>` | The keys of a chart or map: `line`, `band`, `dot`, `square`, `ring`, `anchorage`, `guide` |
+| `<ThresholdBar peak threshold>` | How far a flagged period went over its port's own limit: `observed` and `expected` of an anomaly. A picture only, so write both figures beside it. Not for kinds other than `queue_above_95th_percentile` (`hasThreshold(period)`), which have no threshold |
+| `<FlaggedPeriod period lead to>` | One flagged period with its parts under each other. `lead` is `port` (default) or `dates`, for a page about one port. `to` makes the whole block a link. In a list: `<ol className="flagged-list">` |
+| `<PeriodDates period>`, `periodNote(period)` | "Sep 28 to 29, 2026" and "2 days, peak on Sep 28", for a table of flagged periods |
+| `<Fold label level>` | A row that opens in place, for text that stands open on a wide page and would be long on a phone. Render it only there: `useMediaQuery(PHONE)` |
+| `<ChartLegend items>`, `<LegendKey item>` | The keys of a chart or map: `line`, `points`, `band`, `dot`, `square`, `ring`, `anchorage`, `guide` |
 | `<TooltipBox>`, `<TooltipRow>` | The readout of a chart |
 | `<DataTableDisclosure>` | "Show the figures as a table" |
+| `<ChartFrame title level date dateLabel control legend note table busy>` | Around every chart, see [Charts](#charts) |
+| `<ChartTable label note wide>`, `<ChartLoading label>` | The figures of a chart, and what stands in its place while they load |
 | `.button`, `-secondary`, `-outline`, `-ghost`, `-sm`, `-lg` | Buttons, and links that look like one. The plain class is the filled one |
 | `.arrow-link`, `-sm`, `-lg` | A link that leads on: the words, then `<Icon name="arrow-right">` |
 | `<SegmentedControl options value size>` | Two to six choices, as wide as the page on a phone |
@@ -142,6 +148,80 @@ zero.
 | The list is empty | `<EmptyState title>`, a box with "0" |
 
 None of them is red or amber. Those colours are for the status of a port.
+
+## Charts
+
+A chart stands in a `<ChartFrame>`, from `components/charts/ChartFrame.tsx`. The frame has no
+data of its own. From top to bottom, and what is left out takes no room:
+
+| Prop | Holds |
+|---|---|
+| `title`, `level` | What the chart shows and for which window: "Houston queue, past 90 days". An `h3`, unless `level` says 2 or 4 |
+| `date`, `dateLabel` | The data date under the title. Leave `date` out while it is not known |
+| `control` | One or two `<SegmentedControl size="sm">`: right of the title, on a phone under it |
+| `legend` | A `<ChartLegend>` |
+| `children` | The chart. While it loads a `<ChartLoading label="Loading the queue history">`, and after a failure an `<ErrorState>`, so the title and the control stay |
+| `note` | One or two sentences, at most 620 px wide |
+| `table` | A `<ChartTable label note>` with `<thead>` and `<tbody>`, newest day first. It opens from "Show the figures as a table" and shows seven rows of all of them. `wide` for more than three columns |
+| `busy` | Figures of an earlier choice are still on screen: the chart is dimmed |
+
+The four charts bring their own frame:
+
+| Chart | Props |
+|---|---|
+| `<ValidationChart>` | `port` names the place in the title ("Savannah", "All US ports") and `points` are its entries of `/validation`. `period="held-out"` keeps the dates from 2024 on that set no counting rule, the default `"all"` draws every date and marks where they begin. `note` is the sentence under the chart, `title` and `level` replace the title and its rank, `frame={false}` leaves the drawing and its legend only |
+| `<QueueChart>` | `data` is the answer of `/ports/{port}/queue`. `title` names the port and the window |
+| `<ForecastChart>` | `forecast` is the answer of `/ports/{port}/forecast` with `available: true`, and `observed` the ships waiting on the data date |
+| `<CompareChart>` | `series` has two to four ports with `key`, `label`, `points` and a `slot` from 0 to 3, which sets the colour and the marker. `measure` is `waiting` or `at_berth`, `start` and `end` the window |
+
+All four also take `level`, `control` and `busy`. They are drawn as SVG with the parts in
+`Plot.tsx`: `usePlotBox` measures the place, `<Plot>` draws the axes and lets a reader pick a
+day, `<PlotLine>` draws a series and stops where days are missing. A new chart needs:
+
+- a `name` that says what, where and when, and `words(i)`, the figures of one day as a sentence.
+  The arrow keys, Home and End read it to screen readers. Moving the mouse announces nothing.
+- no labels in the plot under 560 px of width (`box.compact`): the legend has the figures there.
+- a dot only where a day stands alone or the days were sampled, never one on every day.
+
+## Maps
+
+The page of a port has it all in one part: `<VesselMap vessels port portName at hour>` is the
+chart with its ships, key, footnotes and the card of a ship. The overview has another:
+`<PortMap ports region refit tableId>` is the national map with its marks, names, key, notes and
+the card of a port. A new `refit` brings the view back after the reader has moved it.
+
+A map is a `<ChartMap bounds port padding still>` from `components/maps/BaseMap.tsx`, and fills
+its parent. `land={false}` leaves its land out, for a map that has its own, and `onMoved` tells
+when the reader has moved it away from `bounds`. Everything on it is a child of it, from back to
+front: water, anchorages, land, grid, coast, names, marks, cards. Below 490 px of map width
+(`SMALL_MAP`) the parts turn small by themselves.
+
+| Part | Use |
+|---|---|
+| `<PortMarks ports first taken open onPick marks>` | The ports of the national map, as buttons, and their names. `taken` lists the parts of the map with a note on them, where no name may stand |
+| `<ShipMarks vessels size onOpen open>` | The ships of one port: magenta dots wait, teal squares are at berth, grey rings are idle. See below |
+| `<PlaceNames names>` | Names of places and waters, with their positions in `places.ts`: `PLACES.houston.names`, and `PLACES.houston.bounds` for the area. They were set by hand, so that they cover no ships |
+| `<PortName port name at ships>` | The name of a port without such a list. It looks for a free place around the port |
+| `<Graticule>` | Lines of latitude and longitude. Not on a small map |
+| `<ScaleBar marks>` | 1 to 20 nautical miles, lower right; upper right on a small map. On the left side where it would lie on one of the `marks` |
+| `<ShipLegend vessels anchorage hour>` | The key of a map of ships, with their counts and the hour. It stands under the map |
+| `<EdgeScale map>` | Degrees outside the frame. It stands beside the `<ChartMap>`, not in it |
+| `<MapCard at ring title onClose>` | What a mark says when it is open: a card beside the mark, with a pointer to it. `at` is the position, `ring` the radius of the ring around the mark. It closes on Escape, on a press elsewhere and when the map moves |
+| `<DockedCard title onClose>` | The same card in the page, under a map that is too narrow for it |
+
+`<ShipMarks>` takes:
+
+| Prop | Holds |
+|---|---|
+| `vessels` | `items` of `/ports/{port}/vessels`. Ships without a position are left out |
+| `size` | `md` or `sm`. Without it the width of the map decides |
+| `onOpen` | Makes the marks open. Called with the ship nearest to a press, or `null` for a press beside them all. Without it the marks are a picture |
+| `open` | The ship that is open. It gets a ring |
+
+The marks follow the band around them, so they need nothing for a dark one. They are no stops
+for the keyboard and say nothing to a screen reader: give the map a label with the counts
+(`shipMapLabel`), and where they open also a list of the ships. A card never shows the name or
+the number of a ship.
 
 ## Where styles go
 

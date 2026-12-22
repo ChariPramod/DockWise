@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { STATUS_LEVELS, statusMeta, type StatusShape } from '../lib/display';
+import { statusMeta, type StatusShape } from '../lib/display';
 import { cx } from '../lib/misc';
 
 /** The status shapes on a 24 grid, drawn to look equally large. */
@@ -50,25 +50,5 @@ export function StatusBadge({ status, monitored = true, size = 'md', note }: Sta
       <span className="status-label">{meta.label}</span>
       {note ? <span className="status-note">{note}</span> : null}
     </span>
-  );
-}
-
-/** Legend for the three status levels, with the rule each one stands for. */
-export function StatusLegend({ compact = false }: { compact?: boolean }) {
-  return (
-    <ul className={cx('status-legend', compact && 'compact')} aria-label="Status levels">
-      {STATUS_LEVELS.map((level) => {
-        const meta = statusMeta(level);
-        return (
-          <li key={level}>
-            <StatusIcon shape={meta.shape} color={meta.color} size={compact ? 10 : 14} />
-            <span>
-              {compact ? meta.label : <strong>{meta.label}</strong>}
-              {compact ? null : <span className="legend-note"> {meta.description}</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

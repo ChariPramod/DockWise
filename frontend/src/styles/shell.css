@@ -217,7 +217,8 @@
  * scale is a mask, so its colour is a token like any other.
  */
 .band-rails::before,
-.band-rails::after {
+.band-rails::after,
+.split-ruled::before {
   content: '';
   position: absolute;
   top: 0;
@@ -226,8 +227,15 @@
   background: var(--rail);
   pointer-events: none;
 }
+/* Between the two columns of a .split, a quarter of the way across, as high as the band. */
+.split-ruled::before {
+  left: calc(var(--gutter) + (100% - 2 * var(--gutter)) / 4 - 9px);
+}
 .band-rails::before {
   left: calc(var(--gutter) - 9px);
+}
+.band-rails::before,
+.split-ruled::before {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='180' fill='none' stroke='%23000'%3E%3Cpath d='M9.5 0V180' stroke-opacity='.7'/%3E%3Cpath d='M4 35.5h5M4 71.5h5M4 107.5h5M4 143.5h5M0 179.5h9'/%3E%3C/svg%3E")
     0 0 / 10px 180px repeat-y;
 }
@@ -238,7 +246,8 @@
 }
 @media (max-width: 1023px) {
   .band-rails::before,
-  .band-rails::after {
+  .band-rails::after,
+  .split-ruled::before {
     display: none;
   }
 }
@@ -258,9 +267,6 @@
   .split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
   }
-  .split-ruled > .split-main {
-    border-left: 1px solid var(--line);
-  }
 }
 
 /* ── headings ───────────────────────────────────────────────────────────────── */
@@ -279,6 +285,32 @@
 }
 .page-head-text {
   min-width: 0;
+}
+/* What lies behind the head: under its text, and cut off at its edges. */
+.depth-drawing {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.depth-drawing > svg {
+  display: block;
+  max-width: none;
+  /* It starts behind the header, which covers its first 48px. */
+  margin-top: -48px;
+}
+.depth-lines {
+  stroke-width: 1px;
+  opacity: 0.5;
+}
+.depth-soundings {
+  fill: var(--ink-2);
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.45;
+}
+.depth-drawing + .page-head-row {
+  position: relative;
 }
 .page-head h1 {
   margin: 0;
@@ -523,8 +555,6 @@
   .site-header nav,
   .header-tools,
   .skip-link,
-  .map-toolbar,
-  .panel-actions,
   .ask-form {
     display: none;
   }

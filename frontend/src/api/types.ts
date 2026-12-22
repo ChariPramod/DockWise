@@ -323,6 +323,9 @@ export interface AnomaliesResponse {
   count: number;
   /** All flagged periods that fit the filter, also those beyond the limit. */
   total: number;
+  /** Display name of the port asked for, also when it was asked for by an alias; null for all ports. */
+  port?: string | null;
+  region?: string | null;
   /**
    * Newest first by start date. With `since`, the periods still under way on or after it,
    * including those that started earlier.

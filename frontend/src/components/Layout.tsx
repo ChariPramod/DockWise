@@ -8,12 +8,10 @@ import { Loading } from './States';
 /** Move focus to the main region after client-side navigation, as a page load would. */
 function useFocusOnNavigate() {
   const { pathname } = useLocation();
-  const first = useRef(true);
+  const shown = useRef(pathname);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (shown.current === pathname) return;
+    shown.current = pathname;
     document.getElementById('main')?.focus({ preventScroll: false });
   }, [pathname]);
 }

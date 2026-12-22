@@ -128,24 +128,6 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   );
 }
 
-/** @deprecated Put one <RefreshBar> on the page instead. */
-export function StaleNotice({ error, updatedAt, onRetry }: { error: unknown; updatedAt: number; onRetry?: () => void }) {
-  const info = describeError(error);
-  const when = updatedAt ? new Date(updatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : null;
-  return (
-    <div className="state state-warning" role="status">
-      <Mark kind="warning" />
-      <div className="state-body">
-        <p className="state-title">Could not refresh: {info.title.toLowerCase()}</p>
-        <p>
-          The figures below were loaded {when ? `at ${when}` : 'earlier'} and may be out of date. {info.message}
-        </p>
-        {onRetry ? <RetryButton onRetry={onRetry} /> : null}
-      </div>
-    </div>
-  );
-}
-
 /** A note that belongs with the figures: a port quirk, a caveat. */
 export function Callout({ title, children, tone = 'info' }: { title: string; children: ReactNode; tone?: 'info' | 'warning' }) {
   return (

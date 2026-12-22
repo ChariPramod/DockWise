@@ -5,8 +5,8 @@ port, side-by-side comparison, flagged days, the grounded advisor and a methods 
 It reads everything from the DockWise API (`/api/v3`) and never computes a figure or a
 status itself.
 
-Vite, React 19, TypeScript (strict), React Router, TanStack Query, Leaflet
-(react-leaflet) and Recharts. Plain CSS. No UI kit, analytics or trackers, and no request
+Vite, React 19, TypeScript (strict), React Router, TanStack Query and Leaflet
+(react-leaflet). The charts are SVG of our own. Plain CSS. No UI kit, analytics or trackers, and no request
 to any other site: the app serves its own maps (see [Maps](#maps)) and fonts.
 
 **[docs/DESIGN.md](../docs/DESIGN.md)** has the rules of the look, the colour and size
@@ -88,18 +88,17 @@ Put them in `.env.local` (see `.env.example`) or in the environment.
 | `DOCKWISE_API_PROXY` | `http://127.0.0.1:8000` | Where the dev and preview servers forward `/api`. Only matters with `VITE_API_BASE=/` |
 | `VITE_TILE_URL` | unset | URL template of map tiles to show in place of the app's own land and coast |
 | `VITE_TILE_ATTRIBUTION` | none | Credit for the tiles of `VITE_TILE_URL` (HTML) |
-| `VITE_DOCS_BASE` | unset | http(s) base that turns docs paths from `/explain` (e.g. `docs/PLAN.md#…`) into links; unset shows them as text |
 
 ## Pages
 
 | Route | Shows | API calls |
 |---|---|---|
-| `/` | Map coloured and shaped by status, sized by ships waiting; sortable table; region filter (`?region=`) | `/ports`, `/meta` |
-| `/ports/:slug` | Status and normal levels; queue history (90 days, 1 year, all); forecast fan chart and table; waiting-time estimator; ships at the last observed hour; recent flagged days; quirk note. Names and aliases redirect to the canonical slug | `/ports/{p}`, `/queue`, `/forecast`, `/wait-time`, `/vessels`, `/anomalies?port=` |
-| `/compare?ports=a,b` | 2 to 4 ports: figures side by side and overlaid history | `/compare`, `/ports/{p}/queue`, `/ports` |
-| `/alerts` | Flagged days, newest first; filter by port (`?port=`) and start date (`?since=`) | `/anomalies` |
-| `/advisor` | Chat with the advisor: provider, grounding check, fallback warning, data date, data lookups | `POST /advisor/chat` |
-| `/methods` | Snapshot details, AIS vs BTS validation, model cards, method notes, term lookup | `/meta`, `/validation`, `/models`, `/explain` |
+| `/` | The ships off Houston in the last hour of the data; how many ports have each status, and the High ones; a map shaped and coloured by status, sized by ships waiting; sortable table; region filter (`?region=`) for both; our count against the official one | `/ports`, `/meta`, `/ports/houston/vessels`, `/validation`, `/anomalies` |
+| `/ports/:slug` | The queue on the data date against the port's own past year; a chart of its ships in the last hour of the data, and the list of them; queue history (90 days, 1 year, all); 14-day forecast; waiting-time estimate for one ship; recent flagged periods. A port that is not monitored has no forecast, estimate or flags. Names and aliases redirect to the canonical slug | `/ports/{p}`, `/queue`, `/forecast`, `/wait-time`, `/vessels`, `/anomalies?port=` |
+| `/compare?ports=a,b` | 2 to 4 ports: their history on one chart, and their figures side by side | `/compare`, `/ports/{p}/queue`, `/ports` |
+| `/alerts` | Flagged periods by month, newest first, each peak against the port's own threshold; filter by port (`?port=`), region (`?region=`) and date (`?since=`) | `/anomalies`, `/ports` |
+| `/advisor` | Chat with the advisor. Under each answer: how many of its numbers were found in the data, which were not, and where they come from | `POST /advisor/chat` |
+| `/methods` | The snapshot, the counting rules, our count against the official one, how well each model did, sources and limitations. The sentences are typed in `pages/methods/`, their figures come from the API | `/meta`, `/validation`, `/models` |
 
 The advisor's conversation id comes from `crypto.randomUUID()` and is kept in
 `sessionStorage` with the transcript, so it survives moving between pages but not closing
@@ -111,6 +110,8 @@ The land, the coast and the anchorage areas are static files in `public/maps/`, 
 Leaflet as SVG shapes in the colours of the theme:
 
 - `us.json`: the national map, about 60 kB compressed.
+- `us-land.json`: the lower 48 states alone, with the same coast, 17 kB compressed. The first view of
+  the overview needs only this one.
 - `ports/<slug>.json`: the coast, rivers and anchorage areas around one port, at most
   32 kB compressed. It loads when that port's map opens.
 
@@ -126,6 +127,18 @@ the land and its coast. `usePortArea(slug, points)` says what the map of a port 
 and which charted anchorages are in it: an empty list if there are none, `undefined` while
 that is not known. The drawing itself is styled in `src/styles/coast.css`.
 
+`<VesselMap>` puts the ships of one port on it, with a grid, a scale in nautical miles and a key.
+Its marks say what a ship is, never its name or number: those are only in the list of ships.
+The names of places on the map of Houston were set by hand in `places.ts`. Any other port shows
+its own name, at a free place that `portName.ts` finds. To name more places, add the port to
+`PLACES` and check that no name covers a ship or a coast. The parts of a map and their props are
+in [docs/DESIGN.md](../docs/DESIGN.md#maps).
+
+`<PortMap>` is the national map of the overview. Its first view is the US alone, without water;
+closer than that, by a region or by hand, it gets water and its neighbours. Which ports get a
+name, and where it stands, follows a rule for any day (`portLabels.ts`). The marks are buttons in
+the order of their queues: Enter or Space opens a card, Escape closes it.
+
 If a new port gets a page, run the script for it: `--only <slug>`.
 
 ## How figures are shown
@@ -137,7 +150,7 @@ If a new port gets a page, run the script for it: `--only <slug>`.
   (elevated), red diamond (high), always with the word. The usual green/amber/red fails
   colour-vision checks, so normal is not green. Magenta always means ships waiting and teal
   ships at berth; the ports on the Compare page have four checked colours plus marker
-  shapes. Every chart has a legend and a table version.
+  shapes. Every chart has a legend and a table version, and the arrow keys read it day by day.
 - **Missing is not zero.** A null figure shows as a dash with its reason in words: beside
   it, under it, or in a note that opens from the dash.
 - **Every panel names its data date.** The head of every page gives the snapshot's
@@ -175,20 +188,24 @@ frontend/
     │   └── errors.ts         wording for each error kind
     ├── lib/
     │   ├── display.ts        status labels, colours, shapes, number and date formatting
-    │   ├── chart.ts          gap breaking and ticks for sparse daily series
+    │   ├── chart.ts          axis steps, date ticks, and where a line breaks or gets a marker
     │   ├── session.ts        advisor session id and transcript (sessionStorage)
     │   ├── site.ts           pages, sources and section links for the header and the footer
-    │   └── misc.ts           page titles, docs links, stable colour slots
+    │   └── misc.ts           page titles, stable colour slots
     ├── components/
     │   ├── Layout, SiteHeader, FindPort, SiteFooter, PageDate, Wordmark, Icon
-    │   ├── Band, Headings (PageHead, SectionHeading), Panel
+    │   ├── Band, Headings (PageHead, SectionHeading), DepthDrawing
     │   ├── Num (Num, Missing, Figure, DataDate, DateText), StatusBadge, SegmentedControl,
-    │   │   KeyValue, AnomalyList, QueryView, States, RefreshBar, Outage, Term, ErrorBoundary
+    │   │   KeyValue, FlaggedPeriod, ThresholdBar, Fold, QueryView, States, RefreshBar, Outage,
+    │   │   Term, ErrorBoundary
     │   ├── charts/           QueueChart, ForecastChart, CompareChart, ValidationChart,
-    │   │                     PercentileBar, common (legend, tooltip, table)
-    │   └── maps/             BaseMap (ChartMap), chart (map files), PortMap, VesselMap and their markers
-    ├── pages/                OverviewPage, PortPage (+ port/ panels), ComparePage,
-    │                         AlertsPage, AdvisorPage, MethodsPage (+ methodNotes), NotFoundPage
+    │   │                     ChartFrame, Plot (axes, lines, picking a day), PercentileBar,
+    │   │                     common (legend, readout, table)
+    │   └── maps/             BaseMap (ChartMap), chart (map files), PortMap, VesselMap, their marks,
+    │                         keys and cards, ChartParts and EdgeScale (grid, scale, names), places (names by hand)
+    ├── pages/                OverviewPage (+ overview/), PortPage (+ port/ panels), ComparePage (+ compare/),
+    │                         AlertsPage (+ alerts/), AdvisorPage (+ advisor/), MethodsPage (+ methods/),
+    │                         NotFoundPage
     └── test/                 setup, fixtures (copied from a live API), fetch mock, render helper
 ```
 

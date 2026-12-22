@@ -118,7 +118,7 @@ describe('chart parts', () => {
         <TooltipRow label="Ships waiting" color="red" value={null} waiting />
       </dl>,
     );
-    expect(screen.getByText('not available')).not.toHaveClass('figure-waiting');
+    expect(screen.getByText('Not available: no figure for this day').closest('dd')).not.toHaveClass('figure-waiting');
   });
 
   it('changes the words on the table row while the table is open', async () => {

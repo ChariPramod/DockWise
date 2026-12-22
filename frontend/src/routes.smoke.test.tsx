@@ -5,12 +5,11 @@
  * live snapshot cannot exercise yet. Catches render-time errors the type checker cannot.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { PortSummary } from './api/types';
-import { NOTE_GROUPS } from './pages/methodNotes';
+import { METHOD_SECTIONS } from './lib/site';
 import { routes } from './routes';
 import { aberdeen, charleston, compareResponse, freshness, meta, portsResponse, queueResponse, savannah } from './test/fixtures';
 import { jsonResponse } from './test/http';
@@ -22,15 +21,6 @@ vi.mock('./components/maps/VesselMap', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./components/maps/VesselMap')>()),
   VesselMap: () => <div data-testid="vessel-map" />,
 }));
-// jsdom cannot measure; give charts a fixed size so their marks actually render.
-vi.mock('recharts', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('recharts')>();
-  return {
-    ...mod,
-    ResponsiveContainer: ({ children }: { children: ReactNode }) =>
-      isValidElement(children) ? cloneElement(children as ReactElement<{ width?: number; height?: number }>, { width: 800, height: 300 }) : null,
-  };
-});
 
 const laLb: PortSummary = {
   ...savannah,
@@ -140,6 +130,7 @@ function waitFor_(p: PortSummary, url: URL, published: boolean) {
 // Flagged periods: runs of days, dated by their first day and described at their peak.
 const anomalies = {
   count: 2,
+  total: 2,
   available: true,
   items: [
     { port: 'Savannah', key: 'Savannah', date: '2025-02-03', end_date: '2025-02-05', peak_date: '2025-02-04', days: 3, kind: 'queue_above_95th_percentile', score: 3.4, observed: 25.5, expected: 19.5, explanation: 'Ships waiting were far above the usual level.', event: null },
@@ -159,18 +150,10 @@ function api(published: boolean) {
     const path = url.pathname.replace(/^\/api\/v3/, '');
     if (path === '/meta') return jsonResponse(meta);
     if (path === '/ports') return jsonResponse(portsResponse);
-    if (path === '/anomalies') return jsonResponse(published ? anomalies : { count: 0, items: [], available: false, freshness });
+    if (path === '/anomalies') return jsonResponse(published ? anomalies : { count: 0, total: 0, items: [], available: false, freshness });
     if (path === '/compare') return jsonResponse(compareResponse);
     if (path === '/models') return jsonResponse(published ? models : {});
     if (path === '/validation') return jsonResponse(published ? { ...validation, agreement: models.labels.agreement } : validation);
-    if (path === '/explain') {
-      const topic = url.searchParams.get('topic') ?? '';
-      const t = NOTE_GROUPS.flatMap((g) => g.topics).find((x) => x.query === topic);
-      return jsonResponse({
-        topic,
-        matches: t ? [{ key: t.key, title: t.query, text: `About ${t.query.toLowerCase()}.`, source: 'docs/PLAN.md#notes', score: 0.4 }] : [],
-      });
-    }
     const m = /^\/ports\/([^/]+)(?:\/(queue|forecast|wait-time|vessels))?$/.exec(path);
     const port = m ? PORTS[decodeURIComponent(m[1] ?? '').toLowerCase()] : undefined;
     if (m && !port) return jsonResponse({ detail: `no single port matches '${decodeURIComponent(m[1] ?? '')}'`, candidates: [] }, 404);
@@ -241,7 +224,8 @@ describe.each([
   it('overview', async () => {
     renderAt('/');
     await page('Ships waiting at US ports');
-    expect(await screen.findByRole('table')).toBeInTheDocument();
+    const ports = await screen.findByRole('list', { name: 'Ports with the longest queues' });
+    expect(within(ports).getByRole('link', { name: 'Savannah' })).toBeInTheDocument();
     expectNoRenderErrors();
   });
 
@@ -249,33 +233,35 @@ describe.each([
     renderAt('/ports/savannah');
     await page('Savannah');
     const queue = await screen.findByRole('region', { name: 'Queue history' });
-    await waitFor(() => expect(queue.querySelectorAll('.recharts-line').length).toBe(2));
-    const forecast = screen.getByRole('region', { name: 'Forecast: ships waiting, 1 to 14 days ahead' });
-    const wait = screen.getByRole('region', { name: 'Waiting-time estimate' });
+    expect(await within(queue).findByRole('application', { name: /^Ships waiting and at berth at Savannah/ })).toBeInTheDocument();
+    const forecast = screen.getByRole('region', { name: 'Forecast' });
+    const wait = screen.getByRole('region', { name: 'How long one ship waits' });
     if (published) {
       await waitFor(() => expect(forecast).toHaveTextContent('rising'));
-      expect(forecast.querySelector('.recharts-area')).not.toBeNull();
+      expect(within(forecast).getByRole('application', { name: /^Forecast of ships waiting at Savannah, 14 days/ })).toBeInTheDocument();
       expect(within(forecast).getByRole('region', { name: 'Backtest accuracy' })).toHaveTextContent('84%');
       await waitFor(() => expect(wait).toHaveTextContent('62%'));
-      expect(wait).toHaveTextContent('31 h');
-      expect(wait).toHaveTextContent('96 h (4.0 days)');
+      expect(wait).toHaveTextContent('Median wait31 h');
+      expect(wait).toHaveTextContent('90th percentile wait96 h4.0 days');
       expect(wait).toHaveTextContent('arriving at Savannah on Mar 19, 2025');
       const flagged = screen.getByRole('region', { name: 'Recent flagged periods' });
       await waitFor(() => expect(within(flagged).getAllByRole('listitem').length).toBeGreaterThan(0));
-      expect(flagged).toHaveTextContent('Feb 3, 2025 to Feb 5, 2025 (3 days)');
+      expect(flagged).toHaveTextContent('Feb 3 to 5, 2025');
+      expect(flagged).toHaveTextContent('3 days');
     } else {
-      await waitFor(() => expect(forecast).toHaveTextContent('No forecast is published for this port'));
+      await waitFor(() => expect(forecast).toHaveTextContent('No forecast for this port'));
       await waitFor(() => expect(wait).toHaveTextContent('Waiting-time model not published yet.'));
     }
-    const ships = screen.getByRole('region', { name: 'Ships at the port in the last observed hour' });
+    const ships = screen.getByRole('region', { name: 'Where the ships were' });
     await waitFor(() => expect(within(ships).getByTestId('vessel-map')).toBeInTheDocument());
-    expect(ships).toHaveTextContent('Mar 18, 2025, 23:00 UTC');
-    // the remaining-wait columns, for the waiting ship only
-    const list = within(ships).getByRole('region', { name: 'Ships at the port' });
-    expect(list).toHaveTextContent('Chance of a berth within 24 h');
-    expect(list).toHaveTextContent('40%');
-    expect(list).toHaveTextContent('30 h');
-    expect(screen.getByRole('region', { name: 'On the data date' })).toHaveTextContent('9.8');
+    expect(ships).toHaveTextContent('Positions at 23:00 UTC on Mar 18, 2025, the last hour in the data. 1 ship was waiting and 1 was at berth.');
+    // the remaining wait, for the waiting ship only
+    fireEvent.click(within(ships).getByRole('button', { name: 'List the 2 ships' }));
+    const list = screen.getByRole('region', { name: 'Ships at Savannah in the last hour of the data' });
+    expect(within(list).getByRole('columnheader', { name: 'Chance of a berth within 24 hours' })).toBeInTheDocument();
+    expect(within(list).getByRole('row', { name: /APL SENTOSA/ })).toHaveTextContent('30 hours40%');
+    expect(within(list).getByRole('row', { name: /ARCADIA/ })).not.toHaveTextContent('%');
+    expect(screen.getByRole('region', { name: 'Figures on the data date for Savannah' })).toHaveTextContent('9.8');
     expectNoRenderErrors();
   });
 
@@ -288,7 +274,8 @@ describe.each([
 
   it('unknown port', async () => {
     renderAt('/ports/atlantis');
-    await page('No port matches “atlantis”');
+    await page('No port with this name');
+    expect(await screen.findByText(/No port matches “atlantis”/)).toBeInTheDocument();
     expectNoRenderErrors();
   });
 
@@ -296,11 +283,9 @@ describe.each([
     renderAt('/compare?ports=savannah,charleston');
     await page('Compare ports');
     const table = await screen.findByRole('table', { name: /Figures for/ });
-    expect(within(table).getByRole('link', { name: 'Savannah' })).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: 'Charleston' })).toBeInTheDocument();
-    expect(screen.getByText(/Fewest ships waiting on/)).toHaveTextContent('Charleston');
-    const history = screen.getByRole('region', { name: 'History, overlaid' });
-    await waitFor(() => expect(history.querySelectorAll('.recharts-line').length).toBe(2));
+    expect(within(table).getByRole('link', { name: 'See Savannah' })).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'See Charleston' })).toBeInTheDocument();
+    expect(await screen.findByRole('application', { name: /^Ships waiting at Savannah and Charleston/ })).toBeInTheDocument();
     expectNoRenderErrors();
   });
 
@@ -308,9 +293,11 @@ describe.each([
     renderAt('/alerts');
     await page('Alerts');
     if (published) {
-      expect(await screen.findByText('Ships waiting were far above the usual level.')).toBeInTheDocument();
-      expect(screen.getByText('Coincides with: Port closure for fog')).toBeInTheDocument();
-      expect(screen.getByText(/^2 flagged periods \(4 days in all\)/)).toBeInTheDocument();
+      const list = screen.getByRole('region', { name: 'Flagged periods' });
+      expect(await within(list).findByText('Showing 2 of 2, at all ports')).toBeInTheDocument();
+      expect(within(list).getByRole('link', { name: 'Savannah' })).toHaveAttribute('href', '/ports/savannah');
+      expect(list).toHaveTextContent('Unusually few ships at berth.');
+      expect(list).toHaveTextContent('Coincides with Port closure for fog');
     } else {
       expect(await screen.findByText('Flagged periods are not published yet')).toBeInTheDocument();
     }
@@ -327,19 +314,17 @@ describe.each([
 
   it('methods', async () => {
     renderAt('/methods');
-    await page('Methods and validation');
-    const validationPanel = await screen.findByRole('region', { name: /^Validation/ });
-    await waitFor(() => expect(validationPanel.querySelectorAll('figure').length).toBe(2));
-    // three lines per port, plus the container-ship line where the snapshot has it (LA-LB here)
-    expect(validationPanel.querySelectorAll('.recharts-line').length).toBe(7);
-    const modelsPanel = screen.getByRole('region', { name: 'Model cards' });
+    await page('Methods');
+    const validationSection = await screen.findByRole('region', { name: 'Validation' });
+    await waitFor(() => expect(within(validationSection).getAllByRole('figure')).toHaveLength(2));
+    const modelsSection = screen.getByRole('region', { name: 'Models and their limits' });
     if (published) {
-      await waitFor(() => expect(within(modelsPanel).getByText('Queue forecast')).toBeInTheDocument());
-      expect(within(validationPanel).getByRole('region', { name: 'Agreement statistics' })).toBeInTheDocument();
+      expect(await within(modelsSection).findByRole('row', { name: /^Queue forecast/ })).toBeInTheDocument();
     } else {
-      await waitFor(() => expect(modelsPanel).toHaveTextContent('No model cards are published yet'));
+      expect(await within(modelsSection).findByText('No model results in this snapshot')).toBeInTheDocument();
     }
-    expect(await screen.findByRole('heading', { level: 4, name: 'Ships waiting' })).toBeInTheDocument();
+    // The footer leads to these sections.
+    for (const id of Object.values(METHOD_SECTIONS)) expect(document.getElementById(id)).toHaveAttribute('tabindex', '-1');
     expectNoRenderErrors();
   });
 

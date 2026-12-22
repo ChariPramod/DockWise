@@ -662,10 +662,11 @@ recorded responses.
 
 ## Frontend
 
-`frontend/`, Vite + React 19 + strict TypeScript, React Router, TanStack Query,
-Leaflet and Recharts. Pages: national overview with a map, one page per port
-(queue history, forecast, waiting time, ships present), comparison, flagged days,
-the advisor, and a methods page. It computes no figure or status itself; the
+`frontend/`, Vite + React 19 + strict TypeScript, React Router, TanStack Query and
+Leaflet; the charts are plain SVG. Pages: national overview with a map, a way to find
+a port, one page per port (queue history, forecast, waiting time, ships present),
+comparison, flagged days, the advisor, and a methods page. The look is written down in
+`docs/DESIGN.md`. It computes no figure or status itself; the
 data date and its age come from the API's freshness block. `npm test` runs the unit
 tests; `DOCKWISE_LIVE_API=<url> npm run test:live` checks the contract against a
 running API. See `frontend/README.md`.

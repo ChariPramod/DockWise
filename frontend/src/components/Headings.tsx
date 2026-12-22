@@ -14,13 +14,15 @@ interface PageHeadProps {
   size?: 'md' | 'lg';
   /** Under the title: status, facts, the one action. */
   children?: ReactNode;
+  /** Behind it all: a <DepthDrawing>. */
+  backdrop?: ReactNode;
 }
 
 /** From here on a title is set smaller on phones, where 60px would break it badly. */
 const LONG_TITLE = 16;
 
 /** The dark band that opens every page. It holds the page's only h1. */
-export function PageHead({ title, lede, eyebrow, aside, size = 'md', children }: PageHeadProps) {
+export function PageHead({ title, lede, eyebrow, aside, size = 'md', children, backdrop }: PageHeadProps) {
   return (
     <Band
       as="header"
@@ -28,6 +30,7 @@ export function PageHead({ title, lede, eyebrow, aside, size = 'md', children }:
       space="none"
       className={cx('page-head', size === 'lg' && 'page-head-lg', typeof title === 'string' && title.length > LONG_TITLE && 'page-head-long')}
     >
+      {backdrop}
       <div className="page-head-row">
         <div className="page-head-text">
           {eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}

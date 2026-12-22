@@ -1,6 +1,6 @@
 /** TanStack Query hooks: one per endpoint, with stable keys and request cancellation. */
 
-import { keepPreviousData, useMutation, useQueries, useQuery, type UseMutationOptions } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, type UseMutationOptions } from '@tanstack/react-query';
 import { api, type AnomalyFilter, type QueueRange, type WaitTimeParams } from './client';
 import type { AdvisorAnswer } from './types';
 
@@ -13,6 +13,7 @@ export const queryKeys = {
   waitTime: (port: string, params: WaitTimeParams) => ['wait-time', port, params] as const,
   portVessels: (port: string) => ['vessels', port] as const,
   anomalies: (filter: AnomalyFilter) => ['anomalies', filter] as const,
+  anomalyPages: (filter: AnomalyFilter) => ['anomalies', 'pages', filter] as const,
   compare: (ports: string[]) => ['compare', ports] as const,
   models: ['models'] as const,
   validation: ['validation'] as const,
@@ -85,6 +86,22 @@ export function useAnomalies(filter: AnomalyFilter) {
   });
 }
 
+/** Flagged periods asked for at a time; the API sends at most 500. */
+export const ANOMALY_PAGE = 100;
+
+/** All flagged periods that fit a filter, a page at a time, newest first. */
+export function useAnomalyPages(filter: Pick<AnomalyFilter, 'port' | 'region' | 'since'>) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.anomalyPages(filter),
+    queryFn: ({ signal, pageParam }) => api.anomalies({ ...filter, limit: ANOMALY_PAGE, offset: pageParam }, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.items.length, 0);
+      return last.items.length > 0 && loaded < last.total ? loaded : undefined;
+    },
+  });
+}
+
 /**
  * While a new selection loads, the previous rows stay on screen (`isPlaceholderData`); the
  * page pairs them with ports by identity, so a row never shows under another port's name.
@@ -114,16 +131,6 @@ export function useExplain(topic: string) {
     queryFn: ({ signal }) => api.explain(topic, signal),
     enabled: topic.trim().length >= 2,
     staleTime: Infinity,
-  });
-}
-
-export function useExplainTopics(topics: readonly string[]) {
-  return useQueries({
-    queries: topics.map((topic) => ({
-      queryKey: queryKeys.explain(topic),
-      queryFn: ({ signal }: { signal: AbortSignal }) => api.explain(topic, signal),
-      staleTime: Infinity,
-    })),
   });
 }
 

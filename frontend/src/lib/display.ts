@@ -208,21 +208,9 @@ export function intervalName(interval: { coverage_pct: number }): string {
   return pct === null ? 'Interval' : `${pct}% interval`;
 }
 
-/** Hours, with days alongside from two days up: "6 h", "60 h (2.5 days)". */
-export function formatHours(value: number | null | undefined): string | null {
-  if (isMissing(value)) return null;
-  const hours = Math.round(value);
-  if (Math.abs(hours) >= 48) return `${hours.toLocaleString('en-US')} h (${fixed(value / 24, 1)} days)`;
-  return `${hours} h`;
-}
-
 export function formatLength(value: number | null | undefined): string | null {
   if (isMissing(value)) return null;
   return `${Math.round(value).toLocaleString('en-US')} m`;
-}
-
-export function formatScore(value: number | null | undefined): string | null {
-  return formatNumber(value, 1);
 }
 
 // ── dates ───────────────────────────────────────────────────────────────────────
@@ -262,6 +250,16 @@ export function formatDate(iso: string | null | undefined, opts: { weekday?: boo
   const ms = parseIsoDate(iso);
   if (ms === null) return null;
   return (opts.long ? DATE_LONG_FMT : opts.weekday ? DATE_WEEKDAY_FMT : DATE_FMT).format(ms);
+}
+
+/** "Jul 3 to Sep 30, 2026", or "Oct 1, 2025 to Sep 30, 2026" across a new year. */
+export function formatDateRange(start: string | null | undefined, end: string | null | undefined): string | null {
+  const from = parseIsoDate(start);
+  const to = parseIsoDate(end);
+  if (from === null || to === null) return null;
+  if (from === to) return DATE_FMT.format(to);
+  const sameYear = new Date(from).getUTCFullYear() === new Date(to).getUTCFullYear();
+  return `${(sameYear ? SHORT_FMT : DATE_FMT).format(from)} to ${DATE_FMT.format(to)}`;
 }
 
 /** Axis ticks: "Mar 2025" for month steps, "Mar 18" for shorter ones. */

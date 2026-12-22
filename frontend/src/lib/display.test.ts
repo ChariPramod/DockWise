@@ -7,7 +7,6 @@ import {
   formatDaysAgo,
   formatDaysOld,
   formatHourUtc,
-  formatHours,
   formatInteger,
   formatLength,
   formatNumber,
@@ -71,7 +70,7 @@ describe('missing values', () => {
   });
 
   it('formats a missing value as null so the caller shows a dash, never 0', () => {
-    for (const fmt of [formatNumber, formatCount, formatInteger, formatSigned, formatPercentChange, formatProbability, formatHours, formatLength]) {
+    for (const fmt of [formatNumber, formatCount, formatInteger, formatSigned, formatPercentChange, formatProbability, formatLength]) {
       expect(fmt(null)).toBeNull();
       expect(fmt(undefined)).toBeNull();
       expect(fmt(Number.NaN)).toBeNull();
@@ -107,10 +106,8 @@ describe('number formatting', () => {
     expect(formatPercentChange(0)).toBe('0%');
   });
 
-  it('formats probabilities, hours and lengths', () => {
+  it('formats probabilities and lengths', () => {
     expect(formatProbability(0.423)).toBe('42%');
-    expect(formatHours(6.4)).toBe('6 h');
-    expect(formatHours(60)).toBe('60 h (2.5 days)');
     expect(formatLength(299.6)).toBe('300 m');
   });
 });

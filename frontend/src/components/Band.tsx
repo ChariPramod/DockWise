@@ -16,7 +16,7 @@ interface BandProps extends ComponentPropsWithoutRef<'section'> {
 
 /**
  * A strip as wide as the window. What is inside runs from rail to rail; put text in an
- * `.inset`, a `.split` or a <Panel> so that it lines up with the page title.
+ * `.inset` or a `.split` so that it lines up with the page title.
  */
 export function Band({ as: Tag = 'div', tone, space = 'tool', rails = true, line = false, className, children, ...rest }: BandProps) {
   return (

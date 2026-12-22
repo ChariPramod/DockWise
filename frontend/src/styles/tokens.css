@@ -175,12 +175,9 @@
 }
 
 /* Water leans, land stands. */
-.figure-waiting,
-.water-name {
-  font-style: italic;
-}
 .figure-waiting {
   color: var(--waiting-text);
+  font-style: italic;
 }
 table,
 .figure {
