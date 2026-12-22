@@ -4,26 +4,13 @@ import { AttributionControl, MapContainer, Pane, Polygon, Polyline, TileLayer, u
 import '../../styles/coast.css';
 import { ANCHORAGE_CREDIT, useChart, type Chart } from './chart';
 
-export const LOWER_48: LatLngBoundsLiteral = [
-  [24.3, -125.0],
-  [49.5, -66.8],
-];
-export const HAWAII: LatLngBoundsLiteral = [
-  [18.8, -160.4],
-  [22.4, -154.7],
-];
-export const ALASKA: LatLngBoundsLiteral = [
-  [51.0, -170.0],
-  [71.5, -129.5],
-];
-
 /** Room around the fitted area, for marks that sit on its edge. */
 const PADDING = 24;
 /** Closer than this, the outlines show how coarse they are. */
 const CLOSEST = { national: 10, port: 14 };
 
 /** Map tiles in place of our own land, for those who set VITE_TILE_URL. */
-function tileSource(): { url: string; attribution: string | undefined } | null {
+export function tileSource(): { url: string; attribution: string | undefined } | null {
   const url = import.meta.env.VITE_TILE_URL?.trim();
   return url ? { url, attribution: import.meta.env.VITE_TILE_ATTRIBUTION?.trim() } : null;
 }
@@ -96,13 +83,49 @@ function Anchorages({ chart }: { chart: Chart }) {
   );
 }
 
-/** Fit the map to `bounds` whenever they change. */
-export function FitView({ bounds, maxZoom, padding = PADDING }: { bounds: LatLngBoundsLiteral; maxZoom?: number; padding?: number }) {
+export const wantsLessMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+interface FitViewProps {
+  bounds: LatLngBoundsLiteral;
+  maxZoom?: number;
+  padding?: number;
+  /** Told when the reader moves the map away from `bounds`, and when it is back there. */
+  onMoved?: (moved: boolean) => void;
+}
+
+/**
+ * Fit the map to `bounds` whenever they change, and again when the map changes its size, unless
+ * the reader has moved it since.
+ */
+export function FitView({ bounds, maxZoom, padding = PADDING, onMoved }: FitViewProps) {
   const map = useMap();
   const key = JSON.stringify(bounds);
   useEffect(() => {
-    map.fitBounds(JSON.parse(key) as LatLngBoundsLiteral, { padding: [padding, padding], maxZoom });
-  }, [map, key, maxZoom, padding]);
+    const area = JSON.parse(key) as LatLngBoundsLiteral;
+    const fit = (animate?: false) => map.fitBounds(area, { padding: [padding, padding], maxZoom, animate });
+    const away = () => {
+      const zoom = Math.min(map.getBoundsZoom(area, false, L.point(2 * padding, 2 * padding)), maxZoom ?? Infinity);
+      if (Math.abs(map.getZoom() - zoom) > 0.01) return true;
+      const [a, b] = area.map((corner) => map.project(corner, zoom)) as [L.Point, L.Point];
+      return map.project(map.getCenter(), zoom).distanceTo(a.add(b).divideBy(2)) > 2;
+    };
+    let size = map.getSize();
+    let moved = false;
+    const tell = (now: boolean) => {
+      moved = now;
+      onMoved?.(now);
+    };
+    // A map that changes its size also says that it moved, just before it says `resize`.
+    const onMoveEnd = () => void (size.equals(map.getSize()) && tell(away()));
+    const onResize = () => {
+      size = map.getSize();
+      if (!moved) fit(false);
+    };
+    tell(false);
+    fit(wantsLessMotion() ? false : undefined);
+    map.on({ moveend: onMoveEnd, resize: onResize });
+    return () => void map.off({ moveend: onMoveEnd, resize: onResize });
+  }, [map, key, maxZoom, padding, onMoved]);
   return null;
 }
 
@@ -143,6 +166,10 @@ interface ChartMapProps {
   padding?: number;
   /** A picture: no zoom, no dragging, no stop for the keyboard. */
   still?: boolean;
+  /** Load and draw the land. `false` for a map that has its own until the reader moves it. */
+  land?: boolean;
+  /** Told when the reader moves the map away from `bounds`, and when it is back there. */
+  onMoved?: (moved: boolean) => void;
   /** Marks, as react-leaflet layers. */
   children?: ReactNode;
 }
@@ -152,9 +179,9 @@ interface ChartMapProps {
  * them, or tiles where VITE_TILE_URL is set. It fills its parent, which sets the size, so
  * nothing moves when the land arrives. Marks do not wait for the land and do not need it.
  */
-export function ChartMap({ bounds, port, maxZoom, padding = PADDING, still = false, children }: ChartMapProps) {
+export function ChartMap({ bounds, port, maxZoom, padding = PADDING, still = false, land = true, onMoved, children }: ChartMapProps) {
   const tiles = tileSource();
-  const { data: chart } = useChart(port, { enabled: tiles === null || port !== undefined });
+  const { data: chart } = useChart(port, { enabled: land && (tiles === null || port !== undefined) });
   return (
     <MapContainer
       key={port ?? 'national'}
@@ -164,6 +191,7 @@ export function ChartMap({ bounds, port, maxZoom, padding = PADDING, still = fal
       maxBoundsViscosity={1}
       // Shapes are sharp at any zoom, so `bounds` can fit exactly. Tiles are only at whole steps.
       zoomSnap={tiles ? 1 : 0}
+      zoomAnimation={!wantsLessMotion()}
       scrollWheelZoom={false}
       zoomControl={!still}
       dragging={!still}
@@ -184,7 +212,7 @@ export function ChartMap({ bounds, port, maxZoom, padding = PADDING, still = fal
         </>
       ) : null}
       {chart ? <Anchorages chart={chart} /> : null}
-      <FitView bounds={bounds} maxZoom={maxZoom} padding={padding} />
+      <FitView bounds={bounds} maxZoom={maxZoom} padding={padding} onMoved={onMoved} />
       <ResizeWatcher />
       {children}
     </MapContainer>

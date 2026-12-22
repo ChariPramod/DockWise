@@ -3,9 +3,10 @@
     uv run dockwise data-pack                            # once: the port list
     uv run --with pyshp==3.2.0 python -I docs/make_maps.py
 
-Writes `frontend/public/maps/us.json` (the national map) and one file per port in
-`frontend/public/maps/ports/`. The first run downloads about 630 MB into
-`data/raw/maps/`; with the downloads there, a full run takes about five minutes.
+Writes `frontend/public/maps/us.json` (the national map), `us-land.json` (its lower 48
+states alone, for the first view) and one file per port in `frontend/public/maps/ports/`.
+The first run downloads about 630 MB into `data/raw/maps/`; with the downloads there, a
+full run takes about five minutes.
 `--only houston,seattle` makes only those ports, `--only us` only the national map,
 `--cache DIR` keeps the downloads elsewhere.
 
@@ -330,6 +331,29 @@ def national(files: Downloads) -> dict:
             "land": [encode_polygon(p, US_SCALE) for p in sorted(polys, key=lambda p: -p.area)]}
 
 
+def lower_48(us_map: dict) -> dict:
+    """The lower 48 states out of the national map, with the same coast. In that map America
+    is one shape, so its land borders come from the country outlines."""
+    def ring(steps: list[int]) -> np.ndarray:
+        return np.cumsum(np.array(steps).reshape(-1, 2), axis=0) / us_map["scale"]
+
+    area = box(-130, 23, -60, 51)
+    countries = geofences.load_countries()
+    us = shapely.intersection(union(countries[countries["us"]]["geometry"]), area)
+    others = shapely.intersection(union(countries[~countries["us"]]["geometry"]), area)
+    # The outlines are finer than the coast of the map. 0.15 degrees takes the slivers of the
+    # neighbours' coast with them.
+    foreign = shapely.union(others, shapely.difference(shapely.buffer(others, 0.15), us))
+    land = union(Polygon(ring(p[0]), [ring(hole) for hole in p[1:]]) for p in us_map["land"])
+    land = shapely.difference(shapely.intersection(land, area), foreign)
+    # No islands that belong to a neighbour, and no crumbs along the border.
+    land = MultiPolygon([p for p in polygons(land)
+                         if km2(p) > 30 and shapely.area(shapely.intersection(p, us)) > 0.3 * p.area])
+    polys = simplify(land, lambda xy: np.full(len(xy), 0.004), [], us_map["scale"])
+    return {"scale": us_map["scale"], "bounds": us_map["bounds"], "cuts": [], "sources": us_map["sources"],
+            "land": [encode_polygon(p, us_map["scale"]) for p in sorted(polys, key=lambda p: -p.area)]}
+
+
 # ── port maps ─────────────────────────────────────────────────────────────────
 
 
@@ -497,7 +521,9 @@ def main() -> None:
     (OUT / "ports").mkdir(parents=True, exist_ok=True)
 
     if only is None or "us" in only:
-        write(OUT / "us.json", national(files))
+        us_map = national(files)
+        write(OUT / "us.json", us_map)
+        write(OUT / "us-land.json", lower_48(us_map))
     ports = registry.load()
     if only is not None:
         ports = ports[ports["slug"].isin(only)]

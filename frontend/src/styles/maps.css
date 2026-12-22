@@ -1,40 +1,5 @@
 /* Maps. The class names are used by src/components/maps/ and by Leaflet. */
 
-.legend-caption {
-  font-size: var(--text-ui);
-  color: var(--ink-2);
-}
-.map-block {
-  margin: 0 0 8px;
-}
-.map-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.skip-inline {
-  font-size: 0.875rem;
-}
-@media (any-pointer: coarse), (max-width: 767px) {
-  .skip-inline {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-}
-.map-frame {
-  height: 340px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--water);
-}
-.map-frame-small {
-  height: 280px;
-}
 .map {
   width: 100%;
   height: 100%;
@@ -49,18 +14,13 @@
 /* Leaflet draws its own parts black on white; these follow the theme. */
 .leaflet-bar a,
 .leaflet-bar a:hover,
-.leaflet-container .leaflet-control-attribution,
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
+.leaflet-container .leaflet-control-attribution {
   background: var(--surface-lift);
   color: var(--ink);
 }
 .leaflet-bar a,
 .leaflet-bar a:hover {
   border-bottom-color: var(--line);
-}
-.leaflet-popup-content-wrapper {
-  border-radius: var(--radius-md);
 }
 .leaflet-container .leaflet-control-attribution {
   font-size: var(--text-2xs);
@@ -79,69 +39,323 @@
   outline-offset: 1px;
   border-radius: 50%;
 }
-.map-popup {
-  min-width: 170px;
+
+/* ── the parts of a chart, inside a <ChartMap> ──────────────────────────────── */
+
+.leaflet-container.is-over-mark,
+.leaflet-container.is-over-mark .leaflet-grab {
+  cursor: pointer;
 }
-.map-popup-title {
-  font-weight: 500;
-  margin: 0 0 6px !important;
+.chart-graticule {
+  stroke: var(--graticule);
+  stroke-width: 1px;
+  stroke-opacity: 1;
 }
-.map-popup-figures {
+/* A name hangs on its position without a box of its own. The coast may run behind it. */
+.map-name {
+  position: absolute;
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 10px;
-  margin: 6px 0 0;
+  width: max-content;
+  color: var(--ink);
+  font-size: var(--text-ui);
+  line-height: 1rem;
+  white-space: nowrap;
+  --under: var(--land);
+  text-shadow: 0 0 2px var(--under), 0 0 2px var(--under), 0 0 3px var(--under), 0 0 3px var(--under);
 }
-.map-popup-figures > div {
-  display: contents;
-}
-.map-popup-figures dt {
-  color: var(--ink-2);
-}
-.map-popup-figures dd {
-  margin: 0;
+.map-name-port {
   font-weight: 500;
 }
-.map-legend {
+.map-name-water,
+.map-name-anchorage,
+.map-name.is-on-water {
+  --under: var(--water);
+}
+.map-name-water {
+  color: var(--ink-2);
+  font-style: italic;
+}
+.map-name-anchorage {
+  color: var(--waiting-text);
+  font-style: italic;
+}
+/* Two halves, the first one filled. Above the credit, which takes the last 20px. */
+.scale-bar {
+  position: absolute;
+  /* Between the colours of land and water, as it can stand on both. */
+  --under: color-mix(in srgb, var(--land), var(--water));
+  z-index: 700;
+  right: 44px;
+  bottom: 28px;
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  text-shadow:
+    0 0 2px var(--under),
+    0 0 2px var(--under),
+    0 0 4px var(--under);
+  pointer-events: none;
+}
+.scale-bar-unit {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 2px);
+  white-space: nowrap;
+}
+.scale-bar-line {
+  display: block;
+  height: 6px;
+  border: 1px solid currentcolor;
+  background: linear-gradient(90deg, currentcolor 50%, transparent 0);
+  forced-color-adjust: none;
+}
+.scale-bar-figures {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  margin-top: 8px;
+  justify-content: space-between;
+  height: 1rem;
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
 }
-.size-key-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+/* Each figure has its middle at its place on the bar. */
+.scale-bar-figures > span {
+  display: flex;
+  justify-content: center;
+  width: 0;
 }
-.size-key {
-  list-style: none;
+.scale-bar-small {
+  top: 27px;
+  right: 16px;
+  bottom: auto;
+}
+.scale-bar-small .scale-bar-unit {
+  font-size: var(--text-2xs);
+}
+
+/* What a mark says when it is open. */
+.map-card {
+  position: absolute;
+  /* Set by the card, which knows where its mark is. */
+  --pointer-at: 50%;
+  z-index: 900;
+  width: 264px;
+  max-width: calc(100% - 16px);
+  padding: 10px 18px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-lift);
+  box-shadow: var(--shadow-popup);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  cursor: auto;
+}
+:where(.map-card) p {
   margin: 0;
-  padding: 0;
+}
+.map-card > * + * {
+  margin-top: 10px;
+}
+.map-card-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  /* the cross lines up with the edge of the text, not its button */
+  margin-right: -7px;
+}
+.map-card-title {
+  min-width: 0;
+  font-size: var(--text-item);
+  font-weight: 500;
+  line-height: 1.375rem;
+}
+.map-card-close {
+  width: 28px;
+  height: 28px;
+  color: var(--ink);
+}
+/* The pointer to the mark: 16 along the edge of the card, 9 out of it. */
+.map-card:not(.map-card-docked)::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--pointer-at, 50%) - 8px);
+  width: 9px;
+  height: 16px;
+  margin: 0;
+  background: var(--surface-lift);
+  filter: drop-shadow(-1px 0 0 var(--rail));
+}
+.map-card[data-side='right']::before {
+  right: 100%;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.map-card[data-side='left']::before {
+  left: 100%;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.map-card-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+}
+/* The keys are drawn in a box for a line of 24px; here only the mark counts. */
+.map-card-state > .legend-key,
+.ship-state > .legend-key {
+  margin-inline: -6px;
+}
+.map-card-facts {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 0;
+}
+.map-card-facts > div {
+  display: flex;
+  justify-content: space-between;
   gap: 12px;
+}
+.map-card-facts dt {
+  color: var(--ink-2);
   font-size: var(--text-ui);
 }
-.size-key li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.map-card-facts dd {
+  flex: none;
+  margin: 0;
+  font-weight: 500;
 }
-.size-key-mark {
-  display: inline-flex;
-  line-height: 0;
+.map-card-note {
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.125rem;
 }
-@media (min-width: 600px) {
-  .map-frame {
-    height: 440px;
+.map-card > .map-card-facts + .map-card-note {
+  margin-top: 4px;
+}
+/* On a narrow page the card stands under the map, in the page. */
+.map-card-docked {
+  position: relative;
+  z-index: auto;
+  width: auto;
+  max-width: none;
+  margin-top: 20px;
+  padding: 8px 18px 18px;
+  border: 1px solid var(--line-card);
+  box-shadow: none;
+}
+.map-card-docked > * + * {
+  margin-top: 6px;
+}
+.map-card-docked .map-card-head {
+  min-height: 44px;
+  margin-right: -13px;
+}
+.map-card-docked .map-card-title {
+  font-size: 1.125rem;
+  line-height: 1.5625rem;
+}
+.map-card-docked .map-card-close {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── ships around a port ─────────────────────────────────────────────────────── */
+
+/* The scale of degrees reaches 10px over the right edge of the column. */
+.ship-map {
+  max-width: 990px;
+  container: ship-map / inline-size;
+}
+.ship-map-chart {
+  position: relative;
+}
+/* The same shape for every port, so that nothing moves when the ships arrive. */
+.ship-map-frame {
+  aspect-ratio: 888 / 759;
+  outline: 1px solid var(--ink-2);
+  isolation: isolate;
+}
+.ship-map-loading {
+  display: grid;
+  outline-color: var(--line-control);
+}
+.edge-scale {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.edge-scale path {
+  stroke: var(--ink-2);
+}
+.edge-scale text {
+  fill: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
+.ship-legend {
+  gap: 6px 20px;
+  margin-top: 12px;
+}
+.ship-legend-time {
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
+.ship-map-note {
+  max-width: 620px;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+}
+@container ship-map (min-width: 560px) {
+  .ship-map-chart {
+    padding: 10px 0 30px 60px;
   }
-  .map-frame-small {
-    height: 320px;
+  .edge-scale {
+    display: block;
+  }
+  .ship-legend {
+    margin-top: 14px;
+  }
+  .ship-legend,
+  .ship-map-note {
+    margin-left: 60px;
+  }
+  .ship-map-frame .leaflet-top.leaflet-left {
+    right: 0;
+    left: auto;
+  }
+  .ship-map-frame .leaflet-control-zoom {
+    margin-right: 10px;
   }
 }
-@media (min-width: 960px) {
-  .map-frame {
-    height: 520px;
+/* On a small map the names and the scale need the top, so the buttons stand at the bottom. */
+@container ship-map (max-width: 559px) {
+  .ship-map-frame .map-name {
+    font-size: var(--text-2xs);
+  }
+  .ship-map-frame .leaflet-top.leaflet-left {
+    top: auto;
+    bottom: 0;
+  }
+  .ship-map-frame .leaflet-control-zoom {
+    margin: 0 0 24px 8px;
+  }
+}
+/* There the credit for the map takes two lines. */
+@container ship-map (max-width: 319px) {
+  .ship-map-frame .leaflet-control-zoom {
+    margin-bottom: 40px;
+  }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .ship-map-frame .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
   }
 }

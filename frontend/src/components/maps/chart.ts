@@ -142,6 +142,22 @@ export function useChart(port?: string, { enabled = true }: { enabled?: boolean 
     enabled,
     staleTime: Infinity,
     retry: (failures, error) => !(error instanceof MissingMapError) && failures < 2,
+    // Each part of a map that mounts later would otherwise ask again for a file that is not there.
+    retryOnMount: false,
+  });
+}
+
+/**
+ * The lower 48 states by themselves, for the first view of the national map. The same coast
+ * as in `us.json`, which holds all of America as one shape.
+ */
+export function useUsLand({ enabled = true }: { enabled?: boolean } = {}): UseQueryResult<Chart> {
+  return useQuery({
+    queryKey: ['map', 'us-land'],
+    queryFn: ({ signal }) => fetchChart('us-land', signal),
+    enabled,
+    staleTime: Infinity,
+    retry: (failures, error) => !(error instanceof MissingMapError) && failures < 2,
   });
 }
 
