@@ -1,7 +1,10 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useExplain, useExplainTopics, useMeta, useModels, useValidation } from '../api/queries';
 import type { ExplainMatch, MetaResponse, ValidationPoint } from '../api/types';
+import { Band } from '../components/Band';
 import { ValidationChart } from '../components/charts/ValidationChart';
+import { PageHead } from '../components/Headings';
+import { Icon } from '../components/Icon';
 import { humanize, ValueView } from '../components/KeyValue';
 import { DateText } from '../components/Num';
 import { Panel } from '../components/Panel';
@@ -9,6 +12,7 @@ import { QueryView } from '../components/QueryView';
 import { EmptyState, Loading, Unavailable } from '../components/States';
 import { formatDaysOld } from '../lib/display';
 import { docsHref, usePageTitle } from '../lib/misc';
+import { METHOD_SECTIONS } from '../lib/site';
 import { NOTE_GROUPS } from './methodNotes';
 
 const ALL_TOPICS = NOTE_GROUPS.flatMap((g) => g.topics);
@@ -29,9 +33,9 @@ function SourceLink({ source }: { source: string }) {
   );
 }
 
-function Note({ match }: { match: ExplainMatch }) {
+function Note({ match, id }: { match: ExplainMatch; id?: string }) {
   return (
-    <article className="note">
+    <article className="note" id={id} tabIndex={id ? -1 : undefined}>
       <h4>{match.title}</h4>
       <p>{match.text}</p>
       {match.source ? <SourceLink source={match.source} /> : null}
@@ -46,31 +50,35 @@ function MethodNotes({ meta }: { meta: MetaResponse | undefined }) {
 
   return (
     <Panel
+      id={METHOD_SECTIONS.waiting}
       title="How the figures are made"
       dataDate={meta ? meta.as_of : undefined}
       dataDateLabel="Snapshot data date"
       description={<p>Plain-language notes from the API&apos;s glossary, with a pointer to the full write-up.</p>}
     >
       {allFailed ? (
-        <Unavailable title="The method notes could not be loaded" reason="the glossary endpoint did not answer. The rest of this page still works" />
+        <div id={METHOD_SECTIONS.limitations} tabIndex={-1}>
+          <Unavailable title="The method notes could not be loaded" reason="the glossary endpoint did not answer. The rest of this page still works" />
+        </div>
       ) : (
         NOTE_GROUPS.map((group) => (
           <section key={group.title} className="note-group" aria-label={group.title}>
             <h3>{group.title}</h3>
             <div className="note-grid">
               {group.topics.map((topic) => {
+                const id = topic.key === METHOD_SECTIONS.limitations ? topic.key : undefined;
                 const q = byQuery.get(topic.query);
                 if (!q || q.isPending) return <Loading key={topic.key} label={`Loading “${topic.query}”`} />;
                 const match = q.data?.matches.find((m) => m.key === topic.key) ?? q.data?.matches[0];
                 if (!match) {
                   return (
-                    <article key={topic.key} className="note">
+                    <article key={topic.key} className="note" id={id} tabIndex={id ? -1 : undefined}>
                       <h4>{topic.query}</h4>
                       <p className="muted">{q.isError ? 'This note could not be loaded.' : 'No note is available for this topic.'}</p>
                     </article>
                   );
                 }
-                return <Note key={topic.key} match={match} />;
+                return <Note key={topic.key} match={match} id={id} />;
               })}
             </div>
           </section>
@@ -144,6 +152,7 @@ function ValidationPanel({ meta }: { meta: MetaResponse | undefined }) {
 
   return (
     <Panel
+      id={METHOD_SECTIONS.validation}
       title="Validation: AIS counts against official data"
       dataDate={validation.data ? (validation.data.available ? lastDate : (meta?.as_of ?? null)) : undefined}
       dataDateLabel={validation.data?.available ? 'Latest day compared' : 'Snapshot data date'}
@@ -188,6 +197,7 @@ function ModelsPanel({ meta }: { meta: MetaResponse | undefined }) {
   const models = useModels();
   return (
     <Panel
+      id={METHOD_SECTIONS.models}
       title="Model cards"
       dataDate={meta ? meta.as_of : undefined}
       dataDateLabel="Snapshot data date"
@@ -212,6 +222,7 @@ function ModelsPanel({ meta }: { meta: MetaResponse | undefined }) {
               {Object.entries(data.cards).map(([name, card]) => (
                 <details key={name} className="model-card">
                   <summary>
+                    <Icon name="chevron-down" size={14} />
                     <span className="model-name">{humanize(name)}</span>
                     {meta?.models[name] ? <span className="muted small"> version {meta.models[name]}</span> : null}
                   </summary>
@@ -274,7 +285,10 @@ function SnapshotPanel() {
               ))}
             </dl>
             <details className="table-disclosure">
-              <summary>Tables in this snapshot</summary>
+              <summary>
+                <Icon name="chevron-down" size={14} />
+                Tables in this snapshot
+              </summary>
               <div className="table-scroll" role="region" aria-label="Snapshot tables" tabIndex={0}>
                 <table className="data-table compact">
                   <thead>
@@ -310,14 +324,16 @@ export default function MethodsPage() {
   const meta = useMeta();
   return (
     <>
-      <header className="page-head">
-        <h1>Methods and validation</h1>
-        <p className="lede">How the figures on this site are produced, how they compare with official statistics, and what the models report about themselves.</p>
-      </header>
-      <SnapshotPanel />
-      <ValidationPanel meta={meta.data} />
-      <ModelsPanel meta={meta.data} />
-      <MethodNotes meta={meta.data} />
+      <PageHead
+        title="Methods and validation"
+        lede="How the figures on this site are produced, how they compare with official statistics, and what the models report about themselves."
+      />
+      <Band space="none">
+        <SnapshotPanel />
+        <ValidationPanel meta={meta.data} />
+        <ModelsPanel meta={meta.data} />
+        <MethodNotes meta={meta.data} />
+      </Band>
     </>
   );
 }

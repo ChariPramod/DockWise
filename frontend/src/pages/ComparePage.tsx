@@ -2,8 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useCompare, useMeta, usePorts, useQueues } from '../api/queries';
 import type { CompareResponse, CompareRow } from '../api/types';
+import { Band } from '../components/Band';
 import { CompareChart, type CompareSeries } from '../components/charts/CompareChart';
 import { LegendKey } from '../components/charts/common';
+import { PageHead } from '../components/Headings';
+import { Icon } from '../components/Icon';
 import { DateText, Num } from '../components/Num';
 import { Panel } from '../components/Panel';
 import { QueryView } from '../components/QueryView';
@@ -81,8 +84,8 @@ const SUGGESTIONS: [string, string][] = [
 const color = (slot: number) => CATEGORICAL[slot % CATEGORICAL.length] ?? CATEGORICAL[0];
 const shape = (slot: number) => CATEGORICAL_SHAPES[slot % CATEGORICAL_SHAPES.length] ?? CATEGORICAL_SHAPES[0];
 
-function SlotKey({ slot, label }: { slot: number; label: string }) {
-  return <LegendKey item={{ label, color: color(slot), symbol: shape(slot) }} />;
+function SlotKey({ slot }: { slot: number }) {
+  return <LegendKey item={{ color: color(slot), symbol: shape(slot) }} />;
 }
 
 interface Metric {
@@ -94,9 +97,9 @@ function metricsFor(rows: CompareRow[]): Metric[] {
   const horizon = rows.find((r) => typeof r.forecast_horizon_days === 'number')?.forecast_horizon_days ?? 7;
   return [
     { label: 'Status', render: (r) => <StatusBadge status={r.status} monitored={r.monitored} /> },
-    { label: 'Ships waiting', render: (r) => <Num value={r.waiting} missing={MISSING_REASON.waiting} /> },
+    { label: 'Ships waiting', render: (r) => <Num waiting value={r.waiting} missing={MISSING_REASON.waiting} /> },
     { label: 'Ships at berth', render: (r) => <Num value={r.at_berth} missing={MISSING_REASON.waiting} /> },
-    { label: 'Waiting, 7-day average', render: (r) => <Num value={r.waiting_7d_avg} missing="no sampled days in the last 7 days" /> },
+    { label: 'Waiting, 7-day average', render: (r) => <Num waiting value={r.waiting_7d_avg} missing="no sampled days in the last 7 days" /> },
     {
       label: 'Change vs prior 7 days',
       render: (r) => <Num value={r.change_vs_prior_7d} format={formatSigned} missing={MISSING_REASON.change} />,
@@ -155,7 +158,7 @@ function FiguresTable({ data, selected, slots, sameSelection }: FiguresTableProp
             {columns.map(({ key, row }) => (
               <th key={key} scope="col">
                 <span className="compare-col-head">
-                  <SlotKey slot={slots[key] ?? 0} label={row.port} />
+                  <SlotKey slot={slots[key] ?? 0} />
                   <Link to={`/ports/${row.slug}`}>{row.port}</Link>
                 </span>
               </th>
@@ -285,96 +288,89 @@ export default function ComparePage() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Compare ports</h1>
-        <p className="lede">Pick two to four ports to see their figures side by side and their history on one chart.</p>
-      </header>
-
-      <section className="panel" aria-labelledby="compare-picker">
-        <div className="panel-header">
-          <div className="panel-heading">
-            <h2 id="compare-picker">Ports to compare</h2>
-          </div>
-        </div>
-        {selected.length ? (
-          <ul className="chips" aria-label={`Selected ports, ${selected.length} of ${MAX_PORTS}`}>
-            {selected.map((key) => {
-              const name = names.get(key) ?? key;
-              return (
-                <li key={key} className="chip">
-                  <SlotKey slot={slots[key] ?? 0} label={name} />
-                  <span>{name}</span>
-                  <button type="button" className="chip-remove" onClick={() => remove(key)} aria-label={`Remove ${name}`}>
-                    <span aria-hidden="true">×</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        <div className="filter-row">
-          <label className="field">
-            <span className="field-label">Add a port</span>
-            <select value="" onChange={(e) => add(e.target.value)} disabled={full || !ports.data}>
-              <option value="">{full ? 'Four ports selected (the most)' : ports.data ? 'Choose a monitored port…' : 'Loading ports…'}</option>
-              {options.map((p) => (
-                <option key={p.slug} value={p.slug}>
-                  {p.port} ({p.region})
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="filter-summary" aria-live="polite">
-            {selected.length} of {MAX_PORTS} selected
-          </p>
-        </div>
-        {ports.isError && !ports.data ? (
-          <ErrorState error={ports.error} title="The port list could not be loaded" onRetry={() => void ports.refetch()} />
-        ) : null}
-      </section>
-
-      {selected.length < 2 ? (
-        <EmptyState title={selected.length === 1 ? 'Add one more port to compare' : 'Pick at least two ports'}>
-          {suggestions.length ? (
-            <>
-              <p>Or start from a common pair:</p>
-              <ul className="link-list">
-                {suggestions.map((pair) => (
-                  <li key={pair.join(',')}>
-                    <Link to={`/compare?ports=${pair.join(',')}`}>{pair.map((s) => names.get(s) ?? s).join(' and ')}</Link>
+      <PageHead title="Compare ports" lede="Pick two to four ports to see their figures side by side and their history on one chart." />
+      <Band space="none">
+        <Panel title="Ports to compare">
+          {selected.length ? (
+            <ul className="chips" aria-label={`Selected ports, ${selected.length} of ${MAX_PORTS}`}>
+              {selected.map((key) => {
+                const name = names.get(key) ?? key;
+                return (
+                  <li key={key} className="chip">
+                    <SlotKey slot={slots[key] ?? 0} />
+                    <span>{name}</span>
+                    <button type="button" className="icon-button" onClick={() => remove(key)} aria-label={`Remove ${name}`}>
+                      <Icon name="close" size={14} />
+                    </button>
                   </li>
-                ))}
-              </ul>
-            </>
+                );
+              })}
+            </ul>
           ) : null}
-        </EmptyState>
-      ) : (
-        <>
-          <Panel title="Side by side" dataDate={compare.data ? compare.data.as_of : undefined}>
-            <QueryView query={compare} loadingLabel="Loading the comparison" errorTitle="The comparison could not be loaded">
-              {(data) => (
-                <>
-                  {data.not_found
-                    .filter((miss) => selected.includes(miss.query))
-                    .map((miss) => (
-                      <Callout key={miss.query} title={`No port matches “${miss.query}”`} tone="warning">
-                        <p>{miss.candidates.length ? `Did you mean: ${miss.candidates.join(', ')}?` : 'Remove it and pick a port from the list.'}</p>
-                      </Callout>
-                    ))}
-                  {data.ports.length ? <FiguresTable data={data} selected={selected} slots={slots} sameSelection={sameSelection} /> : null}
-                  {/* The least-waiting port of the previous selection may not be in this one. */}
-                  {data.least_waiting && sameSelection ? (
-                    <p className="summary-line">
-                      Fewest ships waiting on <DateText iso={data.as_of} />: <strong>{data.least_waiting}</strong>.
-                    </p>
-                  ) : null}
-                </>
-              )}
-            </QueryView>
-          </Panel>
-          <HistoryPanel selected={selected} slots={slots} names={names} />
-        </>
-      )}
+          <div className="filter-row">
+            <label className="field">
+              <span className="field-label">Add a port</span>
+              <select value="" onChange={(e) => add(e.target.value)} disabled={full || !ports.data}>
+                <option value="">{full ? 'Four ports selected (the most)' : ports.data ? 'Choose a monitored port…' : 'Loading ports…'}</option>
+                {options.map((p) => (
+                  <option key={p.slug} value={p.slug}>
+                    {p.port} ({p.region})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="filter-summary" aria-live="polite">
+              {selected.length} of {MAX_PORTS} selected
+            </p>
+          </div>
+          {ports.isError && !ports.data ? (
+            <ErrorState error={ports.error} title="The port list could not be loaded" onRetry={() => void ports.refetch()} />
+          ) : null}
+        </Panel>
+
+        {selected.length < 2 ? (
+          <EmptyState title={selected.length === 1 ? 'Add one more port to compare' : 'Pick at least two ports'}>
+            {suggestions.length ? (
+              <>
+                <p>Or start from a common pair:</p>
+                <ul className="link-list">
+                  {suggestions.map((pair) => (
+                    <li key={pair.join(',')}>
+                      <Link to={`/compare?ports=${pair.join(',')}`}>{pair.map((s) => names.get(s) ?? s).join(' and ')}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </EmptyState>
+        ) : (
+          <>
+            <Panel title="Side by side" dataDate={compare.data ? compare.data.as_of : undefined}>
+              <QueryView query={compare} loadingLabel="Loading the comparison" errorTitle="The comparison could not be loaded">
+                {(data) => (
+                  <>
+                    {data.not_found
+                      .filter((miss) => selected.includes(miss.query))
+                      .map((miss) => (
+                        <Callout key={miss.query} title={`No port matches “${miss.query}”`} tone="warning">
+                          <p>{miss.candidates.length ? `Did you mean: ${miss.candidates.join(', ')}?` : 'Remove it and pick a port from the list.'}</p>
+                        </Callout>
+                      ))}
+                    {data.ports.length ? <FiguresTable data={data} selected={selected} slots={slots} sameSelection={sameSelection} /> : null}
+                    {/* The least-waiting port of the previous selection may not be in this one. */}
+                    {data.least_waiting && sameSelection ? (
+                      <p className="summary-line">
+                        Fewest ships waiting on <DateText iso={data.as_of} />: <strong>{data.least_waiting}</strong>.
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </QueryView>
+            </Panel>
+            <HistoryPanel selected={selected} slots={slots} names={names} />
+          </>
+        )}
+      </Band>
     </>
   );
 }

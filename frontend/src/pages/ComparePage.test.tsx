@@ -128,7 +128,7 @@ describe('ComparePage', () => {
     await screen.findByRole('table', { name: /Figures for/ });
 
     await user.click(screen.getByRole('button', { name: 'Remove Savannah' }));
-    expect(chips()).toEqual(['Charleston×']);
+    expect(chips()).toEqual(['Charleston']);
     expect(screen.getByRole('button', { name: 'Remove Charleston' })).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: /Figures for/ })).not.toBeInTheDocument();
     expect(screen.getByText('Add one more port to compare')).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('ComparePage', () => {
     // The previous rows stay on screen while charleston,aberdeen loads, each under its own port.
     expect(columnHeads(figures())).toEqual(['Measure', 'Charleston', 'Aberdeen']);
     expect(cellsOf(figures(), 'Ships waiting')).toEqual(['5.5', '1.8']);
-    expect(chips()).toEqual(['Charleston×', 'Aberdeen×']);
+    expect(chips()).toEqual(['Charleston', 'Aberdeen']);
     expect(screen.queryByText(/Fewest ships waiting on/)).not.toBeInTheDocument();
 
     api.release();
@@ -164,7 +164,7 @@ describe('ComparePage', () => {
     await user.click(screen.getByRole('button', { name: 'Remove atlantis' }));
     api.hold();
     await user.selectOptions(screen.getByLabelText('Add a port'), 'charleston');
-    expect(chips()).toEqual(['Savannah×', 'Charleston×']);
+    expect(chips()).toEqual(['Savannah', 'Charleston']);
     expect(screen.queryByRole('complementary', { name: 'No port matches “atlantis”' })).not.toBeInTheDocument();
     expect(columnHeads(figures())).toEqual(['Measure', 'Savannah']);
 

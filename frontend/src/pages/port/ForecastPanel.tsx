@@ -1,6 +1,7 @@
 import { isRecord } from '../../api/client';
 import { useForecast } from '../../api/queries';
 import type { ForecastAvailable, HorizonAccuracy } from '../../api/types';
+import { DataTableDisclosure } from '../../components/charts/common';
 import { ForecastChart } from '../../components/charts/ForecastChart';
 import { DateText, Missing, Num } from '../../components/Num';
 import { Panel } from '../../components/Panel';
@@ -159,13 +160,13 @@ function ForecastBody({ forecast, observed }: { forecast: ForecastAvailable; obs
         from today.
       </p>
       {accuracy.length > 0 ? (
-        <details className="table-disclosure">
-          <summary>
-            Backtest accuracy of the served method
-            {forecast.size_group ? ` at ports with a ${forecast.size_group}` : ''}, scored on its later part
-          </summary>
+        <DataTableDisclosure
+          summary={`Backtest accuracy of the served method${
+            forecast.size_group ? ` at ports with a ${forecast.size_group}` : ''
+          }, scored on its later part`}
+        >
           <AccuracyTable forecast={forecast} accuracy={accuracy} />
-        </details>
+        </DataTableDisclosure>
       ) : null}
     </>
   );

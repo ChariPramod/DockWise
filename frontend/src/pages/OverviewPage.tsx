@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { usePorts } from '../api/queries';
 import type { PortSummary, PortsResponse } from '../api/types';
+import { Band } from '../components/Band';
+import { PageHead } from '../components/Headings';
 import { PortMap } from '../components/maps/PortMap';
-import { DateText, Num } from '../components/Num';
+import { DateText, Figure, Num } from '../components/Num';
 import { Panel } from '../components/Panel';
 import { QueryView } from '../components/QueryView';
 import { Callout, EmptyState } from '../components/States';
@@ -81,7 +83,7 @@ function PortsTable({ id, ports, date }: { id: string; ports: PortSummary[]; dat
               </th>
               <td>{p.region}</td>
               <td className="num-cell">
-                <Num value={p.waiting} missing={MISSING_REASON.waiting} />
+                <Num waiting value={p.waiting} missing={MISSING_REASON.waiting} />
               </td>
               <td className="num-cell">
                 <Num value={p.at_berth} missing={MISSING_REASON.waiting} />
@@ -114,25 +116,28 @@ function StatusSummary({ ports }: { ports: PortSummary[] }) {
     return out;
   }, [ports]);
   return (
-    <ul className="stat-tiles" aria-label="Ports by status">
+    <ul className="figures" aria-label="Ports by status">
       {[...STATUS_LEVELS].reverse().map((level) => {
         const meta = statusMeta(level);
         return (
-          <li key={level} className="stat-tile">
-            <span className="stat-label">
-              <StatusIcon shape={meta.shape} color={meta.color} /> {meta.label}
-            </span>
-            <span className="stat-value">{counts[level]}</span>
-            <span className="stat-sub">{counts[level] === 1 ? 'port' : 'ports'}</span>
-          </li>
+          <Figure
+            key={level}
+            as="li"
+            label={
+              <>
+                <StatusIcon shape={meta.shape} color={meta.color} /> {meta.label}
+              </>
+            }
+            note={counts[level] === 1 ? 'port' : 'ports'}
+          >
+            {counts[level]}
+          </Figure>
         );
       })}
       {counts.none ? (
-        <li className="stat-tile">
-          <span className="stat-label">No status</span>
-          <span className="stat-value">{counts.none}</span>
-          <span className="stat-sub">{counts.none === 1 ? 'port' : 'ports'}</span>
-        </li>
+        <Figure as="li" label="No status" note={counts.none === 1 ? 'port' : 'ports'}>
+          {counts.none}
+        </Figure>
       ) : null}
     </ul>
   );
@@ -154,28 +159,30 @@ function OverviewBody({ data, region, onRegionChange }: { data: PortsResponse; r
 
   return (
     <>
-      <div className="filter-row">
-        <label className="field">
-          <span className="field-label">Region</span>
-          <select value={selected} onChange={(e) => onRegionChange(e.target.value)}>
-            <option value="">All regions ({data.ports.length} ports)</option>
-            {regions.map(([name, count]) => (
-              <option key={name} value={name}>
-                {name} ({count})
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="filter-summary" aria-live="polite">
-          Showing {shown.length} of {data.count} monitored ports on <DateText iso={data.as_of} />.
-        </p>
+      <div className="panel">
+        <div className="filter-row">
+          <label className="field">
+            <span className="field-label">Region</span>
+            <select value={selected} onChange={(e) => onRegionChange(e.target.value)}>
+              <option value="">All regions ({data.ports.length} ports)</option>
+              {regions.map(([name, count]) => (
+                <option key={name} value={name}>
+                  {name} ({count})
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="filter-summary" aria-live="polite">
+            Showing {shown.length} of {data.count} monitored ports on <DateText iso={data.as_of} />.
+          </p>
+        </div>
+        {!known ? (
+          <Callout title="Unknown region" tone="warning">
+            No monitored ports are in “{region}”, so all regions are shown.
+          </Callout>
+        ) : null}
+        <StatusSummary ports={shown} />
       </div>
-      {!known ? (
-        <Callout title="Unknown region" tone="warning">
-          No monitored ports are in “{region}”, so all regions are shown.
-        </Callout>
-      ) : null}
-      <StatusSummary ports={shown} />
       <Panel
         title="Map"
         dataDate={data.as_of}
@@ -205,16 +212,15 @@ export default function OverviewPage() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Ships waiting at US ports</h1>
-        <p className="lede">
-          Cargo ships and tankers waiting at anchor for a berth, and ships at berth, at each monitored US seaport on the data date.
-          Status compares each port with its own past year.
-        </p>
-      </header>
-      <QueryView query={ports} loadingLabel="Loading monitored ports" errorTitle="Port figures could not be loaded">
-        {(data) => <OverviewBody data={data} region={region} onRegionChange={setRegion} />}
-      </QueryView>
+      <PageHead
+        title="Ships waiting at US ports"
+        lede="Cargo ships and tankers waiting at anchor for a berth, and ships at berth, at each monitored US seaport on the data date. Status compares each port with its own past year."
+      />
+      <Band space="none">
+        <QueryView query={ports} loadingLabel="Loading monitored ports" errorTitle="Port figures could not be loaded">
+          {(data) => <OverviewBody data={data} region={region} onRegionChange={setRegion} />}
+        </QueryView>
+      </Band>
     </>
   );
 }

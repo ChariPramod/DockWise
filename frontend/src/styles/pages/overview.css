@@ -1,0 +1,31 @@
+/* Overview only. */
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: inherit;
+}
+.sort-button:hover {
+  color: var(--ink);
+}
+.sort-indicator {
+  font-size: 0.75rem;
+  min-width: 1em;
+}
+th[aria-sort='ascending'],
+th[aria-sort='descending'] {
+  color: var(--ink) !important;
+}
+@media (any-pointer: coarse), (max-width: 767px) {
+  .sort-button {
+    min-height: 44px;
+  }
+}

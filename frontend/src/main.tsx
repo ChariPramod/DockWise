@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import 'leaflet/dist/leaflet.css';
 import { createQueryClient } from './api/queryClient';
 import { App } from './App';
-import './styles.css';
+import './styles/index.css';
 
 const queryClient = createQueryClient();
 const root = document.getElementById('root');

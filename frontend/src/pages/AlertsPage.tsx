@@ -4,6 +4,8 @@ import { isApiError } from '../api/client';
 import { useAnomalies, useMeta, usePorts } from '../api/queries';
 import type { Anomaly } from '../api/types';
 import { AnomalyList } from '../components/AnomalyList';
+import { Band } from '../components/Band';
+import { PageHead } from '../components/Headings';
 import { DateText } from '../components/Num';
 import { Panel } from '../components/Panel';
 import { QueryView } from '../components/QueryView';
@@ -53,104 +55,104 @@ export default function AlertsPage() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Alerts</h1>
-        <p className="lede">
-          Flagged periods: runs of one or more days when a port&apos;s queue was unusual for that port, newest first. A flag
-          compares each day with the port&apos;s own history; it is not the same as the port&apos;s status.
-        </p>
-      </header>
+      <PageHead
+        title="Alerts"
+        lede="Flagged periods: runs of one or more days when a port's queue was unusual for that port, newest first. A flag compares each day with the port's own history; it is not the same as the port's status."
+      />
+      <Band space="none">
+        <div className="panel">
+          <form className="filter-row" role="search" aria-label="Filter flagged periods" onSubmit={(e) => e.preventDefault()}>
+            <label className="field">
+              <span className="field-label">Port</span>
+              <select value={knownPort ? port : ''} onChange={(e) => update('port', e.target.value)} disabled={!ports.data && !ports.isError}>
+                <option value="">All ports</option>
+                {portOptions.map((p) => (
+                  <option key={p.slug} value={p.slug}>
+                    {p.port}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Under way on or after (optional)</span>
+              <input
+                type="date"
+                value={since}
+                min={meta.data?.first_day}
+                max={meta.data?.as_of}
+                onChange={(e) => update('since', e.target.value)}
+              />
+            </label>
+            {port || since ? (
+              <button type="button" className="button button-secondary" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+                Clear filters
+              </button>
+            ) : null}
+          </form>
+        </div>
 
-      <form className="filter-row panel" role="search" aria-label="Filter flagged periods" onSubmit={(e) => e.preventDefault()}>
-        <label className="field">
-          <span className="field-label">Port</span>
-          <select value={knownPort ? port : ''} onChange={(e) => update('port', e.target.value)} disabled={!ports.data && !ports.isError}>
-            <option value="">All ports</option>
-            {portOptions.map((p) => (
-              <option key={p.slug} value={p.slug}>
-                {p.port}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="field-label">Under way on or after (optional)</span>
-          <input
-            type="date"
-            value={since}
-            min={meta.data?.first_day}
-            max={meta.data?.as_of}
-            onChange={(e) => update('since', e.target.value)}
-          />
-        </label>
-        {port || since ? (
-          <button type="button" className="button button-secondary" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
-            Clear filters
-          </button>
-        ) : null}
-      </form>
-
-      <Panel
-        title={port ? `Flagged periods at ${portName}` : 'Flagged periods, all ports'}
-        dataDate={meta.data ? meta.data.as_of : undefined}
-        dataDateLabel="Snapshot data date"
-      >
-        {!knownPort && port && !ports.isPending ? (
-          <p className="muted">
-            “{port}” is not in the port list; showing what the API returns for it.
-          </p>
-        ) : null}
-        {anomalies.isPending ? (
-          <Loading label="Loading flagged periods" />
-        ) : !anomalies.data && isApiError(anomalies.error, 'not_found') ? (
-          <ErrorState error={anomalies.error} title={`No port matches “${port}”`}>
-            {anomalies.error.candidates.length ? <p>Did you mean: {anomalies.error.candidates.join(', ')}?</p> : null}
-            <p>
-              <Link to="/alerts">Show flagged periods for all ports</Link>
+        <Panel
+          title={port ? `Flagged periods at ${portName}` : 'Flagged periods, all ports'}
+          dataDate={meta.data ? meta.data.as_of : undefined}
+          dataDateLabel="Snapshot data date"
+        >
+          {!knownPort && port && !ports.isPending ? (
+            <p className="muted">
+              “{port}” is not in the port list; showing what the API returns for it.
             </p>
-          </ErrorState>
-        ) : (
-          <QueryView query={anomalies} loadingLabel="Loading flagged periods" errorTitle="Flagged periods could not be loaded">
-            {(data) =>
-              !data.available ? (
-                <Unavailable
-                  title="Flagged periods are not published yet"
-                  reason="this snapshot has no anomaly flags. They appear here once the anomaly job has run and the snapshot is rebuilt"
-                />
-              ) : data.items.length === 0 ? (
-                // Says only what the API answered: no flag. Not that the queue was usual, nor that data exists.
-                <EmptyState title="No flagged periods match">
-                  <p>
-                    {since ? (
-                      <>
-                        No flagged period at {port ? portName : 'any port'} was under way on or after <DateText iso={since} />.
-                      </>
-                    ) : (
-                      `Nothing is flagged at ${port ? portName : 'any port'}.`
-                    )}
-                  </p>
-                </EmptyState>
-              ) : (
-                <>
-                  <p className="summary-line">
-                    {periodCount(data.items)}
-                    {since ? (
-                      <>
-                        {' '}
-                        under way on or after <DateText iso={since} />
-                      </>
-                    ) : null}
-                    , newest first by start date.
-                    {/* A date keeps the periods under way on or after it, so only a port can bring older ones in. */}
-                    {data.count >= ALERT_LIMIT ? ` Showing the newest ${ALERT_LIMIT}${port ? '' : '; pick a port to see older ones'}.` : ''}
-                  </p>
-                  <AnomalyList items={data.items} showPort={!port} slugFor={(key) => slugByKey.get(key)} />
-                </>
-              )
-            }
-          </QueryView>
-        )}
-      </Panel>
+          ) : null}
+          {anomalies.isPending ? (
+            <Loading label="Loading flagged periods" />
+          ) : !anomalies.data && isApiError(anomalies.error, 'not_found') ? (
+            <ErrorState error={anomalies.error} title={`No port matches “${port}”`}>
+              {anomalies.error.candidates.length ? <p>Did you mean: {anomalies.error.candidates.join(', ')}?</p> : null}
+              <p>
+                <Link to="/alerts">Show flagged periods for all ports</Link>
+              </p>
+            </ErrorState>
+          ) : (
+            <QueryView query={anomalies} loadingLabel="Loading flagged periods" errorTitle="Flagged periods could not be loaded">
+              {(data) =>
+                !data.available ? (
+                  <Unavailable
+                    title="Flagged periods are not published yet"
+                    reason="this snapshot has no anomaly flags. They appear here once the anomaly job has run and the snapshot is rebuilt"
+                  />
+                ) : data.items.length === 0 ? (
+                  // Says only what the API answered: no flag. Not that the queue was usual, nor that data exists.
+                  <EmptyState title="No flagged periods match">
+                    <p>
+                      {since ? (
+                        <>
+                          No flagged period at {port ? portName : 'any port'} was under way on or after <DateText iso={since} />.
+                        </>
+                      ) : (
+                        `Nothing is flagged at ${port ? portName : 'any port'}.`
+                      )}
+                    </p>
+                  </EmptyState>
+                ) : (
+                  <>
+                    <p className="summary-line">
+                      {periodCount(data.items)}
+                      {since ? (
+                        <>
+                          {' '}
+                          under way on or after <DateText iso={since} />
+                        </>
+                      ) : null}
+                      , newest first by start date.
+                      {/* A date keeps the periods under way on or after it, so only a port can bring older ones in. */}
+                      {data.count >= ALERT_LIMIT ? ` Showing the newest ${ALERT_LIMIT}${port ? '' : '; pick a port to see older ones'}.` : ''}
+                    </p>
+                    <AnomalyList items={data.items} showPort={!port} slugFor={(key) => slugByKey.get(key)} />
+                  </>
+                )
+              }
+            </QueryView>
+          )}
+        </Panel>
+      </Band>
     </>
   );
 }

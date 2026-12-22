@@ -10,6 +10,7 @@ export default defineConfig({
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
-    css: false,
+    // Styles are left out of tests, except where one reads a stylesheet as text.
+    css: { include: [/[?&]raw/] },
   },
 });

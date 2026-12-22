@@ -1,8 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useAdvisorChat, useMeta } from '../api/queries';
 import type { AdvisorAnswer, AdvisorToolCall, Grounding } from '../api/types';
+import { Band } from '../components/Band';
+import { PageHead } from '../components/Headings';
+import { Icon } from '../components/Icon';
 import { DateText } from '../components/Num';
-import { Callout } from '../components/States';
+import { Panel } from '../components/Panel';
+import { Callout, ErrorNotice, Loading } from '../components/States';
 import { usePageTitle } from '../lib/misc';
 import { advisorChat, chatHandlers, useConversation } from './advisorChat';
 
@@ -57,7 +61,10 @@ function ToolCalls({ calls }: { calls: AdvisorToolCall[] }) {
   if (calls.length === 0) return <p className="muted small">No data was looked up for this answer.</p>;
   return (
     <details className="tool-calls">
-      <summary>Data lookups ({calls.length})</summary>
+      <summary>
+        <Icon name="chevron-down" size={14} />
+        Data lookups ({calls.length})
+      </summary>
       <ol>
         {calls.map((call, i) => (
           <li key={i}>
@@ -162,124 +169,109 @@ export default function AdvisorPage() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Advisor</h1>
-        <p className="lede">
-          Ask about ship queues, berths and waiting times at US ports. Answers use the same published figures as the rest of this
-          site
-          {meta.data ? (
-            <>
-              {' '}
-              (data date <DateText iso={meta.data.as_of} />)
-            </>
-          ) : null}
-          , and every number in an answer is checked against them.
-        </p>
-      </header>
-
-      <section className="panel advisor" aria-labelledby="advisor-heading">
-        <header className="panel-header">
-          <div className="panel-heading">
-            <h2 id="advisor-heading">Conversation</h2>
-          </div>
-          <div className="panel-actions">
-            <button type="button" className="button button-secondary" onClick={newChat} disabled={turns.length === 0 && !waiting}>
+      <PageHead
+        title="Advisor"
+        lede={
+          <>
+            Ask about ship queues, berths and waiting times at US ports. Answers use the same published figures as the rest of this
+            site
+            {meta.data ? (
+              <>
+                {' '}
+                (data date <DateText iso={meta.data.as_of} />)
+              </>
+            ) : null}
+            , and every number in an answer is checked against them.
+          </>
+        }
+      />
+      <Band space="none">
+        <Panel
+          title="Conversation"
+          className="advisor"
+          actions={
+            <button type="button" className="button button-outline" onClick={newChat} disabled={turns.length === 0 && !waiting}>
               New chat
             </button>
-          </div>
-        </header>
-
-        <div className="transcript" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation with the advisor">
-          {turns.length === 0 && !waiting ? (
-            <p className="muted">No questions yet. Type one below or start from an example.</p>
-          ) : null}
-          <ol className="turns">
-            {turns.map((turn, i) => (
-              <li key={turn.id} className={`turn turn-${turn.role}`}>
-                <p className="turn-role">{turn.role === 'user' ? 'You' : turn.role === 'assistant' ? 'Advisor' : 'Not answered'}</p>
-                {turn.role === 'assistant' && turn.answer ? (
-                  <AnswerTurn answer={turn.answer} />
-                ) : turn.role === 'error' ? (
-                  <div className="state state-error" role="alert">
-                    <span className="state-glyph state-glyph-error" aria-hidden="true">
-                      !
-                    </span>
-                    <div className="state-body">
-                      <p className="state-title">
-                        <span className="visually-hidden">Error: </span>
-                        The advisor could not answer
-                      </p>
+          }
+        >
+          <div className="transcript" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation with the advisor">
+            {turns.length === 0 && !waiting ? (
+              <p className="muted">No questions yet. Type one below or start from an example.</p>
+            ) : null}
+            <ol className="turns">
+              {turns.map((turn, i) => (
+                <li key={turn.id} className={`turn turn-${turn.role}`}>
+                  <p className="turn-role">{turn.role === 'user' ? 'You' : turn.role === 'assistant' ? 'Advisor' : 'Not answered'}</p>
+                  {turn.role === 'assistant' && turn.answer ? (
+                    <AnswerTurn answer={turn.answer} />
+                  ) : turn.role === 'error' ? (
+                    <ErrorNotice title="The advisor could not answer">
                       <p>{turn.text}</p>
                       {turn.retry && i === turns.length - 1 ? (
                         <button
                           type="button"
-                          className="button button-secondary"
+                          className="button button-outline"
                           onClick={() => ask(turn.retry ?? '', { appendQuestion: false })}
                           disabled={waiting}
                         >
                           Try again
                         </button>
                       ) : null}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="turn-text">{turn.text}</div>
-                )}
+                    </ErrorNotice>
+                  ) : (
+                    <div className="turn-text">{turn.text}</div>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {waiting ? <Loading label="The advisor is looking this up" /> : null}
+            <div ref={endRef} />
+          </div>
+
+          <form className="ask-form" onSubmit={submit}>
+            <label htmlFor={inputId} className="field-label">
+              Your question
+            </label>
+            <textarea
+              id={inputId}
+              ref={inputRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onKeyDown}
+              rows={3}
+              maxLength={MAX_MESSAGE}
+              aria-describedby={hintId}
+              placeholder="For example: how many ships are waiting at Savannah?"
+            />
+            <div className="ask-row">
+              <p id={hintId} className="field-hint">
+                Enter sends, Shift+Enter starts a new line.
+                {draft.length > MAX_MESSAGE - 200 ? ` ${MAX_MESSAGE - draft.length} characters left.` : ''}
+              </p>
+              <button type="submit" className="button" disabled={waiting || !draft.trim()}>
+                {waiting ? 'Answering…' : 'Ask'}
+              </button>
+            </div>
+          </form>
+        </Panel>
+
+        <Panel title="Example questions">
+          <ul className="example-list">
+            {EXAMPLE_QUESTIONS.map((q) => (
+              <li key={q}>
+                <button type="button" className="example" onClick={() => askExample(q)} disabled={waiting}>
+                  {q}
+                </button>
               </li>
             ))}
-          </ol>
-          {waiting ? (
-            <div className="state state-loading" role="status">
-              <span className="spinner" aria-hidden="true" />
-              <span>The advisor is looking this up…</span>
-            </div>
-          ) : null}
-          <div ref={endRef} />
-        </div>
-
-        <form className="ask-form" onSubmit={submit}>
-          <label htmlFor={inputId} className="field-label">
-            Your question
-          </label>
-          <textarea
-            id={inputId}
-            ref={inputRef}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            rows={3}
-            maxLength={MAX_MESSAGE}
-            aria-describedby={hintId}
-            placeholder="For example: how many ships are waiting at Savannah?"
-          />
-          <div className="ask-row">
-            <p id={hintId} className="field-hint">
-              Enter sends, Shift+Enter starts a new line.
-              {draft.length > MAX_MESSAGE - 200 ? ` ${MAX_MESSAGE - draft.length} characters left.` : ''}
-            </p>
-            <button type="submit" className="button" disabled={waiting || !draft.trim()}>
-              {waiting ? 'Answering…' : 'Ask'}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <section className="panel" aria-labelledby="examples-heading">
-        <h2 id="examples-heading">Example questions</h2>
-        <ul className="example-list">
-          {EXAMPLE_QUESTIONS.map((q) => (
-            <li key={q}>
-              <button type="button" className="example" onClick={() => askExample(q)} disabled={waiting}>
-                {q}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="muted small">
-          The advisor only covers US port queues and how these figures are made. Conversation id <code>{sessionId.slice(0, 8)}</code>,
-          kept for this browser tab only.
-        </p>
-      </section>
+          </ul>
+          <p className="muted small">
+            The advisor only covers US port queues and how these figures are made. Conversation id <code>{sessionId.slice(0, 8)}</code>,
+            kept for this browser tab only.
+          </p>
+        </Panel>
+      </Band>
     </>
   );
 }

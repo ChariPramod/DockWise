@@ -20,5 +20,16 @@ the first four rows, and PortWatch's port names, ids and coordinates. So the
 downloads as a whole are for non-commercial use unless you replace the
 PortWatch fields.
 
+## Fonts
+
+The frontend serves two fonts itself, copied from the `@fontsource` packages when it is
+built. Both are under the [SIL Open Font License 1.1](https://openfontlicense.org/), not
+the MIT licence. Its text goes out with the app, in `frontend/public/fonts-OFL.txt`.
+
+| Font | Copyright |
+|---|---|
+| Public Sans | 2015 The Public Sans Project Authors, [uswds/public-sans](https://github.com/uswds/public-sans) |
+| IBM Plex Mono | 2017 IBM Corp. |
+
 None of this is legal advice. If you find a source described wrongly, please
 open an issue.

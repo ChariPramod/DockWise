@@ -1,0 +1,147 @@
+/* Maps. The class names are used by src/components/maps/ and by Leaflet. */
+
+.legend-caption {
+  font-size: var(--text-ui);
+  color: var(--ink-2);
+}
+.map-block {
+  margin: 0 0 8px;
+}
+.map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.skip-inline {
+  font-size: 0.875rem;
+}
+@media (any-pointer: coarse), (max-width: 767px) {
+  .skip-inline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+.map-frame {
+  height: 340px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--water);
+}
+.map-frame-small {
+  height: 280px;
+}
+.map {
+  width: 100%;
+  height: 100%;
+}
+.leaflet-container {
+  font: inherit;
+  font-size: 0.875rem;
+}
+.leaflet-container a {
+  color: var(--accent);
+}
+/* Leaflet draws its own parts black on white; these follow the theme. */
+.leaflet-bar a,
+.leaflet-bar a:hover,
+.leaflet-container .leaflet-control-attribution,
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface-lift);
+  color: var(--ink);
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  border-bottom-color: var(--line);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: var(--radius-md);
+}
+.leaflet-container .leaflet-control-attribution {
+  font-size: var(--text-2xs);
+}
+.map-marker {
+  background: transparent;
+  border: 0;
+}
+.map-marker-shape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.map-marker:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-radius: 50%;
+}
+.map-popup {
+  min-width: 170px;
+}
+.map-popup-title {
+  font-weight: 500;
+  margin: 0 0 6px !important;
+}
+.map-popup-figures {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 6px 0 0;
+}
+.map-popup-figures > div {
+  display: contents;
+}
+.map-popup-figures dt {
+  color: var(--ink-2);
+}
+.map-popup-figures dd {
+  margin: 0;
+  font-weight: 500;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-top: 8px;
+}
+.size-key-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.size-key {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--text-ui);
+}
+.size-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.size-key-mark {
+  display: inline-flex;
+  line-height: 0;
+}
+@media (min-width: 600px) {
+  .map-frame {
+    height: 440px;
+  }
+  .map-frame-small {
+    height: 320px;
+  }
+}
+@media (min-width: 960px) {
+  .map-frame {
+    height: 520px;
+  }
+}

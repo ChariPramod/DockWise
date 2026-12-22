@@ -62,7 +62,7 @@ describe('WaitTimePanel', () => {
     const panel = screen.getByRole('region', { name: 'Waiting-time estimate' });
     await waitFor(() => expect(panel).toHaveTextContent('62%'));
     expect(panel).toHaveTextContent('For a cargo ship arriving at Savannah on Mar 19, 2025 (the day after the data date, Mar 18, 2025):');
-    expect(panel.querySelector('.data-date-pill')).toHaveTextContent('For a ship arriving Mar 19, 2025');
+    expect(panel.querySelector('.data-date')).toHaveTextContent('For a ship arriving Mar 19, 2025');
     expect(panel).not.toHaveTextContent('(the data date)');
   });
 

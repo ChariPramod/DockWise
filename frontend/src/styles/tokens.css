@@ -1,0 +1,192 @@
+/*
+ * The "Chart Room" theme: every colour, type size and spacing step in the app.
+ * docs/DESIGN.md says what each token means and which rules go with it.
+ *
+ * Colours are light-dark() pairs, so they follow the system setting. data-band="dark" or
+ * data-band="light" on an element fixes the scheme for that element and all it holds.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --page: light-dark(#f3f7f9, #0b1620);
+  --surface: light-dark(#ffffff, #111f2b);
+  --surface-2: light-dark(#e9f0f4, #0f1c27);
+  --surface-deep: #08111a;
+
+  /* Text */
+  --ink: light-dark(#0c1a24, #eaf1f4);
+  --ink-2: light-dark(#52636f, #93a4ae);
+  --link: light-dark(#0b5c8a, #8fd0ef);
+  --link-hover: light-dark(#0f3350, #eaf1f4);
+
+  /* Lines */
+  --line: #6d859433;
+  --line-strong: light-dark(#6f828e, #6d8290);
+  --rail: light-dark(#0c1a2466, #eaf1f438);
+
+  /* Actions: navy by day, chart buff by night. One filled button per group. */
+  --accent: light-dark(#0f3350, #f3dfa2);
+  --accent-ink: light-dark(#ffffff, #20190a);
+  --focus: light-dark(#0f3350, #f3dfa2);
+
+  /* What is being counted */
+  --waiting: light-dark(#a0279b, #c03bc9);
+  --waiting-text: light-dark(#a0279b, #eda6f0);
+  --berth: light-dark(#1b9aaa, #30b4ad); /* on map fills, add a 1px --ink outline */
+
+  /* Status marks. Always shape plus word. */
+  --status-normal: light-dark(#5d6c78, #7f909c); /* circle */
+  --status-elevated: light-dark(#d98200, #c7932b); /* triangle */
+  --status-high: light-dark(#cf2f2f, #d71033); /* diamond */
+  --status-elevated-text: light-dark(#8a5400, #efc266);
+  --status-high-text: light-dark(#b3221f, #ff9a92);
+
+  /* Maps */
+  --water: light-dark(#dcebf2, #0b1620);
+  --land: light-dark(#f3e8c6, #2b2a1f);
+  --coast: light-dark(#3b4a55, #8b8463);
+
+  /* Compare page: up to four ports, in this order, each with its own marker */
+  --port-1: light-dark(#4174bf, #467ac6);
+  --port-2: light-dark(#05a388, #19aa8e);
+  --port-3: light-dark(#446b00, #4a710a);
+  --port-4: light-dark(#c57542, #cb7b48);
+
+  /* Type. The font files are declared in fonts.css. */
+  --font: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lead: clamp(1.2rem, 1.04rem + 0.4vw, 1.4rem);
+  --text-h3: clamp(1.44rem, 1.14rem + 0.75vw, 1.815rem);
+  --text-h2: clamp(1.73rem, 1.18rem + 1.36vw, 2.4rem);
+  --text-h1: clamp(2.07rem, 1.07rem + 2.5vw, 3.32rem);
+  --weight-display: 300;
+  --tracking-display: -0.025em;
+
+  /* Space and shape */
+  --margin: clamp(1rem, 4.098vw, 78.7px);
+  --cell: clamp(0.75rem, 1.5vw, 1.5rem);
+  --section: clamp(3rem, 6vw, 7.2rem);
+  --radius-sm: 2px;
+  --radius: 4px;
+
+  --hover: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/*
+ * Made from the tokens above. None of these names may be registered with @property: a
+ * registered colour is worked out once at :root and would not follow a band.
+ */
+:root {
+  /* Text and surfaces */
+  --ink-soft: light-dark(#0c1a24b8, #eaf1f4ad); /* the second sentence of the Overview's opening, nothing else */
+  --surface-lift: light-dark(#ffffff, #152533); /* pop-ups, chart readouts */
+
+  /* Lines */
+  --line-card: light-dark(#0c1a2424, #eaf1f424); /* edge of a panel, dividers inside it */
+  --line-control: light-dark(#0c1a244d, #eaf1f440); /* edge of a button, field or select */
+  --line-readout: light-dark(#0c1a2466, #eaf1f440); /* edge of a chart readout */
+  --line-band: var(--line); /* between two bands of the same colour */
+
+  /* Only on .slab, the sheet that lies over two bands */
+  --shadow-panel: 0 0 0 1px var(--line-card), 0 16px 36px -20px light-dark(#0c1a2433, #00000099);
+
+  /* Washes, from faint to strong */
+  --wash-row: color-mix(in srgb, var(--ink) 4%, transparent); /* table row, hover */
+  --wash-hover: color-mix(in srgb, var(--ink) 5%, transparent); /* outlined and ghost buttons, fields, hover */
+  --wash-bar: color-mix(in srgb, var(--ink) 6%, transparent); /* track of a bar */
+  --wash-track: color-mix(in srgb, var(--ink) 7%, transparent); /* segmented track, selected row */
+  --wash-button: color-mix(in srgb, var(--ink) 8%, transparent); /* secondary button */
+  --wash-question: color-mix(in srgb, var(--ink) 9%, transparent); /* a question to the advisor */
+  --wash-button-hover: color-mix(in srgb, var(--ink) 15%, transparent);
+  --segment-on: light-dark(#ffffff, #eaf1f429); /* the chosen segment */
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, transparent);
+  --accent-underline: color-mix(in srgb, var(--accent) 55%, transparent);
+
+  /* Charts */
+  --chart-grid: var(--line);
+  --chart-axis: var(--ink-2); /* axis, ticks, dashed guides */
+  --chart-pointer: var(--ink);
+  --chart-official: var(--ink); /* the official count */
+  --chart-observed: var(--ink); /* the last observed day of a forecast */
+  --interval: light-dark(#a0279b2e, #c03bc952); /* forecast interval: --waiting at 18% and 32% */
+  --zone-normal: light-dark(#5d6c7829, #7f909c29); /* percentile bar */
+  --zone-elevated: light-dark(#d9820042, #c7932b42);
+  --zone-high: light-dark(#cf2f2f42, #d7103342);
+
+  /* Maps */
+  --anchorage-tint: light-dark(#a0279b12, #c03bc924); /* --waiting at 7% and 14% */
+  --graticule: light-dark(#3b4a5538, #8b846338); /* --coast at 22% */
+
+  /* Type that grows with the window: px at 390 and at 1440 */
+  --text-page: clamp(3.75rem, 2.914rem + 3.43vw, 6rem); /* 60, 96 */
+  --text-hero: clamp(2.625rem, 2.413rem + 0.869vw, 3.195rem); /* 42, 51 */
+  --text-count: clamp(5.75rem, 5.1rem + 2.667vw, 7.5rem); /* 92, 120 */
+  --text-section: clamp(2rem, 1.85rem + 0.615vw, 2.404rem); /* 32, 38 */
+  --text-hero-lead: clamp(1.108rem, 1rem + 0.445vw, 1.4rem); /* 18, 22 */
+  --text-panel: clamp(1.25rem, 1.194rem + 0.229vw, 1.4rem); /* 20, 22 */
+  --text-body: clamp(1rem, 0.96rem + 0.165vw, 1.108rem); /* 16, 18 */
+
+  /* Type that stays */
+  --text-2xs: 0.6875rem; /* 11 */
+  --text-ui: 0.8125rem; /* 13 */
+  --text-item: 0.9375rem; /* 15 */
+  --text-value: 1.108rem; /* 18, figures in the Compare lists */
+  --figure-sm: 1.4rem; /* 22 */
+  --figure-row: 1.815rem; /* 29 */
+  --figure-md: 2.404rem; /* 38 */
+  --figure-lg: 3.32rem; /* 53 */
+  --figure-xl: 6rem; /* 96 */
+
+  --tracking-page: -0.035em;
+  --tracking-count: -0.04em;
+  --tracking-lead: -0.01em;
+  --tracking-label: 0.05em; /* DATA DATE */
+  --tracking-dispatch: 0.06em;
+
+  /* Space and shape */
+  --margin-phone: 24px;
+  --margin-panel: 12px; /* a .slab on a phone */
+  --seam: 56px; /* how far a .slab reaches into the band above */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-md: 3px;
+  --touch: 44px;
+}
+
+[data-band='dark'] {
+  color-scheme: dark;
+  background: var(--page);
+  color: var(--ink);
+}
+[data-band='light'] {
+  color-scheme: light;
+  background: var(--page);
+  color: var(--ink);
+}
+
+/* Water leans, land stands. */
+.figure-waiting,
+.water-name {
+  font-style: italic;
+}
+.figure-waiting {
+  color: var(--waiting-text);
+}
+table,
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --hover: 0ms linear;
+  }
+}

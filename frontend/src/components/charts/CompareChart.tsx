@@ -28,7 +28,7 @@ function CompareTooltip({ active, payload, label, series }: TooltipContentProps 
   return (
     <TooltipBox t={label as number}>
       {series.map((s) => (
-        <TooltipRow key={s.key} color={color(s.slot)} label={s.label} value={formatCount(valueOf(row, s.key))} />
+        <TooltipRow key={s.key} color={color(s.slot)} symbol={shape(s.slot)} label={s.label} value={formatCount(valueOf(row, s.key))} />
       ))}
     </TooltipBox>
   );
@@ -88,7 +88,7 @@ export function CompareChart({ series, start, end, measure }: CompareChartProps)
               minTickGap={12}
             />
             <YAxis domain={[0, yMax]} allowDecimals={false} width={36} tick={AXIS_TICK} stroke={INK.axis} tickLine={false} axisLine={false} />
-            <Tooltip content={(props) => <CompareTooltip {...props} series={series} />} cursor={{ stroke: INK.axis }} isAnimationActive={false} />
+            <Tooltip content={(props) => <CompareTooltip {...props} series={series} />} cursor={{ stroke: INK.pointer }} isAnimationActive={false} />
             {series.map((s) => (
               <Line
                 key={s.key}

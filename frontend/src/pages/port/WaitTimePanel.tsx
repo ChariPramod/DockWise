@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import type { WaitTimeParams } from '../../api/client';
 import { useWaitTime } from '../../api/queries';
 import type { VesselClass, WaitAvailable } from '../../api/types';
-import { DateText, Num } from '../../components/Num';
+import { DateText, Figure, Num } from '../../components/Num';
 import { Panel } from '../../components/Panel';
 import { QueryView } from '../../components/QueryView';
 import { Unavailable } from '../../components/States';
@@ -28,25 +28,16 @@ function WaitResult({ wait, portName }: { wait: WaitAvailable; portName: string 
         For a {wait.vessel_class} ship{size} arriving at {portName} on <DateText iso={wait.arrival_date} /> (the day after the
         data date, <DateText iso={wait.as_of} />):
       </p>
-      <ul className="stat-tiles" aria-label="Waiting-time estimate">
-        <li className="stat-tile">
-          <span className="stat-label">Chance of having to wait</span>
-          <span className="stat-value">
-            <Num value={wait.probability_of_waiting} format={formatProbability} />
-          </span>
-        </li>
-        <li className="stat-tile">
-          <span className="stat-label">Median wait</span>
-          <span className="stat-value">
-            <Num value={wait.wait_hours_p50} format={formatHours} />
-          </span>
-        </li>
-        <li className="stat-tile">
-          <span className="stat-label">90th percentile wait</span>
-          <span className="stat-value">
-            <Num value={wait.wait_hours_p90} format={formatHours} />
-          </span>
-        </li>
+      <ul className="figures" aria-label="Waiting-time estimate">
+        <Figure as="li" size="sm" label="Chance of having to wait">
+          <Num value={wait.probability_of_waiting} format={formatProbability} />
+        </Figure>
+        <Figure as="li" size="sm" label="Median wait">
+          <Num value={wait.wait_hours_p50} format={formatHours} />
+        </Figure>
+        <Figure as="li" size="sm" label="90th percentile wait">
+          <Num value={wait.wait_hours_p90} format={formatHours} />
+        </Figure>
       </ul>
       <dl className="facts">
         <div>

@@ -1,0 +1,50 @@
+/* Methods only. */
+
+.note-group {
+  margin: 2rem 0 0;
+}
+.note-group:first-child {
+  margin-top: 0;
+}
+.note-group > h3 {
+  margin-bottom: 1rem;
+}
+.note-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+  gap: 1.5rem;
+}
+.note {
+  min-width: 0;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+.note:focus {
+  outline: none;
+}
+.note h4 {
+  margin: 0 0 0.375rem;
+}
+.note p {
+  margin: 0 0 0.375rem;
+  color: var(--ink-2);
+}
+.note .note-source {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+.validation-port {
+  margin: 2.5rem 0 0;
+}
+.validation-port:first-child {
+  margin-top: 0;
+}
+.model-card {
+  border-top: 1px solid var(--line);
+}
+.model-card:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.model-card[open] {
+  padding-bottom: 1rem;
+}

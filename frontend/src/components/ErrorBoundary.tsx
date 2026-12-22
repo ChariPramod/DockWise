@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { ErrorNotice } from './States';
 
 interface Props {
   children: ReactNode;
@@ -35,22 +36,13 @@ export class ErrorBoundary extends Component<Props, State> {
     const { error } = this.state;
     if (!error) return this.props.children;
     return (
-      <div className="state state-error" role="alert">
-        <span className="state-glyph state-glyph-error" aria-hidden="true">
-          !
-        </span>
-        <div className="state-body">
-          <p className="state-title">
-            <span className="visually-hidden">Error: </span>
-            {this.props.label ? `${this.props.label} could not be shown` : 'This view could not be shown'}
-          </p>
-          <p>A display error stopped these figures from rendering. They are missing, not zero.</p>
-          <p className="state-hint">{error.message}</p>
-          <button type="button" className="button button-secondary" onClick={() => this.setState({ error: null })}>
-            Try again
-          </button>
-        </div>
-      </div>
+      <ErrorNotice
+        title={this.props.label ? `${this.props.label} could not be shown` : 'This view could not be shown'}
+        onRetry={() => this.setState({ error: null })}
+      >
+        <p>A display error stopped these figures from rendering. They are missing, not zero.</p>
+        <p>{error.message}</p>
+      </ErrorNotice>
     );
   }
 }

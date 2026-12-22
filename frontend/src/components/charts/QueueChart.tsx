@@ -19,7 +19,7 @@ function QueueTooltip({ active, payload, label }: TooltipContentProps) {
   if (!active || !row || row.gap) return null;
   return (
     <TooltipBox t={label as number}>
-      <TooltipRow color={SERIES.waiting} label="Ships waiting" value={formatCount(row.waiting)} />
+      <TooltipRow color={SERIES.waiting} label="Ships waiting" value={formatCount(row.waiting)} waiting />
       <TooltipRow color={SERIES.atBerth} label="At berth" value={formatCount(row.at_berth)} />
     </TooltipBox>
   );
@@ -49,7 +49,7 @@ export function QueueTable({ series }: { series: QueuePoint[] }) {
                 <DateText iso={p.date} />
               </th>
               <td className="num-cell">
-                <Num value={p.waiting} />
+                <Num waiting value={p.waiting} />
               </td>
               <td className="num-cell">
                 <Num value={p.waiting_max} />
@@ -126,7 +126,7 @@ export function QueueChart({ data }: { data: QueueResponse }) {
               minTickGap={12}
             />
             <YAxis domain={[0, yMax]} allowDecimals={false} width={36} tick={AXIS_TICK} stroke={INK.axis} tickLine={false} axisLine={false} />
-            <Tooltip content={QueueTooltip} cursor={{ stroke: INK.axis }} isAnimationActive={false} />
+            <Tooltip content={QueueTooltip} cursor={{ stroke: INK.pointer }} isAnimationActive={false} />
             <Line
               type="linear"
               dataKey="waiting"

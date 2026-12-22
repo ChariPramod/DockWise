@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Symbols } from 'recharts';
 import type { SeriesShape } from '../../lib/display';
 import { formatDate, INK, toIsoDate } from '../../lib/display';
+import { Icon } from '../Icon';
 
 export const AXIS_TICK = { fill: INK.secondary, fontSize: 12 } as const;
 export const CHART_MARGIN = { top: 12, right: 16, bottom: 4, left: 0 } as const;
@@ -9,24 +10,54 @@ export const CHART_MARGIN = { top: 12, right: 16, bottom: 4, left: 0 } as const;
 export interface LegendItem {
   label: string;
   color: string;
-  /** line: a stroke key; band: a filled swatch; dot: a filled circle. */
-  kind?: 'line' | 'band' | 'dot';
+  /**
+   * line: a stroke; band: an interval; dot: a waiting ship or a single point; square: a
+   * ship at berth; ring: an idle ship; anchorage: a charted outline; guide: a dashed
+   * reference line.
+   */
+  kind?: 'line' | 'band' | 'dot' | 'square' | 'ring' | 'anchorage' | 'guide';
   /** Marker shape drawn on the line, for series told apart by shape as well as colour. */
   symbol?: SeriesShape;
+  /** The last figure of the series: a <Num>, with `waiting` for ships waiting. */
+  value?: ReactNode;
+}
+
+type KeyLook = Pick<LegendItem, 'color' | 'kind' | 'symbol'>;
+
+function keyShape({ kind = 'line', color, symbol }: KeyLook): ReactNode {
+  switch (kind) {
+    case 'band':
+      return <rect y="1" width="24" height="12" fill={color} />;
+    case 'dot':
+      return <circle cx="12" cy="7" r="4.5" fill={color} />;
+    case 'square':
+      // The ink outline keeps teal legible on map fills.
+      return <rect x="8" y="3" width="8" height="8" fill={color} stroke={INK.primary} />;
+    case 'ring':
+      return <circle cx="12" cy="7" r="3.75" fill="none" stroke={color} strokeWidth="1.75" />;
+    case 'anchorage':
+      return <path d="M3 12.5L7 1.5H21L17 12.5z" fill="none" stroke={color} strokeWidth="1.25" strokeDasharray="4 2.5" />;
+    case 'guide':
+      return <path d="M0 7H24" stroke={color} strokeWidth="1.5" strokeDasharray="6 4" />;
+    default:
+      return (
+        <>
+          <path d="M0 7H24" stroke={color} strokeWidth="2" />
+          {symbol ? (
+            <Symbols cx={12} cy={7} type={symbol} size={10} sizeType="diameter" fill={color} stroke={INK.surface} strokeWidth={1} />
+          ) : null}
+        </>
+      );
+  }
 }
 
 /** The colour-and-shape key for one series, without its label. */
-export function LegendKey({ item }: { item: LegendItem }) {
-  if (item.symbol) {
-    return (
-      <svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" focusable="false">
-        <line x1="0" y1="6" x2="24" y2="6" stroke={item.color} strokeWidth="2" />
-        <Symbols cx={12} cy={6} type={item.symbol} size={10} sizeType="diameter" fill={item.color} stroke="#ffffff" strokeWidth={1} />
-      </svg>
-    );
-  }
-  const kind = item.kind ?? 'line';
-  return <span className={`legend-${kind}`} style={{ background: item.color }} aria-hidden="true" />;
+export function LegendKey({ item }: { item: KeyLook }) {
+  return (
+    <svg className="legend-key" width="24" height="14" viewBox="0 0 24 14" aria-hidden="true" focusable="false">
+      {keyShape(item)}
+    </svg>
+  );
 }
 
 export function ChartLegend({ items, label = 'Legend' }: { items: LegendItem[]; label?: string }) {
@@ -36,13 +67,14 @@ export function ChartLegend({ items, label = 'Legend' }: { items: LegendItem[]; 
         <li key={item.label}>
           <LegendKey item={item} />
           <span>{item.label}</span>
+          {item.value === undefined ? null : <span className="legend-value">{item.value}</span>}
         </li>
       ))}
     </ul>
   );
 }
 
-/** Tooltip frame: the date first, then one row per series with the value leading. */
+/** Tooltip frame: the date first, then one row per series, its value at the far end. */
 export function TooltipBox({ t, children }: { t: number | string | undefined; children: ReactNode }) {
   const when = typeof t === 'number' ? formatDate(toIsoDate(t), { weekday: true }) : null;
   return (
@@ -53,24 +85,42 @@ export function TooltipBox({ t, children }: { t: number | string | undefined; ch
   );
 }
 
-export function TooltipRow({ color, label, value }: { color: string; label: string; value: string | null }) {
+interface TooltipRowProps extends KeyLook {
+  label: string;
+  value: string | null;
+  /** The value counts waiting ships: italic, in the waiting colour. */
+  waiting?: boolean;
+}
+
+export function TooltipRow({ label, value, waiting = false, ...look }: TooltipRowProps) {
   return (
-    // Value shown first (CSS order), label second; the DOM keeps dt before dd.
     <div className="chart-tooltip-row">
       <dt>
-        <span className="legend-line" style={{ background: color }} aria-hidden="true" />
+        <LegendKey item={look} />
         {label}
       </dt>
-      <dd>{value ?? 'not available'}</dd>
+      <dd className={waiting && value !== null ? 'figure-waiting' : undefined}>{value ?? 'not available'}</dd>
     </div>
   );
 }
 
-/** "Data table" disclosure under a chart: the same figures without the chart. */
-export function DataTableDisclosure({ summary = 'Show the figures as a table', children }: { summary?: string; children: ReactNode }) {
+interface DataTableDisclosureProps {
+  summary?: ReactNode;
+  /** What the row says while the table is open. A summary of your own stays as it is. */
+  openSummary?: ReactNode;
+  children: ReactNode;
+}
+
+/** Under every chart: the same figures without the chart. */
+export function DataTableDisclosure({ summary, openSummary, children }: DataTableDisclosureProps) {
+  const [open, setOpen] = useState(false);
+  const closed = summary ?? 'Show the figures as a table';
   return (
-    <details className="table-disclosure">
-      <summary>{summary}</summary>
+    <details className="table-disclosure" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <Icon name="chevron-down" size={14} />
+        <span>{open ? (openSummary ?? summary ?? 'Hide the table') : closed}</span>
+      </summary>
       {children}
     </details>
   );

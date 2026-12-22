@@ -33,15 +33,20 @@ function ForecastTooltip({ active, payload, label, intervalLabel }: TooltipConte
   if (row.horizon === null) {
     return (
       <TooltipBox t={label as number}>
-        <TooltipRow color={INK.observed} label="Observed on the data date" value={formatCount(row.observed)} />
+        <TooltipRow kind="dot" color={INK.observed} label="Observed on the data date" value={formatCount(row.observed)} waiting />
       </TooltipBox>
     );
   }
   const interval = row.p10 === null || row.p90 === null ? null : `${formatCount(row.p10)}–${formatCount(row.p90)}`;
   return (
     <TooltipBox t={label as number}>
-      <TooltipRow color={SERIES.forecast} label={`Median, ${row.horizon} day${row.horizon === 1 ? '' : 's'} ahead`} value={formatCount(row.p50)} />
-      <TooltipRow color={SERIES.forecast} label={intervalLabel} value={interval} />
+      <TooltipRow
+        color={SERIES.forecast}
+        label={`Median, ${row.horizon} day${row.horizon === 1 ? '' : 's'} ahead`}
+        value={formatCount(row.p50)}
+        waiting
+      />
+      <TooltipRow kind="band" color={SERIES.interval} label={intervalLabel} value={interval} waiting />
     </TooltipBox>
   );
 }
@@ -83,7 +88,7 @@ export function ForecastChart({ forecast, observed }: ForecastChartProps) {
         label="Series"
         items={[
           { label: 'Median forecast (p50)', color: SERIES.forecast },
-          { label: `${intervalLabel} (${forecast.interval.lower} to ${forecast.interval.upper})`, color: `${SERIES.forecast}33`, kind: 'band' },
+          { label: `${intervalLabel} (${forecast.interval.lower} to ${forecast.interval.upper})`, color: SERIES.interval, kind: 'band' },
           { label: 'Observed on the data date', color: INK.observed, kind: 'dot' },
         ]}
       />
@@ -106,7 +111,7 @@ export function ForecastChart({ forecast, observed }: ForecastChartProps) {
             <YAxis domain={[0, yMax]} allowDecimals={false} width={36} tick={AXIS_TICK} stroke={INK.axis} tickLine={false} axisLine={false} />
             <Tooltip
               content={(props) => <ForecastTooltip {...props} intervalLabel={intervalLabel} />}
-              cursor={{ stroke: INK.axis }}
+              cursor={{ stroke: INK.pointer }}
               isAnimationActive={false}
             />
             <Area
@@ -114,8 +119,8 @@ export function ForecastChart({ forecast, observed }: ForecastChartProps) {
               dataKey="band"
               name={intervalLabel}
               stroke="none"
-              fill={SERIES.forecast}
-              fillOpacity={0.16}
+              fill={SERIES.interval}
+              fillOpacity={1}
               connectNulls={false}
               isAnimationActive={false}
               activeDot={false}

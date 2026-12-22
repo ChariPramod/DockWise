@@ -14,13 +14,22 @@ import {
   formatProbability,
   formatSigned,
   formatTick,
+  INK,
   isMissing,
   parseIsoDate,
   sentence,
+  SERIES,
   statusMeta,
   STATUS_LEVELS,
   toIsoDate,
 } from './display';
+
+describe('colours', () => {
+  it('are CSS variables, so that charts and marks follow dark mode', () => {
+    const all = [...STATUS_LEVELS.map((s) => statusMeta(s).color), ...CATEGORICAL, ...Object.values(SERIES), ...Object.values(INK)];
+    expect(all.filter((color) => !/^var\(--[\w-]+\)$/.test(color))).toEqual([]);
+  });
+});
 
 describe('statusMeta', () => {
   it('labels each API status and gives it its own shape and colour', () => {

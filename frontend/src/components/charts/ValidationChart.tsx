@@ -131,7 +131,7 @@ export function ValidationChart({ port, points }: { port: string; points: Valida
                 key={`${run.note}-${run.from}`}
                 x1={run.from - half}
                 x2={run.to + half}
-                fill="#8c8c8c"
+                fill={INK.secondary}
                 fillOpacity={0.1}
                 ifOverflow="hidden"
                 label={{ value: run.note, position: 'insideTop', fill: INK.secondary, fontSize: 11 }}
@@ -150,7 +150,7 @@ export function ValidationChart({ port, points }: { port: string; points: Valida
               minTickGap={12}
             />
             <YAxis domain={[0, yMax]} allowDecimals={false} width={36} tick={AXIS_TICK} stroke={INK.axis} tickLine={false} axisLine={false} />
-            <Tooltip content={(props) => <ValidationTooltip {...props} port={port} container={container} />} cursor={{ stroke: INK.axis }} isAnimationActive={false} />
+            <Tooltip content={(props) => <ValidationTooltip {...props} port={port} container={container} />} cursor={{ stroke: INK.pointer }} isAnimationActive={false} />
             {lines.map((line) => (
               <Line
                 key={line.key}

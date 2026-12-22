@@ -1,5 +1,5 @@
 import type { PortStatusResponse } from '../../api/types';
-import { Num } from '../../components/Num';
+import { Figure, Num } from '../../components/Num';
 import { Panel } from '../../components/Panel';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatPercentChange, formatSigned, MISSING_REASON, statusMeta } from '../../lib/display';
@@ -9,28 +9,16 @@ export function StatusPanel({ port }: { port: PortStatusResponse }) {
   const n = port.normal;
   return (
     <Panel title="On the data date" dataDate={port.date}>
-      <ul className="stat-tiles" aria-label="Figures on the data date">
-        <li className="stat-tile">
-          <span className="stat-label">Ships waiting</span>
-          <span className="stat-value">
-            <Num value={port.waiting} missing={MISSING_REASON.waiting} />
-          </span>
-          <span className="stat-sub">daily average</span>
-        </li>
-        <li className="stat-tile">
-          <span className="stat-label">At berth</span>
-          <span className="stat-value">
-            <Num value={port.at_berth} missing={MISSING_REASON.waiting} />
-          </span>
-          <span className="stat-sub">daily average</span>
-        </li>
-        <li className="stat-tile">
-          <span className="stat-label">Status</span>
-          <span className="stat-value">
-            <StatusBadge status={port.status} monitored={port.monitored} large />
-          </span>
-          <span className="stat-sub">against this port's past year</span>
-        </li>
+      <ul className="figures" aria-label="Figures on the data date">
+        <Figure as="li" kind="waiting" label="Ships waiting" note="daily average">
+          <Num waiting value={port.waiting} missing={MISSING_REASON.waiting} />
+        </Figure>
+        <Figure as="li" kind="berth" label="At berth" note="daily average">
+          <Num value={port.at_berth} missing={MISSING_REASON.waiting} />
+        </Figure>
+        <Figure as="li" label="Status" note="against this port's past year">
+          <StatusBadge status={port.status} monitored={port.monitored} size="lg" />
+        </Figure>
       </ul>
       <p className="status-explainer">{meta.description}</p>
 
