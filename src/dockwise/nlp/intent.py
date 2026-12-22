@@ -17,6 +17,9 @@ Savannah happened to appear.
 
 `HybridIntentModel` uses the learned model and falls back to the rules when the
 learned model is unsure; on the held-out set it is the most accurate of the three.
+When the learned model is unsure and no rule decides either, the prediction says
+so (`by_rule` false, confidence under `UNSURE_BELOW`), and the advisor asks what
+the user wants instead of acting on the guess.
 """
 
 from __future__ import annotations
@@ -50,6 +53,10 @@ INTENTS = (
 
 TRAIN_FILE = Path(__file__).parent / "data" / "intents_train.jsonl"
 NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?\b")
+# Below this probability the learned model's best guess is not acted on: the hybrid asks the rules,
+# and when no rule decides either the advisor asks the user. In repeated 5-fold cross-validation
+# on the training examples, the guesses under it that no rule settled were right about 4 times in 10.
+UNSURE_BELOW = 0.40
 
 
 def load_examples(path: Path = TRAIN_FILE) -> tuple[list[str], list[str]]:
@@ -79,6 +86,7 @@ class IntentPrediction:
     intent: str
     confidence: float
     method: str
+    by_rule: bool = False  # decided by a rule (or the dialogue), not by the learned model's guess
 
 
 # ── rules ─────────────────────────────────────────────────────────────────────
@@ -143,7 +151,7 @@ class KeywordIntentModel:
         masked = mask(text, self.resolver)
         for intent, pattern in COMPILED_RULES:
             if pattern.search(masked):
-                return IntentPrediction(intent, 1.0, self.name)
+                return IntentPrediction(intent, 1.0, self.name, by_rule=True)
         if "PORTNAME" in masked:
             return IntentPrediction("status", 0.5, self.name)
         return IntentPrediction("out_of_scope", 0.3, self.name)
@@ -199,18 +207,18 @@ class HybridIntentModel:
 
     name = "hybrid"
 
-    def __init__(self, learned: IntentModel, rules: KeywordIntentModel, threshold: float = 0.40):
+    def __init__(self, learned: IntentModel, rules: KeywordIntentModel, threshold: float = UNSURE_BELOW):
         self.learned, self.rules, self.threshold = learned, rules, threshold
 
     def predict_one(self, text: str) -> IntentPrediction:
         guess = self.learned.predict_one(text)
         if GUARD_RE.search(mask(text, self.rules.resolver)):
-            return IntentPrediction("out_of_scope", guess.confidence, self.name + ":guard")
+            return IntentPrediction("out_of_scope", guess.confidence, self.name + ":guard", by_rule=True)
         if guess.confidence >= self.threshold:
             return IntentPrediction(guess.intent, guess.confidence, self.name)
         rule = self.rules.predict_one(text)
-        if rule.confidence >= 1.0:
-            return IntentPrediction(rule.intent, guess.confidence, self.name + ":rules")
+        if rule.by_rule:
+            return IntentPrediction(rule.intent, guess.confidence, self.name + ":rules", by_rule=True)
         return IntentPrediction(guess.intent, guess.confidence, self.name)
 
     def predict(self, texts: list[str]) -> list[str]:

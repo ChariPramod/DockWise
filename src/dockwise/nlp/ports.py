@@ -30,6 +30,18 @@ A name shared by several ports ("portland", "wilmington") is reported as
 ambiguous with every candidate, rather than silently picking one, unless a state
 named in the sentence settles it. Names for several ports at once come back as
 a group ("NWSA", "the two Portlands") or an area ("Puget Sound", "Hampton Roads").
+
+`resolve` reads a value meant to name one port (a tool argument, a URL slug) by
+the same rules: an exact alias, else the mentions above, typos included. Nothing
+looser: a value made only of words that name no particular port ("port",
+"harbor", "north beach", "texas ports"), a state or a country is refused rather
+than matched to the nearest name ("texas" is not Texas City).
+
+`places` finds what a sentence names that is not a covered port: ports and
+countries abroad ("Rotterdam", "China", "Aberdeen, Scotland") and, when the
+sentence names no covered port at all, US states and capitalised names where a
+place is expected ("what about Springfield?"), so the advisor can say a place is
+not covered instead of answering for some other port.
 """
 
 from __future__ import annotations
@@ -39,7 +51,6 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
-from rapidfuzz import fuzz, process
 from rapidfuzz.distance import OSA
 
 # PortWatch name -> extra ways people refer to it (lower case).
@@ -252,6 +263,77 @@ QUALIFIER_SEP_RE = re.compile(r"\s*,\s*|\s*\(\s*|\s+in\s+(?:the\s+state\s+of\s+)
 PLACE_RE = re.compile(r"[A-Za-z][A-Za-z.]*(?: [A-Za-z][A-Za-z.]*){0,2}")
 LIST_GOES_ON_RE = re.compile(r"\s*(?:,|/|&|\band\b|\bor\b|\bvs\b|\bversus\b)", re.IGNORECASE)
 
+# Words that name no particular port. A value to resolve made only of these, perhaps with a state,
+# a country or a region ("port", "the harbor", "north beach", "texas ports"), is refused, not matched
+# to the nearest registry name. Registry names made of them ("Bay City", "Green Bay") are aliases,
+# which are looked up first.
+GENERIC_WORDS = frozenset({
+    "port", "ports", "seaport", "seaports", "harbor", "harbors", "harbour", "harbours", "terminal", "terminals",
+    "beach", "bay", "city", "point", "island", "islands", "river", "lake", "lakes", "sound", "gulf", "coast",
+    "coastal", "channel", "pass", "inlet", "cove", "creek", "head", "hook", "haven", "fort", "ft", "cape",
+    "north", "south", "east", "west", "northern", "southern", "eastern", "western", "central", "upper",
+    "lower", "great", "new", "san", "santa", "saint", "st", "the", "of", "and", "us", "usa", "u.s", "united",
+    "states", "america", "american", "pacific", "atlantic", "area", "region", "county", "state",
+})
+
+# Major ports abroad, as people name them, so that a question about one is told it is not covered
+# instead of being answered for some other port. Names a registry port shares (Sydney, Vancouver,
+# Aberdeen, Manchester, Freeport, Portland, Richmond) are left to the context rules, and names a
+# US town shares (Melbourne, Kingston, Halifax, Valencia, Hamburg, London) are left out.
+WORLD_PORTS = frozenset({
+    "rotterdam", "antwerp", "bremerhaven", "felixstowe", "southampton", "le havre", "algeciras", "barcelona",
+    "piraeus", "genoa", "gioia tauro", "marseille", "gdansk", "gothenburg", "zeebrugge", "tanger med",
+    "tangier", "port said", "jebel ali", "dubai", "abu dhabi", "jeddah", "salalah", "colombo", "mumbai",
+    "nhava sheva", "mundra", "chennai", "karachi", "port klang", "tanjung pelepas", "jakarta", "tanjung priok",
+    "laem chabang", "ho chi minh city", "cai mep", "haiphong", "manila", "hong kong", "shanghai", "ningbo",
+    "shenzhen", "yantian", "guangzhou", "qingdao", "tianjin", "xiamen", "dalian", "busan", "pusan",
+    "kaohsiung", "tokyo", "yokohama", "kobe", "nagoya", "osaka", "brisbane", "fremantle", "auckland", "durban",
+    "cape town", "lagos", "mombasa", "santos", "buenos aires", "callao", "cartagena", "manzanillo",
+    "lazaro cardenas", "veracruz", "balboa", "montreal", "prince rupert", "lisbon", "sines",
+})
+# STATE_NAMES also holds the province of the one registry port abroad (Sydney, Nova Scotia).
+PROVINCES_ABROAD = {"nova scotia"}
+# Phrases with a country or state inside that do not name that place.
+NOT_PLACES = ("gulf of mexico", "gulf of america", "panama canal", "panama city", "new england", "jamaica bay",
+              "turkey point")
+NOT_PLACES_RE = re.compile(r"\b(?:" + "|".join(map(re.escape, NOT_PLACES)) + r")\b", re.IGNORECASE)
+PLACE_NAMES_RE = re.compile(
+    r"(?<![A-Za-z])(" + "|".join(sorted(map(re.escape, FOREIGN | WORLD_PORTS | set(STATE_NAMES)),
+                                         key=len, reverse=True)) + r")(?![A-Za-z])", re.IGNORECASE)
+# Country codes. Most are ordinary letters too ("ON", "BC"), so only right after a capitalised
+# name ("Vancouver BC", "Toronto, ON"); these few also anywhere.
+FOREIGN_CODES_ANYWHERE = {"UK", "U.K.", "UAE"}
+FOREIGN_CODE_RE = re.compile(r"(?<![A-Za-z.])(" + "|".join(map(re.escape, sorted(FOREIGN_CODES, key=len,
+                                                                                 reverse=True))) + r")(?![A-Za-z])")
+AFTER_NAME_RE = re.compile(r"[A-Z][\w.'-]*,?\s+$")
+NAME_BEFORE_RE = re.compile(r"(?:\b[Tt]he\s+)?([A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*){0,2})\s*,?\s*$")
+# A capitalised name where a place is expected: after a preposition or list word ("at Springfield",
+# "and Shelbyville", "how busy is Smallville"), or as the whole of a follow-up ("what about Ogden?").
+TITLE_WORDS = r"[A-Z][a-zA-Z.'-]*(?:\s+[A-Z][a-zA-Z.'-]*){0,2}"
+SLOT_PLACE_RE = re.compile(
+    r"(?<![A-Za-z])(?i:at|in|for|about|near|of|to|from|and|or|vs\.?|versus|than|off|outside|into|around|is|"
+    r"are|compare|between|with)\s+(?:(?i:the)\s+)?(" + TITLE_WORDS + r")")
+BARE_PLACE_RE = re.compile(
+    r"^\s*(?:(?i:and|so|ok(?:ay)?|now|then)\s+)?(?:(?i:what|how)\s+(?i:about)\s+|(?i:same)\s+(?i:for)\s+)?"
+    r"(" + TITLE_WORDS + r")(?:\s+(?i:then|too|instead|please))?\s*[?.!]*\s*$")
+# Capitalised words that are not places: dates and seasons, greetings and question words, regions
+# (answered as regions), ship types, and the data sources and terms the advisor itself uses.
+NOT_PLACE_WORDS = frozenset({
+    "january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+    "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "today", "tomorrow",
+    "yesterday", "tonight", "now", "next", "last", "this", "week", "month", "year", "weekend", "christmas",
+    "thanksgiving", "easter", "ramadan", "halloween", "spring", "summer", "autumn", "winter", "hurricane",
+    "storm", "tropical", "hi", "hello", "hey", "thanks", "thank", "ok", "okay", "yes", "no", "why", "how",
+    "what", "when", "where", "who", "which", "please", "sure", "great", "cool", "nice", "really", "help", "bye",
+    "i", "me", "my", "you", "your", "we", "our", "it", "they", "them", "the", "a", "an", "gulf", "coast",
+    "east", "west", "north", "south", "pacific", "atlantic", "caribbean", "port", "ports", "harbor",
+    "ship", "ships", "vessel", "vessels", "tanker", "tankers", "container", "containers", "containership",
+    "containerships", "cargo", "bulk", "bulker", "bulkers", "car", "lng", "lpg", "teu", "feu", "ais", "noaa",
+    "portwatch", "bts", "usace", "imf", "uscg", "marinecadastre", "dockwise", "un", "locode", "mmsi", "imo",
+    "eta", "us", "usa", "u.s.", "america", "american", "status", "forecast", "queue",
+})
+
 STRIP_PREFIXES = ("the port of ", "port of ", "the ")
 # "USHOU", "US HOU", "US-HOU" or "us-hou"; not "us hou", which is more likely two words.
 LOCODE_RE = re.compile(r"\b(US)([\s-]?)([A-Z0-9]{3})\b", re.IGNORECASE)
@@ -292,6 +374,20 @@ class Mention:
     @property
     def ambiguous(self) -> bool:
         return len(self.ports) > 1 and self.kind not in ("group", "area")
+
+
+@dataclass(frozen=True)
+class Place:
+    """A place named in text that is not a port the resolver covers.
+
+    `kind`: "foreign" (a port, country or province abroad), "state" (a US state) or "unknown"
+    (a capitalised name where a place was expected, that matches nothing).
+    """
+
+    text: str
+    kind: str
+    start: int
+    end: int
 
 
 @dataclass
@@ -363,6 +459,9 @@ class PortResolver:
         adds (docs/experiments/EXP-07-nlp.md).
         """
         self.names = {p["name"] for p in ports}
+        # how each port is shown to users ("Everett, WA" for "Everett (US-WA)")
+        self.display = {p["name"]: p.get("display_name") if isinstance(p.get("display_name"), str) and
+                        p.get("display_name") else p["name"] for p in ports}
         self.fuzzy = fuzzy
         self.context = context
         self.locodes: dict[str, str] = {}
@@ -557,32 +656,94 @@ class PortResolver:
             kept.append(m)
         return kept
 
+    # ── places that are not covered ports ───────────────────────────────────
+
+    def places(self, text: str, mentions: list[Mention] | None = None) -> list[Place]:
+        """Places named in `text` that are not covered ports, left to right (see the module docstring).
+
+        `mentions`: the ports `extract` found in `text`, if already known. Ports abroad and countries
+        are always reported; states and unknown names only when `text` names no covered port, since
+        next to one they are mostly qualifiers ("Wilmington, North Carolina") or cargo origins.
+        """
+        mentions = self.extract(text) if mentions is None else mentions
+        blocked = [(m.start, m.end) for m in mentions] + [m.span() for m in NOT_PLACES_RE.finditer(text)]
+        for m in mentions:
+            q = qualifier(text, m.end)
+            if q is not None:
+                blocked.append((q.start, q.end))  # "Sydney, Nova Scotia": the port's own province
+        capitals = any(c.isupper() for c in text)
+        found: list[Place] = []
+
+        def free(start: int, end: int) -> bool:
+            return all(end <= a or start >= b for a, b in blocked)
+
+        def add(start: int, end: int, kind: str) -> None:
+            before = NAME_BEFORE_RE.search(text[:start])
+            if before and self._lookup(before.group(1))[0] is not None and free(before.start(1), start):
+                # "Aberdeen, Scotland", "Charleston, West Virginia": the name the context rules turned
+                # down, with its place; a town in a state is not the state
+                start, kind = before.start(1), "unknown" if kind == "state" else kind
+            found.append(Place(text[start:end], kind, start, end))
+            blocked.append((start, end))
+
+        for match in PLACE_NAMES_RE.finditer(text):
+            key = match.group(1).lower()
+            if not free(*match.span()) or (capitals and not match.group(1)[0].isupper()):
+                continue  # "china plates", "turkey": in a sentence with capitals, places have them too
+            if key in STATE_NAMES and key not in PROVINCES_ABROAD:
+                if not mentions and normalize(key) not in self.index:  # "virginia" is also a port alias
+                    add(*match.span(), "state")
+            else:
+                add(*match.span(), "foreign")
+        for match in FOREIGN_CODE_RE.finditer(text):
+            code = match.group(1)
+            if free(*match.span()) and (code in FOREIGN_CODES_ANYWHERE or AFTER_NAME_RE.search(text[:match.start()])):
+                add(*match.span(), "foreign")
+        if not mentions:
+            bare = BARE_PLACE_RE.match(text)
+            for match in [bare] if bare else SLOT_PLACE_RE.finditer(text):
+                name = match.group(1).rstrip(".")
+                start, end = match.start(1), match.start(1) + len(name)
+                if (free(start, end) and name.split()[0].lower() not in NOT_PLACE_WORDS
+                        and self._lookup(name)[0] is None):
+                    add(start, end, "unknown")
+        return sorted(found, key=lambda p: p.start)
+
     # ── resolving one argument ───────────────────────────────────────────────
 
     def resolve(self, text: str) -> Resolution:
-        """Resolve a value meant to name exactly one port (a tool argument, a URL slug)."""
+        """Resolve a value meant to name exactly one port (a tool argument, a URL slug).
+
+        An exact name or alias, else the ports `extract` finds in it (typos by its rules). A value
+        that names no particular port (`GENERIC_WORDS`, a state, a country) resolves to nothing.
+        """
         if text in self.names:
             return Resolution(text, (text,), "exact", 100.0)
-        key = normalize(text).replace("-", " ")
+        phrase = normalize(text).replace("-", " ")
+        key = phrase
         for prefix in STRIP_PREFIXES:
             if key.startswith(prefix):
                 key = key[len(prefix):]
-        if key in self.index:
-            names = self.index[key]
-            port = names[0] if len(names) == 1 else None
-            return Resolution(port, names, "alias", 100.0)
+        for alias in dict.fromkeys((phrase, key)):  # "port of alaska" is an alias, "alaska" is not
+            if alias in self.index:
+                names = self.index[alias]
+                port = names[0] if len(names) == 1 else None
+                return Resolution(port, names, "alias", 100.0)
+        if _names_no_port(key):
+            return Resolution(None)
         mentions = self.extract(text)
-        if not mentions and self.fuzzy and len(key) >= 4:
-            hit = process.extractOne(key, list(self.index), scorer=fuzz.WRatio, score_cutoff=86.0)
-            if hit:
-                alias, score, _ = hit
-                mentions = [Mention(text, self.index[alias], "fuzzy", float(score), kind=self.kinds[alias])]
         if not mentions:
             return Resolution(None)
         candidates = tuple(dict.fromkeys(p for m in mentions for p in m.ports))
         port = candidates[0] if len(candidates) == 1 else None
         best = max(mentions, key=lambda m: m.score)
         return Resolution(port, candidates, best.method, best.score, mentions)
+
+
+def _names_no_port(key: str) -> bool:
+    """Whether a normalised value is only generic words, around at most a state, country or region."""
+    rest = " ".join(w for w in key.split() if w not in GENERIC_WORDS)
+    return not rest or rest in STATE_NAMES or rest in FOREIGN or key in STATE_NAMES or key in FOREIGN
 
 
 def _narrow(m: Mention, ports: tuple[str, ...]) -> Mention:

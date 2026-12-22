@@ -9,8 +9,8 @@
         forecasts.parquet  latest queue forecast per monitored port and horizon
         wait_grid.parquet  waiting-time estimates by port, vessel class and length
         anomalies.parquet  flagged port-days
-        vessels.parquet    ships waiting or at berth in the last observed hour, with
-                           the remaining-wait estimate for those waiting
+        vessels.parquet    ships waiting, idle or at berth in the last observed hour,
+                           with the remaining-wait estimate for those waiting
         validation.parquet AIS-derived counts next to the official BTS series
         models.json        model cards (what was trained, how it scored, gate decision)
 
@@ -18,8 +18,15 @@ and then points `processed/serving/current.json` at it. Readers only ever see a
 complete snapshot, every table in it shares one data date, and the directory can
 be copied to object storage as-is when the service moves to the cloud.
 
+Nothing after the data date gets in, so a snapshot published `--as-of` an earlier
+day says what was known on that day: the queue, the flagged periods and the
+validation rows are cut at it (a period still under way is cut at the data date,
+and a peak or event after that is dropped), and the forecasts and the wait grid
+are published only if they were issued for that very day. The model cards are
+copied whole; the manifest records the last data day each model was trained on.
+
 A missing model output is not an error: its table is empty and the manifest
-says so, so the API can be brought up before every model exists.
+says so, with the reason, so the API can be brought up before every model exists.
 """
 
 from __future__ import annotations
@@ -44,7 +51,10 @@ SERVING_DIR = config.PROCESSED / "serving"
 SNAPSHOTS_DIR = SERVING_DIR / "snapshots"
 CURRENT_FILE = SERVING_DIR / "current.json"
 MODELS_DIR = config.PROCESSED / "models"
-KEEP_SNAPSHOTS = 5
+KEEP_SNAPSHOTS = 5  # the most recently built ones; the current snapshot is kept whatever its age
+# The models `dockwise models run` trains on the daily panel: when a card does not record its last
+# training day, it is the last day of the longest run of built days, which is what that panel spans.
+PANEL_MODELS = ("queue_forecast", "wait_time", "remaining_wait", "anomaly")
 
 # A port is monitored when, over the trailing year, at least this many ships were
 # at berth or waiting there on an average day. Below that a daily queue is mostly
@@ -101,10 +111,13 @@ def _ports_table(queue: pd.DataFrame, as_of: date) -> pd.DataFrame:
     ports["waiting_7d"] = ports["name"].map(week.groupby("port")["waiting_mean"].mean())
     ports["waiting_prior_7d"] = ports["name"].map(prior.groupby("port")["waiting_mean"].mean())
     ports["change_7d"] = ports["waiting_7d"] - ports["waiting_prior_7d"]
+    # A port that is not monitored has no status: its queue is mostly zeros and noise, and "normal"
+    # would read as a finding.
     ports["status"] = [
-        status_of(w, p75, p90) if pd.notna(w) and pd.notna(p75) else None
-        for w, p75, p90 in zip(
-            ports["waiting_now"], ports["normal_waiting_p75"], ports["normal_waiting_p90"], strict=True
+        status_of(w, p75, p90) if monitored and pd.notna(w) and pd.notna(p75) else None
+        for w, p75, p90, monitored in zip(
+            ports["waiting_now"], ports["normal_waiting_p75"], ports["normal_waiting_p90"], ports["monitored"],
+            strict=True,
         )
     ]
     return ports
@@ -124,25 +137,39 @@ def _model_cards() -> dict:
     return cards
 
 
-def _vessels(as_of: date) -> pd.DataFrame:
+def _vessels(as_of: date) -> tuple[pd.DataFrame, str | None]:
+    """Ships waiting or at berth in the last observed hour of `as_of`, or an empty table and why."""
     from dockwise.labels import states
 
     try:
         vh = states.load([as_of])
     except FileNotFoundError:
-        return pd.DataFrame()
+        return pd.DataFrame(), f"no hourly ship positions were built for {as_of}"
     vh = vh[vh["state"].isin(["waiting", "berth"]) & vh["port"].notna()]
     if vh.empty:
-        return vh
+        return vh, f"no ship was waiting or at berth at a port in the positions for {as_of}"
     last = vh["hour"].max()
     snap = vh[vh["hour"] == last]
     cols = ["mmsi", "vessel_name", "imo", "vessel_class", "length_m", "state", "port", "lat", "lon",
             "sog", "anchorage_id", "hour"]
     snap = snap[[c for c in cols if c in snap.columns]].reset_index(drop=True)
-    return _with_remaining_wait(snap, as_of)
+    return _with_remaining_wait(_mark_idle(snap), as_of), None
 
 
-REMAINING_WAIT_COLUMNS = ("waited_hours", "p_berth_24h", "hours_to_even")
+def _mark_idle(snap: pd.DataFrame) -> pd.DataFrame:
+    """State "idle" for the ships the queue figures no longer count: those waiting for more than
+    `episodes.MAX_WAIT_DAYS` by this hour. Otherwise the ship list would show a longer queue than
+    the daily count beside it."""
+    from dockwise.labels import episodes, port_day
+
+    if not episodes.EPISODES_FILE.exists():
+        return snap
+    ep = pd.read_parquet(episodes.EPISODES_FILE, columns=["mmsi", "start", "end", "idle"])
+    idle = port_day.in_spells(snap, port_day.idle_spells(ep)) & (snap["state"] == "waiting")
+    return snap.assign(state=snap["state"].mask(idle, "idle"))
+
+
+REMAINING_WAIT_COLUMNS = ("waited_hours", "p_berth_24h", "hours_to_even", "no_estimate_reason")
 
 
 def _with_remaining_wait(snap: pd.DataFrame, as_of: date) -> pd.DataFrame:
@@ -153,9 +180,9 @@ def _with_remaining_wait(snap: pd.DataFrame, as_of: date) -> pd.DataFrame:
     latest = remaining_wait.latest_for(as_of)
     if latest.empty:
         return snap
-    est = latest[["mmsi", *REMAINING_WAIT_COLUMNS]].drop_duplicates("mmsi")
+    est = latest.reindex(columns=["mmsi", *REMAINING_WAIT_COLUMNS]).drop_duplicates("mmsi")
     out = snap.merge(est, on="mmsi", how="left")
-    out.loc[out["state"] != "waiting", list(REMAINING_WAIT_COLUMNS)] = np.nan
+    out.loc[out["state"] != "waiting", list(REMAINING_WAIT_COLUMNS)] = None
     return out
 
 
@@ -169,12 +196,108 @@ def _validation() -> pd.DataFrame:
         return pd.DataFrame()
 
 
+def _dates(frame: pd.DataFrame, col: str) -> pd.Series:
+    return pd.to_datetime(frame[col]).dt.date
+
+
+def _issued_on(frame: pd.DataFrame, col: str, as_of: date, what: str) -> tuple[pd.DataFrame, str | None]:
+    """The rows of a model output issued on `as_of` (by its `col` date), or none and why."""
+    if frame.empty:
+        return frame, f"the {what} has not been run"
+    days = _dates(frame, col)
+    keep = frame[days == as_of]
+    if keep.empty:
+        issued = ", ".join(sorted({d.isoformat() for d in days.dropna()})) or "an unknown day"
+        return keep, f"the latest {what} was made from data through {issued}, not the data date {as_of}"
+    return keep, None
+
+
+def _grid_day(grid: pd.DataFrame, card: dict, panel_end: date | None) -> date | None:
+    """The data date the waiting-time grid was made from: its own `as_of` column, else its arrival
+    `date` less one day, else the last training day its card records, else the end of the panel."""
+    if "as_of" in grid.columns and grid["as_of"].notna().any():
+        return _dates(grid, "as_of").dropna().max()
+    if "date" in grid.columns and grid["date"].notna().any():
+        return _dates(grid, "date").dropna().max() - timedelta(days=1)
+    recorded = _trained_through("wait_time", card, panel_end)
+    return date.fromisoformat(recorded) if recorded else None
+
+
+def _wait_grid(grid: pd.DataFrame, as_of: date, card: dict, panel_end: date | None) -> tuple[pd.DataFrame, str | None]:
+    """The waiting-time grid, if it was made from data through `as_of` (it is for the day after)."""
+    if grid.empty:
+        return grid, "the waiting-time model has not been run"
+    made = _grid_day(grid, card, panel_end)
+    if made != as_of:
+        return grid.iloc[:0], (f"the latest waiting-time estimates were made from data through "
+                               f"{made or 'an unknown day'}, not the data date {as_of}")
+    return grid, None
+
+
+def _anomalies_as_of(runs: pd.DataFrame, as_of: date, events: list | None = None) -> pd.DataFrame:
+    """The flagged periods as they stood on `as_of`.
+
+    Flags are causal (each day is judged on earlier days only), so a period that ended by `as_of`
+    is what a run on data through `as_of` would have flagged. One that began after it is dropped.
+    One still under way is cut at `as_of`: its last day and length change, its sentence says only
+    that it was still flagged then, and its peak (day, values, score) is kept only if it was reached
+    by `as_of`. When anything is cut, event names are matched again against the events that had
+    begun by `as_of` (`events`, default the anomaly model's own lists), with the model's windows.
+    """
+    if runs.empty:
+        return runs
+    start = _dates(runs, "date")
+    end = _dates(runs, "end_date") if "end_date" in runs.columns else start
+    end = end.where(end.notna(), start)  # a run without an end is one day long
+    # a flag that needs two days running did not exist on its first day
+    raised = _dates(runs, "raised_date") if "raised_date" in runs.columns else start
+    raised = raised.where(raised.notna(), start)
+    if max(end.max(), raised.max()) <= as_of:
+        return runs
+    out = runs[raised <= as_of].copy()
+    start, end = start[out.index], end[out.index]
+    under_way = end > as_of
+    out["end_date"] = end.where(~under_way, as_of)
+    out["days"] = [(e - s).days + 1 for s, e in zip(start, out["end_date"], strict=True)]
+    peak = _dates(out, "peak_date") if "peak_date" in out.columns else pd.Series(pd.NaT, index=out.index)
+    unknown = under_way & (peak.isna() | (peak > as_of))
+    out.loc[unknown, ["score", "observed", "expected"]] = np.nan
+    if "peak_date" in out.columns:
+        out["peak_date"] = peak.where(~unknown, None)
+    out.loc[under_way, "explanation"] = [f"flagged from {s} and still flagged on {as_of}, the data date"
+                                         for s in start[under_way]]
+    from dockwise.models import anomaly
+
+    try:
+        known = (anomaly.independent_events() + anomaly.known_events()) if events is None else events
+        begun = [e for e in known if e.start <= as_of]
+        out["event"] = anomaly.attach_events(out.assign(date=start, end_date=out["end_date"]), begun)
+    except (OSError, ValueError, KeyError) as exc:  # no event list: say nothing rather than something later
+        logger.warning("event names left out of the snapshot for %s: %s", as_of, exc)
+        out["event"] = None
+    return out.reset_index(drop=True)
+
+
+def _trained_through(name: str, card: dict, panel_end: date | None) -> str | None:
+    """The last data day a model was trained on: as its card records it (`trained_through`, or the
+    last day of its panel in `data`), else, for a model trained on the daily panel, the last day
+    of the longest run of built days. None for the label rules, which are fixed, not trained."""
+    data = card.get("data") if isinstance(card.get("data"), dict) else {}
+    recorded = card.get("trained_through") or data.get("last_day")
+    if recorded:
+        return str(recorded)[:10]
+    return panel_end.isoformat() if name in PANEL_MODELS and panel_end else None
+
+
 def publish(as_of: date | None = None) -> Path:
-    """Build a new snapshot from processed tables and make it current."""
+    """Build a new snapshot from processed tables and make it current. Nothing after `as_of` gets in."""
     from dockwise.labels import port_day
+    from dockwise.models.common import longest_run
 
     queue = port_day.load()
     queue["date"] = pd.to_datetime(queue["date"]).dt.date
+    run = longest_run(list(queue["date"].unique()))
+    panel_end = run[-1] if run else None
     as_of = as_of or max(queue["date"])
     queue = queue[queue["date"] <= as_of]
     built = datetime.now(UTC)
@@ -182,18 +305,32 @@ def publish(as_of: date | None = None) -> Path:
     partial = target.with_name(target.name + ".part")
     partial.mkdir(parents=True, exist_ok=False)
 
+    cards = _model_cards()
+    forecasts, forecasts_why = _issued_on(_read_optional(MODELS_DIR / "queue_forecast" / "forecast_latest.parquet"),
+                                          "origin", as_of, "queue forecast")
+    grid, grid_why = _wait_grid(_read_optional(MODELS_DIR / "wait_time" / "grid_latest.parquet"), as_of,
+                                cards.get("wait_time", {}), panel_end)
+    runs = _read_optional(MODELS_DIR / "anomaly" / "anomalies.parquet")
+    flagged = _anomalies_as_of(runs, as_of)
+    vessels, vessels_why = _vessels(as_of)
+    validation = _validation()
+    if not validation.empty:
+        validation = validation[_dates(validation, "date") <= as_of]
     tables = {
         "ports": _ports_table(queue, as_of),
         "queue": queue,
-        "forecasts": _read_optional(MODELS_DIR / "queue_forecast" / "forecast_latest.parquet"),
-        "wait_grid": _read_optional(MODELS_DIR / "wait_time" / "grid_latest.parquet"),
-        "anomalies": _read_optional(MODELS_DIR / "anomaly" / "anomalies.parquet"),
-        "vessels": _vessels(as_of),
-        "validation": _validation(),
+        "forecasts": forecasts,
+        "wait_grid": grid,
+        "anomalies": flagged,
+        "vessels": vessels,
+        "validation": validation,
     }
+    reasons = {"forecasts": forecasts_why, "wait_grid": grid_why, "vessels": vessels_why,
+               "anomalies": None if not flagged.empty else "the anomaly model has not been run" if runs.empty
+               else f"no period was flagged by {as_of}",
+               "validation": None if not validation.empty else "no BTS comparison is published for this data date"}
     for name, frame in tables.items():
         frame.to_parquet(partial / f"{name}.parquet", index=False)
-    cards = _model_cards()
     (partial / "models.json").write_text(json.dumps(cards, indent=1, default=str, allow_nan=False))
 
     days = sorted(queue["date"].unique())
@@ -203,8 +340,11 @@ def publish(as_of: date | None = None) -> Path:
         "first_day": days[0].isoformat(),
         "days_built": len(days),
         "ports_monitored": int(tables["ports"]["monitored"].sum()),
-        "tables": {name: {"rows": len(frame), "available": not frame.empty} for name, frame in tables.items()},
+        "tables": {name: {"rows": len(frame), "available": not frame.empty,
+                          **({"reason": reasons[name]} if frame.empty and reasons.get(name) else {})}
+                   for name, frame in tables.items()},
         "models": {name: card.get("version") for name, card in cards.items()},
+        "trained_through": {name: _trained_through(name, card, panel_end) for name, card in cards.items()},
         "sources": {
             "positions": "NOAA Office for Coastal Management, MarineCadastre nationwide AIS (published quarterly)",
             "port_registry": "IMF PortWatch ports database",
@@ -222,10 +362,30 @@ def publish(as_of: date | None = None) -> Path:
     return target
 
 
+def _built_at(path: Path) -> datetime:
+    """When a snapshot was built: its manifest's `built_at`, else its folder's modification time."""
+    try:
+        built = datetime.fromisoformat(json.loads((path / "manifest.json").read_text())["built_at"])
+        return built if built.tzinfo else built.replace(tzinfo=UTC)
+    except (OSError, ValueError, KeyError, TypeError):
+        return datetime.fromtimestamp(path.stat().st_mtime, UTC)
+
+
 def _prune() -> None:
-    snapshots = sorted(p for p in SNAPSHOTS_DIR.iterdir() if p.is_dir() and not p.name.endswith(".part"))
-    for old in snapshots[:-KEEP_SNAPSHOTS]:
-        shutil.rmtree(old)
+    """Keep the KEEP_SNAPSHOTS most recently built snapshots and, whatever its age, the current one.
+
+    By build time, not by folder name: the name starts with the data date, so a snapshot
+    published `--as-of` an earlier day sorts first and would be deleted as soon as it is made.
+    """
+    try:
+        current = current_path().resolve()
+    except (OSError, KeyError, ValueError):
+        current = None
+    snapshots = sorted((p for p in SNAPSHOTS_DIR.iterdir() if p.is_dir() and not p.name.endswith(".part")),
+                       key=_built_at, reverse=True)
+    for old in snapshots[KEEP_SNAPSHOTS:]:
+        if old.resolve() != current:
+            shutil.rmtree(old)
 
 
 @dataclass
@@ -257,7 +417,7 @@ def _load(path: Path) -> Snapshot:
     tables = {name: pd.read_parquet(path / f"{name}.parquet") for name in TABLES}
     for name in ("queue", "forecasts", "anomalies", "validation"):
         frame = tables[name]
-        for col in ("date", "origin"):
+        for col in ("date", "origin", "end_date", "peak_date"):
             if col in frame.columns:
                 frame[col] = pd.to_datetime(frame[col]).dt.date
     return Snapshot(

@@ -32,11 +32,14 @@ ENTRIES: tuple[Entry, ...] = (
           "A ship counts as waiting in an hour when it is stationary (median speed 0.5 knots or less) inside "
           "a NOAA charted anchorage, or loitering under 3 knots within a small area for at least 2 hours, "
           "within 60 nautical miles of a port, and is not at a berth. The daily figure is the average number "
-          "of ships waiting across the 24 hours of the day, so 3.5 means three or four ships on average.",
+          "of ships waiting across the 24 hours of the day, so 3.5 means three or four ships on average. "
+          "Vessels shorter than 100 metres are left out, and so is a ship that has waited for more than 30 "
+          "days: it is idle, not queueing.",
           "docs/ARCHITECTURE.md#labels"),
     Entry("at_berth", "Ships at berth", "berth dock docked moored alongside terminal",
           "A ship is at berth when it is stationary within 500 metres of a USACE dock point, or reports "
-          "'moored' while stationary outside an anchorage. The daily figure is the average number at berth.",
+          "'moored' while stationary outside an anchorage. It is counted at the nearest port. The daily "
+          "figure is the average number at berth, vessels shorter than 100 metres left out.",
           "docs/ARCHITECTURE.md#labels"),
     Entry("wait_hours", "Waiting time", "wait time how long delay hours days waited",
           "Waiting time is measured per ship: the hours between the start of a waiting spell and the start "
@@ -46,7 +49,8 @@ ENTRIES: tuple[Entry, ...] = (
     Entry("status", "Status levels", "normal elevated high status level congested",
           "Status compares today's number of ships waiting with the port's own last 365 days: 'high' at "
           "or above that year's 90th percentile (and at least 2 ships), 'elevated' at or above the 75th "
-          "percentile (and at least 1 ship), otherwise 'normal'. It depends on no model.",
+          "percentile (and at least 1 ship), otherwise 'normal'. It depends on no model. Ports that are not "
+          "monitored have no status.",
           "docs/ARCHITECTURE.md#serving"),
     Entry("normal", "Normal level", "usual typical baseline median percentile normal level",
           "The normal level of a port is the distribution of its daily ships-waiting count over the 365 days "
@@ -78,8 +82,9 @@ ENTRIES: tuple[Entry, ...] = (
           "docs/PLAN.md#6-data-sources"),
     Entry("attribution", "Which port a waiting ship belongs to", "attribution assign which port gravity nearest",
           "A waiting ship is assigned to the port that maximises (calls by ships of its class + 1) divided by "
-          "the squared distance, among ports within 60 nautical miles. Waters on the Canadian side of the "
-          "Salish Sea are excluded.",
+          "the squared distance, among ports within 60 nautical miles. Ports of neighbouring countries "
+          "compete too, and a ship assigned to one of them, or lying in foreign waters, is counted at no US "
+          "port. A ship at berth is simply at the nearest port.",
           "docs/ARCHITECTURE.md#labels"),
     Entry("forecast_method", "How forecasts are made", "forecast method model predict interval quantile gradient "
           "baseline ar1",
@@ -93,7 +98,8 @@ ENTRIES: tuple[Entry, ...] = (
     Entry("wait_method", "How waiting-time estimates are made", "wait estimate model probability quantile",
           "Waiting-time estimates combine the probability that a ship has to wait at all with quantiles of "
           "the wait, learned from past berth calls at the port given the queue at arrival, the ship's class "
-          "and length, and the season. They are estimates for a ship arriving on the data date.",
+          "and length, and the season. They are estimates for a ship arriving the day after the data date, "
+          "and are made only for monitored ports.",
           "docs/experiments/EXP-04-wait-time.md"),
     Entry("remaining_wait", "How long a ship already waiting may still wait", "remaining wait already waiting "
           "still how much longer berth soon queue position survival hazard",
@@ -139,7 +145,8 @@ ENTRIES: tuple[Entry, ...] = (
     Entry("vessel_class", "Cargo ships, container ships and tankers", "cargo tanker class container bulk vessel "
           "type tag register",
           "Ships are split by their AIS type: 70-79 cargo (container ships, bulk carriers, general cargo, car "
-          "carriers) and 80-89 tankers. AIS does not say which cargo ships carry containers, so a register "
+          "carriers) and 80-89 tankers. Vessels known to be shorter than 100 metres, mostly offshore supply "
+          "and harbour craft that report the same types, are left out. AIS does not say which cargo ships carry containers, so a register "
           "tags them from where they berth: a dock is a container dock when ships named for container lines "
           "spend at least 20% of its cargo berth hours there, and a ship is a container ship when at least "
           "half of its berth hours next to a dock are at container docks. 'Large cargo' (at least 200 "

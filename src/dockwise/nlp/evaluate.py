@@ -24,6 +24,8 @@ Four evaluations:
    should, and passes its own number check.
 4. Number check: grounded template answers with one number perturbed by a known
    amount, to measure what the grounding check catches and what it lets through.
+   The check is the advisor's own (`agent.check`): numeric fields of the tool
+   results are evidence, tool arguments and text inside results are not.
 """
 
 from __future__ import annotations
@@ -265,18 +267,20 @@ def evaluate_grounding(ports: list[str], seed: int = 11, units: bool = True) -> 
     rng = random.Random(seed)
     rows, originals, rounded_fp, fabricated = [], [], [], []
     for d in _drafts(ports):
-        evidence = [c.get("result") for c in d.calls] + [c.get("args") for c in d.calls]
-        originals.append(not grounding.verify(d.text, evidence, units).grounded)
+        def flagged(text: str, d: offline.Drafted = d) -> bool:
+            return not agent.check(text, d.calls, "", d.quoted, units=units).grounded
+
+        originals.append(flagged(d.text))
         # allowed rewrite: every decimal rounded to a whole number
         rounded = re.sub(r"(?<![\w.])(\d+)\.(\d+)(?![\w.])", lambda m: str(round(float(m.group(0)))), d.text)
-        rounded_fp.append(not grounding.verify(rounded, evidence, units).grounded)
+        rounded_fp.append(flagged(rounded))
         fake = f"{d.text} Another {rng.randint(23, 97)} ships are expected."
-        fabricated.append(not grounding.verify(fake, evidence, units).grounded)
-        claims = [c for c in grounding.claims(d.text) if c.value >= 1]
+        fabricated.append(flagged(fake))
+        claims = [c for c in grounding.claims(d.text, d.quoted) if c.value >= 1]
         if not claims:
             continue
         claim = rng.choice(claims)
-        known = grounding.evidence(evidence)
+        known = grounding.evidence([c.get("result") for c in d.calls])
         for delta in PERTURBATIONS:
             v = claim.value * (1 + delta)
             digits = f"{v:.{claim.decimals}f}"
@@ -288,7 +292,7 @@ def evaluate_grounding(ports: list[str], seed: int = 11, units: bool = True) -> 
             twin = grounding.Claim(new_text, float(digits), claim.decimals, claim.percent, unit=claim.unit)
             collides = grounding.supported(twin, known, units)
             rows.append({"delta": delta, "unit": claim.unit or "none", "collides_with_evidence": collides,
-                         "flagged": not grounding.verify(changed, evidence, units).grounded})
+                         "flagged": flagged(changed)})
     table = pd.DataFrame(rows)
     clean = table[~table["collides_with_evidence"]]
     by_delta = table.groupby("delta").agg(cases=("flagged", "size"), flagged=("flagged", "mean"),

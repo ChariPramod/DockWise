@@ -9,6 +9,7 @@ Interactive documentation is at /docs once the server is running.
 
 from __future__ import annotations
 
+import logging
 import os
 from datetime import date
 
@@ -19,10 +20,15 @@ from pydantic import BaseModel, Field
 
 from dockwise import __version__
 from dockwise.serving import service
-from dockwise.serving.service import PortNotFound
+from dockwise.serving.service import InvalidInput, PortNotFound
+
+logger = logging.getLogger(__name__)
 
 PREFIX = "/api/v3"
 DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
+# What a client is told when no snapshot can be read. The cause, with its file path, goes to the
+# log only: paths describe the server, not the data.
+NO_SNAPSHOT_DETAIL = "no serving snapshot is available: publish one with `dockwise serve publish`"
 
 
 class ChatRequest(BaseModel):
@@ -45,9 +51,14 @@ def create_app() -> FastAPI:
     async def _port_not_found(_: Request, exc: PortNotFound) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc), "candidates": list(exc.candidates)})
 
+    @app.exception_handler(InvalidInput)
+    async def _invalid(_: Request, exc: InvalidInput) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
     @app.exception_handler(FileNotFoundError)
     async def _no_snapshot(_: Request, exc: FileNotFoundError) -> JSONResponse:
-        return JSONResponse(status_code=503, content={"detail": str(exc)})
+        logger.warning("serving snapshot unavailable: %s", exc)
+        return JSONResponse(status_code=503, content={"detail": NO_SNAPSHOT_DETAIL})
 
     @app.get(f"{PREFIX}/health")
     def health() -> dict:
@@ -80,7 +91,8 @@ def create_app() -> FastAPI:
 
     @app.get(f"{PREFIX}/ports/{{port}}/wait-time")
     def wait_time(port: str, vessel_class: str = "cargo",
-                  length_m: float | None = Query(default=None, ge=20, le=450)) -> dict:
+                  length_m: float | None = Query(default=None, ge=service.SHIP_LENGTH_M[0],
+                                                 le=service.SHIP_LENGTH_M[1])) -> dict:
         return service.wait_estimate(port, vessel_class=vessel_class, length_m=length_m)
 
     @app.get(f"{PREFIX}/ports/{{port}}/vessels")
@@ -93,7 +105,7 @@ def create_app() -> FastAPI:
 
     @app.get(f"{PREFIX}/anomalies")
     def anomalies(port: str | None = None, since: date | None = None,
-                  limit: int = Query(default=50, ge=1, le=500)) -> dict:
+                  limit: int = Query(default=50, ge=1, le=service.MAX_ANOMALIES)) -> dict:
         return service.anomalies(port=port, since=since, limit=limit)
 
     @app.get(f"{PREFIX}/compare")
