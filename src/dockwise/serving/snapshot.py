@@ -37,7 +37,7 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import numpy as np
 import pandas as pd
@@ -303,6 +303,11 @@ def _trained_through(name: str, card: dict, panel_end: date | None) -> str | Non
     return panel_end.isoformat() if name in PANEL_MODELS and panel_end else None
 
 
+def _pointer_path(relative: PurePath) -> str:
+    """Return a snapshot pointer path with POSIX separators on every OS."""
+    return relative.as_posix()
+
+
 def publish(as_of: date | None = None) -> Path:
     """Build a new snapshot from processed tables and make it current. Nothing after `as_of` gets in."""
     from dockwise.labels import port_day
@@ -370,7 +375,7 @@ def publish(as_of: date | None = None) -> Path:
     }
     (partial / "manifest.json").write_text(json.dumps(manifest, indent=1))
     partial.rename(target)
-    CURRENT_FILE.write_text(json.dumps({"path": str(target.relative_to(SERVING_DIR))}))
+    CURRENT_FILE.write_text(json.dumps({"path": _pointer_path(target.relative_to(SERVING_DIR))}))
     _prune()
     logger.info("published %s", target)
     return target
