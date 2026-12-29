@@ -35,6 +35,9 @@ POSITIONS_DIR = config.INTERIM / "ais_positions"
 
 CARGO_TYPES = (70, 79)
 TANKER_TYPES = (80, 89)
+# Fewest ships a reduced day may hold. Of the 1,065 days built so far, the ones with the fewest
+# positions still have more than 1,700, so fewer means the filter no longer fits NOAA's values.
+MIN_SHIPS = 500
 
 DOWNLOAD_ATTEMPTS = 4
 # Several days are filtered at once; cap each DuckDB connection so they fit in RAM together.
@@ -94,11 +97,28 @@ def download(day: date) -> Path:
     raise OSError(f"{day}: download failed after {DOWNLOAD_ATTEMPTS} attempts: {error}")
 
 
+def _count(con: duckdb.DuckDBPyConnection, path: Path) -> tuple[int, int]:
+    """Rows and distinct ships in a reduced day file."""
+    return con.sql(f"SELECT count(*), count(DISTINCT mmsi) FROM read_parquet('{path}')").fetchall()[0]
+
+
+def _is_done(out: Path) -> bool:
+    """Whether the day was reduced before. A file without rows does not count."""
+    if not out.exists():
+        return False
+    with duckdb.connect(config=DUCKDB_CONFIG) as con:
+        return _count(con, out)[0] > 0
+
+
 def filter_day(day: date, *, keep_raw: bool = False) -> Path:
-    """Reduce a raw day file to de-duplicated commercial-ship positions in Parquet."""
+    """Reduce a raw day file to de-duplicated commercial-ship positions in Parquet.
+
+    A day with fewer than MIN_SHIPS ships is an error: nothing is written and the raw file stays.
+    """
     out = positions_path(day)
-    if out.exists():
+    if _is_done(out):
         return out
+    out.unlink(missing_ok=True)  # an empty file from an earlier run
     raw = download(day)
     out.parent.mkdir(parents=True, exist_ok=True)
     partial = out.with_suffix(".part")
@@ -129,9 +149,12 @@ def filter_day(day: date, *, keep_raw: bool = False) -> Path:
         ) TO '{partial}' (FORMAT parquet, COMPRESSION zstd)
         """
     )
-    partial.rename(out)
-    rows = con.sql(f"SELECT count(*) FROM read_parquet('{out}')").fetchall()[0][0]
+    rows, ships = _count(con, partial)
     con.close()
+    if ships < MIN_SHIPS:
+        partial.unlink()
+        raise ValueError(f"{day}: only {ships:,} ships, expected at least {MIN_SHIPS:,}; kept {raw}")
+    partial.rename(out)
     logger.info("%s: kept %s commercial-ship positions", day, f"{rows:,}")
     if not keep_raw:
         raw.unlink(missing_ok=True)
