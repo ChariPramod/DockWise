@@ -96,7 +96,7 @@ docs/               PLAN.md, this file, experiments/, research/
 
 | Source | Command | Writes | Notes |
 |---|---|---|---|
-| NOAA MarineCadastre AIS, one file per day for US waters | `dockwise ingest noaa-ais START END --workers 4` | `data/raw/noaa_ais/` (deleted after reduction), `data/interim/ais_positions/date=YYYY-MM-DD.parquet` | about 250 MB a day in, about 12 MB out: cargo (AIS types 70-79) and tanker (80-89) positions only. Tries 4 times. DuckDB in memory, 2.5 GB and 2 threads per day |
+| NOAA MarineCadastre AIS, one file per day for US waters | `dockwise ingest noaa-ais START END --workers 4` | `data/raw/noaa_ais/` (deleted after reduction), `data/interim/ais_positions/date=YYYY-MM-DD.parquet` | about 250 MB a day in, about 12 MB out: cargo (AIS types 70-79) and tanker (80-89) positions only. Tries 4 times. A day with fewer than 500 ships fails and keeps its raw file. DuckDB in memory, 2.5 GB and 2 threads per day |
 | IMF PortWatch | `dockwise ingest portwatch` | `data/raw/portwatch/` (ports database, daily port calls, daily chokepoints, disruptions) | the port list; its disruption events name matching flags and give a comparison score (they are AIS-derived, so they are not the test) |
 | IMF PortWatch, ports of the neighbouring countries | `dockwise ingest neighbour-ports` | `data/raw/portwatch/ports_database_neighbours.parquet` | 99 ports in Canada, Mexico, the Bahamas, Cuba, the Dominican Republic and the British Virgin Islands. US shore receivers see ships bound for them, and those ships are not in a US queue |
 | USACE docks, NOAA anchorages | `dockwise ingest geofences` | `data/raw/geofences/docks.parquet`, `anchorages.parquet` | berth and anchorage geometry |

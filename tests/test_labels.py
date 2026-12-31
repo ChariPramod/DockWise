@@ -15,6 +15,7 @@ import pytest
 import shapely
 from sklearn.neighbors import BallTree
 
+from dockwise.ingest import noaa_ais
 from dockwise.labels import episodes, port_day, reference, states
 
 PORT = (30.0, -90.0)
@@ -188,6 +189,17 @@ def test_small_craft_are_left_out_but_ships_of_unknown_length_are_kept(ref):
             hour_row(mmsi=4, length_m=150)]
     out = states.classify(pd.DataFrame(rows), ref)
     assert sorted(out["mmsi"].unique()) == [2, 4]
+
+
+def test_a_day_without_vessel_hours_is_named_in_the_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(noaa_ais, "POSITIONS_DIR", tmp_path)
+    day = date(2026, 6, 3)
+    columns = {"mmsi": "int64", "ts": "datetime64[us]", "lon": "float64", "lat": "float64", "sog": "float32",
+               "nav_status": "int16", "vessel_type": "int16", "length_m": "int16", "draft_m": "float32",
+               "vessel_name": "str", "imo": "int32"}
+    pd.DataFrame({c: pd.Series(dtype=t) for c, t in columns.items()}).to_parquet(noaa_ais.positions_path(day))
+    with pytest.raises(ValueError, match="2026-06-03: no vessel-hours"):
+        states.build_day(day)
 
 
 def vessel_track(ref, spells) -> pd.DataFrame:

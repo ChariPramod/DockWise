@@ -170,6 +170,9 @@ def build_day(day: date) -> Path:
     window = [day - timedelta(days=1), day, day + timedelta(days=1)]
     vh = vessel_hours(window)
     vh = vh[vh["hour"].dt.date == day]
+    if vh.empty:
+        raise ValueError(f"{day}: no vessel-hours in {noaa_ais.positions_path(day)}; "
+                         f"run `dockwise ingest noaa-ais {day}` again")
     out = classify(vh)
     path = states_path(day)
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,6 @@
 from datetime import date, datetime
 
+import duckdb
 import pandas as pd
 import pytest
 import shapely
@@ -54,6 +55,78 @@ def test_missing_vintages_fail_loudly(tmp_path):
 
 def test_noaa_day_url_is_zero_padded():
     assert noaa_ais.day_url(date(2021, 3, 7)).endswith("/csv2021/ais-2021-03-07.csv.zst")
+
+
+DAY = date(2026, 6, 3)
+
+
+def _raw_day(tmp_path, monkeypatch, transceiver="A", ships=5):
+    """A small NOAA day file, one position per ship, in place of the download."""
+    monkeypatch.setattr(noaa_ais, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(noaa_ais, "POSITIONS_DIR", tmp_path / "positions")
+    raw = noaa_ais.raw_path(DAY)
+    raw.parent.mkdir(parents=True)
+    duckdb.sql(
+        f"""
+        COPY (
+            SELECT 366000000 + i AS mmsi, TIMESTAMP '2026-06-03 12:00:00' AS base_date_time,
+                   -90.0 AS longitude, 30.0 AS latitude, 0.1 AS sog, 0.0 AS cog, 1 AS status,
+                   70 AS vessel_type, 200 AS length, 10.0 AS draft, 'TEST' AS vessel_name,
+                   'IMO9000001' AS imo, '{transceiver}' AS transceiver
+            FROM range({ships}) t(i)
+        ) TO '{raw}' (FORMAT csv, HEADER true, COMPRESSION zstd)
+        """
+    )
+    return raw
+
+
+def _empty_positions():
+    """What an earlier version left behind for a day without ships."""
+    path = noaa_ais.positions_path(DAY)
+    path.parent.mkdir(parents=True)
+    duckdb.sql(f"COPY (SELECT 1::BIGINT AS mmsi WHERE false) TO '{path}' (FORMAT parquet)")
+    return path
+
+
+def test_a_day_without_ships_fails_and_keeps_the_raw_file(tmp_path, monkeypatch):
+    raw = _raw_day(tmp_path, monkeypatch, transceiver="Class A")
+    [result] = noaa_ais.ingest_days([DAY])
+    assert result.path is None
+    assert "2026-06-03" in result.error and "0 ships" in result.error and str(raw) in result.error
+    assert raw.exists()
+    assert list(noaa_ais.POSITIONS_DIR.iterdir()) == []
+
+
+def test_a_day_with_too_few_ships_fails(tmp_path, monkeypatch):
+    raw = _raw_day(tmp_path, monkeypatch, ships=4)
+    monkeypatch.setattr(noaa_ais, "MIN_SHIPS", 5)
+    with pytest.raises(ValueError, match="only 4 ships"):
+        noaa_ais.filter_day(DAY)
+    assert raw.exists() and not noaa_ais.positions_path(DAY).exists()
+
+
+def test_a_normal_day_is_reduced_once(tmp_path, monkeypatch):
+    raw = _raw_day(tmp_path, monkeypatch, ships=5)
+    monkeypatch.setattr(noaa_ais, "MIN_SHIPS", 5)
+    out = noaa_ais.filter_day(DAY)
+    assert pd.read_parquet(out)["mmsi"].nunique() == 5
+    assert not raw.exists()
+    assert noaa_ais.filter_day(DAY) == out  # done: the raw file is gone, so a second read would download
+
+
+def test_an_empty_file_from_an_earlier_run_is_not_done(tmp_path, monkeypatch):
+    _raw_day(tmp_path, monkeypatch, ships=5)
+    monkeypatch.setattr(noaa_ais, "MIN_SHIPS", 5)
+    empty = _empty_positions()
+    assert noaa_ais.filter_day(DAY) == empty
+    assert len(pd.read_parquet(empty)) == 5
+
+
+def test_an_empty_file_does_not_survive_another_failed_run(tmp_path, monkeypatch):
+    _raw_day(tmp_path, monkeypatch, transceiver="Class A")
+    empty = _empty_positions()
+    [result] = noaa_ais.ingest_days([DAY])
+    assert result.error and not empty.exists()
 
 
 def test_neighbours_are_the_listed_countries_and_any_with_a_port_near_a_us_port():
