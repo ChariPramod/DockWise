@@ -80,3 +80,85 @@ def test_border_files_not_yet_pulled_read_as_empty(tmp_path, monkeypatch):
     pd.DataFrame({"iso3": ["CAN"], "name": ["Canada"], "sovereign": ["CAN"], "us": [False],
                   "geom_wkb": [shapely.to_wkb(outline)]}).to_parquet(geofences.COUNTRIES_FILE, index=False)
     assert geofences.load_countries()["geometry"].iloc[0].equals(outline)
+
+
+def test_empty_disruption_pull_preserves_existing_file(tmp_path, monkeypatch):
+    path = tmp_path / "disruptions.parquet"
+    pd.DataFrame({"event": ["old"]}).to_parquet(path, index=False)
+    before = path.read_bytes()
+    monkeypatch.setattr(portwatch, "DISRUPTIONS_FILE", path)
+    monkeypatch.setattr(portwatch, "_fetch", lambda *args: [])
+    with pytest.raises(RuntimeError, match="no disruption"):
+        portwatch.pull_disruptions()
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.fixture(params=["disruptions", "ports", "neighbours", "vintage"])
+def portwatch_write(request, tmp_path, monkeypatch):
+    from dockwise.ports import registry
+
+    old = pd.DataFrame({"event": ["old"]})
+    if request.param == "disruptions":
+        path = tmp_path / "disruptions.parquet"
+        rows = [{"ObjectId": 7, "event": "new"}]
+        write = portwatch.pull_disruptions
+        monkeypatch.setattr(portwatch, "DISRUPTIONS_FILE", path)
+        expected = pd.DataFrame(rows)
+    elif request.param == "ports":
+        path = tmp_path / "ports.parquet"
+        rows = [{"ObjectId": 8, "portid": "new"}]
+        write = portwatch.pull_ports_database
+        monkeypatch.setattr(portwatch, "PORTS_DB_FILE", path)
+        expected = pd.DataFrame({"portid": ["new"]})
+    elif request.param == "neighbours":
+        path = tmp_path / "neighbours.parquet"
+        rows = [{"ObjectId": 9, "portid": "new", "ISO3": "CAN", "lat": 26.5, "lon": -79.0}]
+        write = portwatch.pull_neighbour_ports
+        monkeypatch.setattr(portwatch, "NEIGHBOUR_PORTS_FILE", path)
+        monkeypatch.setattr(registry, "load", lambda: MIAMI.assign(in_us_waters=True))
+        expected = pd.DataFrame(rows).drop(columns=["ObjectId"])
+    else:
+        from datetime import UTC
+
+        stamp = datetime(2026, 1, 1, tzinfo=UTC)
+
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return stamp
+
+        monkeypatch.setattr(portwatch, "datetime", FrozenDatetime)
+        path = tmp_path / "vintage=20260101T000000Z.parquet"
+        rows = [{"ObjectId": 10, "portid": "new", "date": "2026-01-01"}]
+        def write():
+            return portwatch._write_vintage(pd.DataFrame(rows), tmp_path)
+        expected = pd.DataFrame({"portid": ["new"], "date": pd.to_datetime(["2026-01-01"]),
+                                 "pulled_at": pd.Timestamp("2026-01-01")})
+    old.to_parquet(path, index=False)
+    monkeypatch.setattr(portwatch, "_fetch", lambda *args: rows)
+    return path, write, expected
+
+
+def test_portwatch_interrupted_write_preserves_existing_file(portwatch_write, monkeypatch):
+    path, write, _ = portwatch_write
+    before = path.read_bytes()
+
+    def fail_after_partial_write(self, output, **kwargs):
+        from pathlib import Path
+
+        Path(output).write_bytes(b"partial")
+        raise OSError("simulated interrupted write")
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", fail_after_partial_write)
+    with pytest.raises(OSError, match="simulated interrupted write"):
+        write()
+    assert path.read_bytes() == before
+    assert list(path.parent.iterdir()) == [path]
+
+
+def test_portwatch_successful_write_replaces_existing_file(portwatch_write):
+    path, write, expected = portwatch_write
+    assert write() == path
+    pd.testing.assert_frame_equal(pd.read_parquet(path), expected)
+    assert list(path.parent.iterdir()) == [path]

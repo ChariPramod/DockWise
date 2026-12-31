@@ -17,6 +17,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import duckdb
 import numpy as np
@@ -70,15 +71,23 @@ def _fetch_by_year(layer_url: str, base_where: str, years: list[int], workers: i
     return pd.DataFrame(rows)
 
 
+def _write_parquet(df: pd.DataFrame, path: Path) -> None:
+    """Publish a complete Parquet file with a same-filesystem atomic rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=f".{path.name}.", dir=path.parent) as temporary:
+        staged = Path(temporary) / path.name
+        df.to_parquet(staged, index=False)
+        staged.replace(path)
+
+
 def _write_vintage(df: pd.DataFrame, directory: Path) -> Path:
-    directory.mkdir(parents=True, exist_ok=True)
     pulled_at = datetime.now(UTC).replace(microsecond=0)
     df = df.copy()
     df["date"] = _normalize_date(df["date"])
     df = df.dropna(subset=["date"]).drop(columns=["ObjectId"], errors="ignore")
     df["pulled_at"] = pd.Timestamp(pulled_at).tz_localize(None)
     path = directory / f"vintage={pulled_at:%Y%m%dT%H%M%SZ}.parquet"
-    df.to_parquet(path, index=False)
+    _write_parquet(df, path)
     return path
 
 
@@ -131,8 +140,7 @@ def pull_ports_database(iso3: str = "USA") -> Path:
     df = pd.DataFrame(_fetch(config.PORTWATCH_PORTS_DB, f"ISO3 = '{iso3}'"))
     if df.empty:
         raise RuntimeError("PortWatch returned no ports")
-    PORTS_DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-    df.drop(columns=["ObjectId"], errors="ignore").to_parquet(PORTS_DB_FILE, index=False)
+    _write_parquet(df.drop(columns=["ObjectId"], errors="ignore"), PORTS_DB_FILE)
     return PORTS_DB_FILE
 
 
@@ -164,8 +172,7 @@ def pull_neighbour_ports() -> Path:
         raise RuntimeError("PortWatch returned no foreign ports")
     countries = neighbour_countries(df, us)
     out = df[df["ISO3"].isin(countries)].drop(columns=["ObjectId"], errors="ignore")
-    NEIGHBOUR_PORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    out.to_parquet(NEIGHBOUR_PORTS_FILE, index=False)
+    _write_parquet(out, NEIGHBOUR_PORTS_FILE)
     logger.info("neighbour ports: %d ports in %s", len(out), ", ".join(countries))
     return NEIGHBOUR_PORTS_FILE
 
@@ -180,8 +187,9 @@ def load_neighbour_ports() -> pd.DataFrame:
 def pull_disruptions() -> Path:
     """Named disruption events (strikes, storms, closures) with dates and affected ports."""
     df = pd.DataFrame(_fetch(config.PORTWATCH_DISRUPTIONS, "1=1"))
-    DISRUPTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(DISRUPTIONS_FILE, index=False)
+    if df.empty:
+        raise RuntimeError("PortWatch returned no disruption rows; refusing to replace the existing file")
+    _write_parquet(df, DISRUPTIONS_FILE)
     return DISRUPTIONS_FILE
 
 
