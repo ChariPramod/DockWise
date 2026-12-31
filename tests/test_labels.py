@@ -7,7 +7,7 @@
 """
 
 import dataclasses
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
@@ -312,6 +312,43 @@ def test_flow_counts_finished_waits_with_their_lengths(ref):
     row = waits.iloc[0]
     assert row.waits_ended == 1 and row.wait_days_ended == pytest.approx(1.25)
     assert row.wait_days_sq_ended == pytest.approx(1.5625)
+
+
+@pytest.mark.parametrize("missing", [[], [1], list(range(1, 8)), list(range(9))])
+def test_build_range_summarises_missing_positions(tmp_path, monkeypatch, caplog, missing):
+    first = date(2025, 3, 1)
+    days = [first + timedelta(days=i) for i in range(9)]
+    present = [d for i, d in enumerate(days) if i not in missing]
+    monkeypatch.setattr(port_day.noaa_ais, "POSITIONS_DIR", tmp_path)
+    for day in present:
+        port_day.noaa_ais.positions_path(day).touch()
+    built, rebuilt = [], []
+    output = tmp_path / "port_day.parquet"
+    monkeypatch.setattr(states, "build_day", built.append)
+
+    def rebuild():
+        rebuilt.append(True)
+        return output
+
+    monkeypatch.setattr(port_day, "rebuild", rebuild)
+    if present:
+        assert port_day.build_range(days[0], days[-1]) == output
+    else:
+        with pytest.raises(FileNotFoundError, match="no AIS positions"):
+            port_day.build_range(days[0], days[-1])
+    assert built == present
+    assert len(rebuilt) == bool(present)
+    warnings = [r.message for r in caplog.records if r.name == port_day.__name__]
+    if not missing:
+        assert not warnings
+    else:
+        assert len(warnings) == 1
+        assert f"{len(missing)} day(s)" in warnings[0]
+        for i in missing[:5]:
+            assert str(days[i]) in warnings[0]
+        for i in missing[5:]:
+            assert str(days[i]) not in warnings[0]
+        assert f"dockwise ingest noaa-ais {days[missing[0]]}" in warnings[0]
 
 
 def test_contiguous_runs():

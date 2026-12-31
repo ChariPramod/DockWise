@@ -295,11 +295,19 @@ def build_range(first: date, last: date) -> Path:
     """Classify each day in the range that has AIS positions, then rebuild the port-day table."""
     day = first
     built = 0
+    missing = []
     while day <= last:
         if noaa_ais.positions_path(day).exists():
             states.build_day(day)
             built += 1
+        else:
+            missing.append(day)
         day += timedelta(days=1)
+    if missing:
+        first_missing = missing[:5]
+        logger.warning("missing AIS positions for %d day(s) (first %d: %s); fetch the first with "
+                       "`dockwise ingest noaa-ais %s`",
+                       len(missing), len(first_missing), ", ".join(map(str, first_missing)), missing[0])
     if not built:
         raise FileNotFoundError(f"no AIS positions between {first} and {last}")
     return rebuild()

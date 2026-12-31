@@ -280,6 +280,52 @@ def test_ports_are_chosen_on_the_development_year_where_the_archive_counts_them(
     assert "2024-01-01 to 2024-12-31" in card["port_rule"] and card["modelled_ports"] == ["Fader", "Steady"]
 
 
+@pytest.mark.parametrize("first_length, second_length, intervening, gap_offsets", [
+    (121, 120, [], [121]),
+    (120, 121, [], [120]),
+    (120, 120, [], [120]),
+    (120, 121, [122], [120, 121, 123]),
+])
+def test_panel_warns_about_discarded_long_run(monkeypatch, caplog, first_length, second_length,
+                                             intervening, gap_offsets):
+    start = date(2024, 1, 1)
+
+    def day(i):
+        return start + timedelta(days=i)
+
+    second_start = max(gap_offsets) + 1
+    first = list(range(first_length))
+    second = list(range(second_start, second_start + second_length))
+    rows = [{"port": "P", "date": day(i), "waiting_mean": float(i + 2), "at_berth_mean": 1.0}
+            for i in reversed(first + intervening + second)]
+    labels = pd.DataFrame(rows)
+    monkeypatch.setattr(common.registry, "load", lambda: pd.DataFrame({"name": ["P"], "region": "Gulf"}))
+    kept, discarded = (first, second) if first_length >= second_length else (second, first)
+    expected = common.daily_panel(labels[labels["date"].isin([day(i) for i in kept])])
+    caplog.clear()
+    actual = common.daily_panel(labels)
+    pd.testing.assert_frame_equal(actual, expected)
+    warnings = [r.message for r in caplog.records if r.name == common.__name__]
+    assert len(warnings) == 1
+    for i in [discarded[0], discarded[-1], *gap_offsets]:
+        assert str(day(i)) in warnings[0]
+    for i in intervening:
+        assert str(day(i)) not in warnings[0]
+
+
+@pytest.mark.parametrize("samples", [[], [0, 7, 14]])
+def test_panel_does_not_warn_for_isolated_sample_days(monkeypatch, caplog, samples):
+    start = date(2024, 1, 1)
+    daily = list(range(30, 30 + common.MIN_RUN_DAYS))
+    labels = pd.DataFrame([{"port": "P", "date": start + timedelta(days=i),
+                            "waiting_mean": 2.0, "at_berth_mean": 1.0}
+                           for i in samples + daily])
+    monkeypatch.setattr(common.registry, "load", lambda: pd.DataFrame({"name": ["P"], "region": "Gulf"}))
+    panel = common.daily_panel(labels)
+    assert list(panel["date"]) == [start + timedelta(days=i) for i in daily]
+    assert not [r for r in caplog.records if r.name == common.__name__]
+
+
 def episode(mmsi, state, start, hours, port, **kw):
     start = pd.Timestamp(start)
     return {"mmsi": mmsi, "state": state, "start": start, "end": start + pd.Timedelta(hours=hours),

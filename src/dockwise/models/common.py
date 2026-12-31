@@ -131,12 +131,28 @@ def daily_panel(labels: pd.DataFrame | None = None, min_present: float = MIN_SHI
     region.
     """
     labels = port_day.load() if labels is None else labels
-    run = longest_run(list(labels["date"].unique()))
+    days = list(labels["date"].unique())
+    run = longest_run(days)
     if len(run) < MIN_RUN_DAYS:
         raise RuntimeError(
             f"the longest run of consecutive labelled days is {len(run)} days; models need "
             f"{MIN_RUN_DAYS}. Build labels for a continuous range first."
         )
+    # Report real gaps between runs, not the intervening sample days that were built.
+    runs = episodes.contiguous_runs(sorted(days))
+    selected = runs.index(run)
+    for i, other in enumerate(runs):
+        if i == selected or len(other) < MIN_RUN_DAYS:
+            continue
+        lo_run, hi_run = sorted((i, selected))
+        gaps = []
+        for left, right in zip(runs[lo_run:hi_run], runs[lo_run + 1:hi_run + 1], strict=True):
+            first = left[-1] + timedelta(days=1)
+            last = right[0] - timedelta(days=1)
+            gaps.append(str(first) if first == last else f"{first} to {last}")
+        logger.warning("panel: left out %d consecutive labelled days (%s to %s); using %s to %s; "
+                       "missing days between runs: %s",
+                       len(other), other[0], other[-1], run[0], run[-1], ", ".join(gaps))
     panel = labels[labels["date"].between(run[0], run[-1])].copy()
     lo, hi = port_selection_days(run[0], run[-1])
     chosen_on = panel[panel["date"].between(lo, hi)]
