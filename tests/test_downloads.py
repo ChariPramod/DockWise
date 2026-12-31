@@ -57,6 +57,7 @@ def test_the_demo_leaves_out_portwatch_call_counts_and_carries_the_data_terms(la
     snapshot.CURRENT_FILE.unlink()
     path = downloads.install_demo(str(lake / "release"))
     assert snapshot.current_path() == path
+    assert snapshot.CURRENT_FILE.read_text() == json.dumps({"path": "snapshots/demo"})
     assert pd.read_parquet(path / "ports.parquet").columns.tolist() == ["name"]
     assert (path / downloads.LICENCES).read_text() == "terms"
 

@@ -478,3 +478,12 @@ def test_a_flag_not_yet_raised_on_the_data_date_is_not_published():
                          "kind": ["berth_activity_drop", "queue_surge"], "score": [1.0, 4.0], "observed": [1.0, 9.0],
                          "expected": [5.0, 3.0], "explanation": ["", ""], "event": [None, None]})
     assert snapshot._anomalies_as_of(runs, day, events=[])["port"].tolist() == ["B"]
+
+
+def test_snapshot_pointer_uses_posix_separators_on_windows():
+    from pathlib import PureWindowsPath
+
+    from dockwise.serving.snapshot import _pointer_path
+
+    relative = PureWindowsPath("snapshots") / "20261223T000000Z"
+    assert _pointer_path(relative) == "snapshots/20261223T000000Z"
